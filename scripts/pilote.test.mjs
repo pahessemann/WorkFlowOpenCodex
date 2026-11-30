@@ -669,6 +669,13 @@ test('2.15.3 : archivage du cadreur d’une issue close, du chat inactif 48 h, d
   for (const k of ['C-CADRE-OUV', 'C-CADRE-GO', 'C-DEV-OUV', 'C-CADRE-ACTIF', 'C-AIDE', 'C-ARCHI', 'C-AUTO-1', 'C-DEV-NONCLOSE', 'C-POSTE']) assert.ok(!a.includes(k), k + ' devait être gardé');
 });
 
+test('3.6.1 : une campagne close par campagne cloturer a son chat archivé sans délai, même actif récemment', () => {
+  const at = etatArchivage(); const sb = path.join(at.etat, 'campagnes', 'sansbilan.json');
+  fs.writeFileSync(sb, JSON.stringify({ ...JSON.parse(fs.readFileSync(sb, 'utf8')), maj: new Date().toISOString(), cloture_le: new Date().toISOString() }));
+  const a = P.chatsAArchiver(at).find((x) => x.chat === 'C-AUTO-3'); assert.ok(a, 'clôture explicite : archivage immédiat'); assert.match(a.motif, /clôture explicite/);
+  const r = P.changerStatutCampagne(at, 'ouverte', 'close'); assert.equal(r.statut, 'close'); assert.ok(P.lireCampagne(at, 'ouverte').cloture_le, 'cloture_le posé par changerStatutCampagne');
+});
+
 test('3.5.1 : chats.campagne_close_archive_heures raccourcit l’archivage d’une campagne close sans chat de bilan', () => {
   const at = etatArchivage();
   const sb = path.join(at.etat, 'campagnes', 'sansbilan.json'); fs.writeFileSync(sb, JSON.stringify({ ...JSON.parse(fs.readFileSync(sb, 'utf8')), maj: new Date(Date.now() - 2 * 3600000).toISOString() }));

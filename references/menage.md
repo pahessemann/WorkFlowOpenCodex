@@ -38,7 +38,7 @@ Le réveil range dans `99 Archives`, après `chats.archive_apres_heures` (1 h), 
 - **issue close** : chat lié à une issue close, quelle que soit sa dernière ligne (l'issue est aussi lue dans le sujet d'un cadreur, ex.
   `deblocage-DEV-1050`, `fusion-DEV-1385`, `livraison-DEV-1360`) ;
 - **inactif** : aucune activité depuis `chats.inactif_archive_heures` (48 h), sauf GO de Paul attendu (`⏸`) et chat `DEV` d'une issue ouverte ;
-- **campagne close** : chat de campagne quand son 📘 BILAN est terminé, ou `chats.campagne_close_archive_heures` après la clôture si le bilan a été versé sans chat (24 h par défaut ; 1 h sur atelier depuis le 30/11, les bilans allant directement dans Obsidian).
+- **campagne close** : dès `pilote.mjs campagne cloturer <nom>` (v3.6.1), le chat de campagne est archivé tout de suite s'il est au repos, sinon au prochain réveil, sans délai ; pour une campagne close autrement, quand son 📘 BILAN est terminé ou `chats.campagne_close_archive_heures` après la clôture (24 h par défaut ; 1 h sur atelier).
 
 Jamais : `❓ AIDE`, `🏛 ARCHI`, une campagne en cours, un chat en plein tour. L'archivage est réversible (désarchiver dans l'application).
 

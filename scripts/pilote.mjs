@@ -321,7 +321,14 @@ export function lancer(cfg, nom, mode) {
     return { campagne: nom, statut: c.statut, mode: c.mode, ...titreCampagne(c) };
   });
 }
-export function changerStatutCampagne(cfg, nom, statut) { if (!ETATS_CAMPAGNE.includes(statut)) refuser('STATUT INCONNU', statut); return modifierCampagne(cfg, nom, (c) => { c.statut = statut; return { campagne: nom, statut }; }); }
+export function changerStatutCampagne(cfg, nom, statut) { if (!ETATS_CAMPAGNE.includes(statut)) refuser('STATUT INCONNU', statut); return modifierCampagne(cfg, nom, (c) => { c.statut = statut; if (statut === 'close') c.cloture_le ||= new Date().toISOString(); else delete c.cloture_le; return { campagne: nom, statut }; }); }
+// v3.6.1 : la clôture d’une campagne range son chat tout de suite (archivage immédiat si le chat est au repos, sinon au prochain réveil, sans délai).
+export async function cloturerCampagne(cfg, nom) {
+  const r = changerStatutCampagne(cfg, nom, 'close'); let archivage = [];
+  try { const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg)); try { archivage = (await archiverTermines(cfg, s)).filter((x) => x.motif?.includes('campagne ' + nom + ' ')); } finally { s?.fermer(); } }
+  catch (e) { archivage = [{ action: 'archivage différé au prochain réveil', erreur: e.message }]; }
+  return { ...r, cloture_le: lireCampagne(cfg, nom).cloture_le, archivage, regle: 'chat de campagne archivé dès la clôture : tout de suite s’il est au repos, sinon au prochain réveil (10 min)' };
+}
 export function verifierPreuveRecette(id, preuve) {
   if (!preuve || !fs.existsSync(preuve)) refuser('PREUVE DE RECETTE ABSENTE', 'clôture de ' + id + ' : fournir pilote.mjs statut <campagne> ' + id + ' close <matrice.json>, matrice de couverture de la fiche (voir references/test.md)', 5);
   const m = lireJson(preuve, null);
@@ -1240,6 +1247,7 @@ export function chatsAArchiver(cfg, maintenant = new Date()) {
       if (!c || c.statut !== 'close') continue;
       const bilan = Object.values(reg).some((b) => b.role === 'BILAN' && [b.campagne, b.lien?.id, b.objet].includes(c.id) && ['clos', 'archive'].includes(b.statut));
       const closeDepuis = depuisH(c.cloture_le || c.maj); const closeH = cfg.chats?.campagne_close_archive_heures ?? 24; // v2.15.3 : bilan versé hors chat 📘 BILAN : campagne close depuis chats.campagne_close_archive_heures (24 h par défaut, v3.5.1)
+      if (c.cloture_le) { out.push({ chat: id, titre: t, motif: 'campagne ' + c.id + ' close (clôture explicite, archivage immédiat)' }); continue; } // v3.6.1 : campagne cloturer range le chat sans délai
       if ((bilan || closeDepuis >= closeH) && depuisH(x.derniere_ligne_le || x.derniere_activite || c.maj) >= h) out.push({ chat: id, titre: t, motif: 'campagne ' + c.id + ' close' + (bilan ? ', bilan fait' : ' depuis ' + Math.floor(closeDepuis) + ' h') });
       continue;
     }
@@ -2252,7 +2260,7 @@ function executerBrut(argv, cfg = null) {
       if (sous === 'ajouter') return ajouterIssues(C(), nom, r, { projet: o.projet && o.projet !== true ? o.projet : null, criticite: o.criticite && o.criticite !== true ? o.criticite : 'standard', bloqueePar: o['bloquee-par'] && o['bloquee-par'] !== true ? String(o['bloquee-par']).split(',').map((x) => x.trim()).filter(Boolean) : [], milestone: o.milestone && o.milestone !== true ? o.milestone : null, motif: o.motif });
       if (sous === 'lancer') return lancer(C(), nom, r[0] === 'supervise' ? 'supervise' : r[0] === 'auto' ? 'auto' : undefined);
       if (sous === 'deplacer') return deplacerIssues(C(), nom, r, { vers: o.vers && o.vers !== true ? o.vers : null, mode: o.mode && o.mode !== true ? o.mode : null }); // v3.0.2
-      if (sous === 'cloturer') return changerStatutCampagne(C(), nom, 'close');
+      if (sous === 'cloturer') return cloturerCampagne(C(), nom); // v3.6.1 : archivage immédiat du chat
       refuser('COMMANDE INCONNUE', 'campagne ' + sous);
     }
     case 'pause': return mettreEnPause(C(), a[0], { economie: !!o.economie }); // v2.20
