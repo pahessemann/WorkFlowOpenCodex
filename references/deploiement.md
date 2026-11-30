@@ -4,6 +4,33 @@ Décision de Paul du 30/11/2026 : les agents livrent eux-mêmes sur Ano après u
 poste ou depuis atelier, avec un compte de service du déployeur. PP n'est livré qu'à la demande de Paul ; la production
 reste à sa main.
 
+## Règle absolue : rien ne part du poste vers un serveur (v3.6.2, D77)
+
+Pour toute application rattachée au déployeur — toutes les applications du catalogue du déployeur,
+en Ano comme en PP — **aucun déploiement ne part d'un poste
+ni d'atelier vers un serveur** : ni construction d'image, ni envoi d'image (`docker push`, `docker save | ssh`), ni copie de
+fichiers (`scp`), ni `docker compose up`. Il n'existe que deux chemins : **déployeur → serveur** (livraison d'une
+application) et **déployeur → déployeur** (auto-mise à jour de deployeur.exemple). Une intervention manuelle sur l'un de ces
+conteneurs, même ponctuelle, rendrait la version servie différente de celle connue du déployeur et bloquerait les mises à
+jour suivantes ; une recréation manuelle n'a lieu que sur GO explicite de Paul pour ce cas précis.
+
+Le poste et atelier servent à **corriger le code** (branche, PR, fusion, tag) et à **lire** (interface web, CLI, journaux).
+En cas d'échec, l'agent lit le rapport (`deployer statut <op>`, journaux du interface web), corrige par un nouveau commit dans le
+dépôt de l'application ou une nouvelle version du déployeur, puis relivre ; il ne relance jamais la même version et ne
+corrige jamais à la main sur le serveur.
+
+**Procédure de référence** (communiquée par Paul à ses collègues le 30/11/2026), dans le vault Obsidian :
+`apps/projets/deployeur/05-INFRA/02-Zoom-Infra/10-procedure-mise-a-jour-agents.md` (aussi depuis la synthèse infra du
+projet deployeur). Elle décrit la mise à jour par l'interface ou par la CLI (`sudo <cli-deployeur> …` sur vm-srv-web), la lecture du
+rapport et la table des codes d'erreur, la mise à jour du déployeur lui-même et les variables d'environnement. Tout agent
+qui livre la lit avant sa première livraison (`vault.mjs` ou lecture directe du vault de l'hôte). Là où elle demande un
+GO de Paul par plan, le workflow applique ses propres décisions : le GO unique de lancement couvre les livraisons Ano
+(D73 à D75) ; PP, production, `rollback` et `resume` restent à Paul.
+
+Application par le pilote : `livraison-go`, `livrer` et l'exécuteur de livraison refusent `LIVRAISON PAR LE DÉPLOYEUR`
+pour tout projet présent dans `deploiement.applications` ; l'ancienne livraison par plan SSH ne subsiste que pour les
+projets sans récepteur.
+
 ## Compte
 
 - Fichier privé, hors Git : `deploiement.compte_fichier` de `poste.local.json` (par défaut `<etat>/secrets/deployeur.env`),

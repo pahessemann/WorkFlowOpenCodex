@@ -1320,3 +1320,17 @@ test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le rév
   const n = tours().length; const rv2 = await P.reveil(c); const r2 = rv2.find((x) => x.campagne === 'auto');
   assert.equal(r2.action, 'aucune', JSON.stringify(rv2)); assert.match(r2.raison, /attend Paul/); assert.equal(tours().length, n, 'aucun nouveau tour');
 });
+
+test('3.6.2 : un projet rattaché au déployeur ne livre jamais depuis le poste par plan SSH ; la consigne autonome cite la procédure Obsidian', async () => {
+  const c = configTest({ hote: 'local', deploiement_serveurs: true, chat_local: { option: 'b' }, workflow_autonome: true, projets: { p: {}, q: {} }, deploiement: { url: 'https://deployeur.exemple/', applications: { p: 'mon-app' } } });
+  fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
+  for (const [id, projet] of [['liee', 'p'], ['libre', 'q']]) fs.writeFileSync(path.join(c.etat, 'campagnes', id + '.json'), JSON.stringify({ id, projet, mode: 'auto', statut: 'en_cours', items: [] }));
+  assert.equal(P.rattacheAuDeployeur(c, P.lireCampagne(c, 'liee')), 'mon-app'); assert.equal(P.rattacheAuDeployeur(c, P.lireCampagne(c, 'libre')), null);
+  assert.throws(() => P.refuserSiRattacheAuDeployeur(c, P.lireCampagne(c, 'liee')), (e) => /LIVRAISON PAR LE DÉPLOYEUR/.test(e.titre) && /deployer livrer mon-app ano/.test(e.message) && new RegExp(P.PROCEDURE_DEPLOYEUR).test(e.message));
+  assert.doesNotThrow(() => P.refuserSiRattacheAuDeployeur(c, P.lireCampagne(c, 'libre')));
+  await assert.rejects(() => P.livrer(c, 'liee'), (e) => /LIVRAISON PAR LE DÉPLOYEUR/.test(e.titre));
+  await assert.rejects(() => P.executerLivraison(c, 'liee', { aBlanc: true }), (e) => /LIVRAISON PAR LE DÉPLOYEUR/.test(e.titre));
+  const consigne = P.consigneAutonome(c, P.lireCampagne(c, 'liee'));
+  assert.match(consigne, /rien ne part du poste ni d’atelier vers un serveur/); assert.match(consigne, new RegExp(P.PROCEDURE_DEPLOYEUR)); assert.match(consigne, /jamais à la main sur le serveur/);
+});
+
