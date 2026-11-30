@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Orchestrateur de campagnes autonomes et supervisées (Linear Milestones et Issues) : composition à froid, chats identifiables d'un coup d'œil, routage économe des modèles et exécution hybride (PC local / VPS atelier).
 ---
 
-# Orchestrateur Dev — Workflow opérationnel (v3.5.0-test)
+# Orchestrateur Dev — Workflow opérationnel (v3.6.0-test)
 
 Ce skill régit l'orchestration des travaux via `pilote.mjs`, sur le poste local Windows et sur le VPS `atelier` (Linux).
 
@@ -393,7 +393,7 @@ Dès que le correctif est validé, **redescendre au niveau nominal**.
 
 ## 7. Garde-fous
 
-* **Livraison par Paul (v2.22)** : les projets listés dans `livraison_par_paul` (`poste.local.json` de chaque hôte) sont déployés par Paul lui-même depuis le déployeur. Pour eux, le travail des agents s'arrête au commit et à la fusion dans la branche principale : `livrer`, `livraison-go` et `executant demander … livraison` répondent `LIVRAISON PAR PAUL`, la consigne de `contexte` le rappelle en tête, et une issue de livraison, de phase 2 ou de vérification sur serveur se clôt sans fusion (motif « livraison par Paul depuis le déployeur »).
+* **Déploiement sandbox par les agents (v3.6, décision de Paul du 30/11/2026)** : après une fusion couverte par le mandat, l'agent livre lui-même en sandbox avec le compte du déployeur : `node <pilote> deployer livrer <application> ano --sha <SHA40>` puis `pp`, depuis le poste comme depuis atelier (`references/deploiement.md`). Le compte vit dans un fichier privé hors Git (`deploiement.compte_fichier`), jamais affiché. La production est refusée par le pilote (`PRODUCTION REFUSÉE`) et par le service : elle reste à la main de Paul, comme tout retour arrière ou reprise d'opération. `livraison_par_paul` ne concerne plus que l'ancienne livraison par plan SSH (`livrer`), conservée pour les projets sans récepteur.
 * **Droits d'écriture dans Linear** : seuls `$dev cadrage` et `$dev cadrage-court` écrivent le **contenu** d'une issue (titre, description, critères d'acceptation, découpage). Les autres étapes n'écrivent que l'état, des commentaires et le bilan. Un agent ne réécrit jamais les critères de l'issue qu'il traite : s'il les juge faux, il le signale dans le digest, rubrique « À confirmer ».
 * **Journal de décisions** (`.pilote/campagnes/<nom>.decisions.md`) : chaque choix fait sans Paul y est consigné en une ligne (issue, décision, règle appliquée, comment revenir en arrière). Paul le parcourt dans le digest et peut annuler une décision a posteriori. Quand une règle commune change après un GO de Paul (limite d'admission, par exemple), `🏛 ARCHI` inscrit une ligne `GLOBAL · Paul (…) : …` dans le journal de chaque campagne en cours (`node <pilote> decision-globale <texte>`, sur l'hôte d'exécution).
 * **Qui débloque (v2.6)** : quand un orchestrateur arrête une issue (`bloquee`, ou `revue`/`recette` qui attend autre chose que son travail), il le dit : `pilote.mjs statut … --attend paul|agents|poste|env --quoi "<cause ; pour Paul : action exacte et réponse proposée>"`, ou `pilote.mjs arret …` sans changer le statut. `$dev point` s'en sert ; une issue arrêtée sans ce champ y apparaît « à qualifier » (`point.md`).
@@ -413,7 +413,7 @@ Dès que le correctif est validé, **redescendre au niveau nominal**.
 
 * **Retour de connexion distant** : lorsqu’un service de l’atelier utilise une adresse de retour locale dans le navigateur du poste, utiliser le transfert SSH prévu par l’environnement. Vérification et dépannage : `references/tunnel-retour-local.md`. Un port local ouvert ne prouve pas qu’un service distant répond.
 * **Par défaut** : développement, builds et recettes sur `atelier`. Le poste local pilote et vérifie.
-* **Frontière de déploiement** : tout déploiement ou toute administration de serveur cible (sandbox, préproduction, production) se fait **exclusivement depuis le poste local** (`"deploiement_serveurs": true`). Sur `atelier`, `pilote.mjs` refuse ces commandes. `atelier` développe, teste, construit et pousse des branches Git.
+* **Frontière de déploiement** : la livraison sandbox (Ano, PP) passe par le déployeur, depuis le poste ou depuis atelier (`pilote.mjs deployer`, v3.6). L'administration directe d'un serveur et l'ancienne livraison par plan SSH restent **réservées au poste local** (`"deploiement_serveurs": true`) ; sur `atelier`, `pilote.mjs` les refuse. La production n'est jamais déployée par un agent.
 * **Continuité SSH** : une coupure ne lance jamais d'agent concurrent. À la reconnexion : `node <pilote> contexte <campagne>`.
 * **Spécificités OS** (`tty: false`, `windowsHide`, maintien éveillé, chemins) : lues exclusivement dans `poste.local.json`.
 * **Passerelle poste Windows** (`poste.md`) : la file des tests Windows vit sur atelier ; la tâche planifiée `pilote-poste-passerelle` du poste la relève à l'ouverture de session, au déverrouillage et toutes les 10 minutes, en priorité basse, par une session `codex exec` en accès complet. Une relève principale règle seule l'imprimante et la veille ; quand elle est occupée, jusqu'à 2 voies supplémentaires prennent d'autres tâches si la RAM libre (4 Gio au moins) et le CPU (60 % au plus) le permettent (v2.12).

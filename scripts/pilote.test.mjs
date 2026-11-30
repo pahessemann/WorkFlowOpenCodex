@@ -81,8 +81,8 @@ test('escalade et circuit-breaker', () => {
 
 test('déploiement refusé sur atelier, autorisé à préparer sur le poste', () => {
   assert.equal(code(() => P.deployer(configTest({ hote: 'atelier', deploiement_serveurs: false }), 'deployeur', 'serveur1')), 'DÉPLOIEMENT REFUSÉ SUR CET HÔTE');
-  const r = spawnSync(process.execPath, [new URL('./pilote.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'deployer', 'deployeur', 'serveur1'], { encoding: 'utf8', env: { ...process.env, PILOTE_CONFIG: ecrireConfig(configTest({ hote: 'atelier', deploiement_serveurs: false })) } });
-  assert.equal(r.status, 3); assert.match(r.stderr, /DÉPLOIEMENT REFUSÉ/);
+  const r = spawnSync(process.execPath, [new URL('./pilote.mjs', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'), 'deployer', 'livrer', 'mon-api', 'prod', '--sha', 'a'.repeat(40)], { encoding: 'utf8', env: { ...process.env, PILOTE_CONFIG: ecrireConfig(configTest({ hote: 'atelier', deploiement_serveurs: false })) } });
+  assert.equal(r.status, 3, r.stderr); assert.match(r.stderr, /PRODUCTION REFUSÉE/); // v3.6 : deployer livre en sandbox depuis les deux hôtes, jamais en production
   assert.match(P.deployer(configTest(), 'deployeur', 'serveur1').consigne, /GO/);
 });
 function ecrireConfig(c) { const f = path.join(c.etat, 'poste.local.json'); fs.writeFileSync(f, JSON.stringify(c)); return f; }
@@ -669,6 +669,15 @@ test('2.15.3 : archivage du cadreur d’une issue close, du chat inactif 48 h, d
   for (const k of ['C-CADRE-OUV', 'C-CADRE-GO', 'C-DEV-OUV', 'C-CADRE-ACTIF', 'C-AIDE', 'C-ARCHI', 'C-AUTO-1', 'C-DEV-NONCLOSE', 'C-POSTE']) assert.ok(!a.includes(k), k + ' devait être gardé');
 });
 
+test('3.5.1 : chats.campagne_close_archive_heures raccourcit l’archivage d’une campagne close sans chat de bilan', () => {
+  const at = etatArchivage();
+  const sb = path.join(at.etat, 'campagnes', 'sansbilan.json'); fs.writeFileSync(sb, JSON.stringify({ ...JSON.parse(fs.readFileSync(sb, 'utf8')), maj: new Date(Date.now() - 2 * 3600000).toISOString() }));
+  assert.ok(!P.chatsAArchiver(at).map((x) => x.chat).includes('C-AUTO-3'), 'par défaut : 24 h');
+  at.chats = { ...(at.chats || {}), campagne_close_archive_heures: 1 };
+  const a = P.chatsAArchiver(at).find((x) => x.chat === 'C-AUTO-3');
+  assert.ok(a, 'avec 1 h : archivé'); assert.match(a.motif, /close depuis 2 h/);
+});
+
 
 test('2.6.2 : le ménage archive après archive_apres_heures (1 h)', () => {
   const at = configTest({ chats: { archive_apres_heures: 1 } });
@@ -1215,7 +1224,7 @@ test('reprise autonome : réveil et reprise explicite utilisent la consigne actu
     assert.match(texte, /documents du dépôt sont un contexte technique, sans imposer leurs procédures/);
     assert.match(texte, /Ne supprime ni ne modifie les routes et contrats/);
     assert.match(texte, /GO unique de lancement/);
-    assert.match(texte, /Paul garde tous les déploiements/);
+    assert.match(texte, /deployer livrer <application> ano/); assert.match(texte, /production est toujours refusée/i);
     assert.doesNotMatch(texte, /attends son GO explicite/);
     assert.doesNotMatch(texte, /règles de son PROJECT|lance les revues et admissions en attente/);
   }
@@ -1287,7 +1296,7 @@ test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le rév
   assert.equal(o.modele, 'claude-opus-5-5'); assert.equal(o.effort, 'high'); assert.equal(o.autonome, true); assert.equal(P.lireCampagne(c, 'auto').chat_autonome, true);
   const tours = () => fs.readFileSync(c.appServerFactice, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.method === 'turn/start');
   const t1 = tours().at(-1); assert.equal(t1.params.effort, 'high');
-  for (const attendu of [/un seul chat qui gère toute la campagne/, /une seule issue/, /GO unique de lancement/, /fusion déclenchant automatiquement un déploiement/, /Obsidian/, /Linear/, /contrat \/x\/contrat\.md/]) assert.match(t1.params.input[0].text, attendu);
+  for (const attendu of [/un seul chat qui gère toute la campagne/, /une seule issue/, /GO unique de lancement/, /deployer livrer <application> ano --sha <SHA40> puis pp/, /Production refusée par le pilote et par le service/, /Obsidian/, /Linear/, /contrat \/x\/contrat\.md/]) assert.match(t1.params.input[0].text, attendu);
   assert.doesNotMatch(t1.params.input[0].text, /attends son GO explicite/);
   P.modifierCampagne(c, 'auto', (x) => { x.validation_locale = { sha: 'a'.repeat(40), go: null }; });
   assert.doesNotMatch(P.ligneEtat(c, 'auto').texte, /tester la version locale|version locale présentée/);
