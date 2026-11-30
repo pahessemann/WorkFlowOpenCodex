@@ -1,7 +1,8 @@
 # Déploiement sandbox par les agents — `pilote.mjs deployer` (v3.6)
 
-Décision de Paul du 30/11/2026 : les agents livrent eux-mêmes en sandbox (Ano et PP) après une fusion couverte par le
-mandat, depuis le poste ou depuis atelier, avec un compte de service du déployeur. La production reste à la main de Paul.
+Décision de Paul du 30/11/2026 : les agents livrent eux-mêmes sur Ano après une fusion couverte par le mandat, depuis le
+poste ou depuis atelier, avec un compte de service du déployeur. PP n'est livré qu'à la demande de Paul ; la production
+reste à sa main.
 
 ## Compte
 
@@ -27,10 +28,10 @@ nom de projet du workflow, traduit par `deploiement.applications`. Le SHA est co
 
 ## Règles
 
-1. **Après fusion seulement**, sur le SHA fusionné de la branche principale, Ano d'abord puis PP ; vérifier ensuite la version
+1. **Après fusion seulement**, sur le SHA fusionné de la branche principale, **sur Ano** ; vérifier ensuite la version
    servie (empreintes d'assets, route, `deployer versions`) et consigner l'opération dans Linear (commentaire, statut « En sandbox »).
-   **Recette sur Ano seulement** : les recettes et vérifications automatiques après livraison se jouent sur Ano ; PP n'est
-   recetté qu'à la demande de Paul, quand des données manquent en Ano (décision du 30/11/2026).
+   **PP à la demande de Paul seulement** (livraison comme recette), par exemple quand des données manquent en Ano ; la recette
+   automatique après livraison se joue sur Ano (décisions du 30/11/2026, D74 et D75).
 2. **Production refusée** deux fois : `PRODUCTION REFUSÉE` par le pilote avant tout appel, `PROD_REFUSEE` par le service.
    `deploiement.environnements` (`ano`, `pp`) borne les cibles admises.
 3. **Une opération à la fois** sur le déployeur : un refus `OCCUPE` (réessayable) attend la fin de l'opération en cours

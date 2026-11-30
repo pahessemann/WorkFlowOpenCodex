@@ -1296,7 +1296,7 @@ test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le rév
   assert.equal(o.modele, 'claude-opus-5-5'); assert.equal(o.effort, 'high'); assert.equal(o.autonome, true); assert.equal(P.lireCampagne(c, 'auto').chat_autonome, true);
   const tours = () => fs.readFileSync(c.appServerFactice, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.method === 'turn/start');
   const t1 = tours().at(-1); assert.equal(t1.params.effort, 'high');
-  for (const attendu of [/un seul chat qui gère toute la campagne/, /une seule issue/, /GO unique de lancement/, /deployer livrer <application> ano --sha <SHA40> puis pp/, /Production refusée par le pilote et par le service/, /Obsidian/, /Linear/, /contrat \/x\/contrat\.md/]) assert.match(t1.params.input[0].text, attendu);
+  for (const attendu of [/un seul chat qui gère toute la campagne/, /une seule issue/, /GO unique de lancement/, /deployer livrer <application> ano --sha <SHA40>/, /Production refusée par le pilote et par le service/, /Obsidian/, /Linear/, /contrat \/x\/contrat\.md/]) assert.match(t1.params.input[0].text, attendu);
   assert.doesNotMatch(t1.params.input[0].text, /attends son GO explicite/);
   P.modifierCampagne(c, 'auto', (x) => { x.validation_locale = { sha: 'a'.repeat(40), go: null }; });
   assert.doesNotMatch(P.ligneEtat(c, 'auto').texte, /tester la version locale|version locale présentée/);
