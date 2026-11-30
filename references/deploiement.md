@@ -29,6 +29,8 @@ nom de projet du workflow, traduit par `deploiement.applications`. Le SHA est co
 
 1. **Après fusion seulement**, sur le SHA fusionné de la branche principale, Ano d'abord puis PP ; vérifier ensuite la version
    servie (empreintes d'assets, route, `deployer versions`) et consigner l'opération dans Linear (commentaire, statut « En sandbox »).
+   **Recette sur Ano seulement** : les recettes et vérifications automatiques après livraison se jouent sur Ano ; PP n'est
+   recetté qu'à la demande de Paul, quand des données manquent en Ano (décision du 30/11/2026).
 2. **Production refusée** deux fois : `PRODUCTION REFUSÉE` par le pilote avant tout appel, `PROD_REFUSEE` par le service.
    `deploiement.environnements` (`ano`, `pp`) borne les cibles admises.
 3. **Une opération à la fois** sur le déployeur : un refus `OCCUPE` (réessayable) attend la fin de l'opération en cours
