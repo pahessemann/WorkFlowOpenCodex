@@ -411,6 +411,7 @@ Dès que le correctif est validé, **redescendre au niveau nominal**.
 
 ## 8. Topologie hybride (PC local / VPS `atelier`)
 
+* **Retour de connexion distant** : lorsqu’un service de l’atelier utilise une adresse de retour locale dans le navigateur du poste, utiliser le transfert SSH prévu par l’environnement. Vérification et dépannage : `references/tunnel-retour-local.md`. Un port local ouvert ne prouve pas qu’un service distant répond.
 * **Par défaut** : développement, builds et recettes sur `atelier`. Le poste local pilote et vérifie.
 * **Frontière de déploiement** : tout déploiement ou toute administration de serveur cible (sandbox, préproduction, production) se fait **exclusivement depuis le poste local** (`"deploiement_serveurs": true`). Sur `atelier`, `pilote.mjs` refuse ces commandes. `atelier` développe, teste, construit et pousse des branches Git.
 * **Continuité SSH** : une coupure ne lance jamais d'agent concurrent. À la reconnexion : `node <pilote> contexte <campagne>`.
