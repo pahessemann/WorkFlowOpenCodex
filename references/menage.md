@@ -40,7 +40,7 @@ Le réveil range dans `99 Archives`, après `chats.archive_apres_heures` (1 h), 
 - **inactif** : aucune activité depuis `chats.inactif_archive_heures` (48 h), sauf GO de Paul attendu (`⏸`) et chat `DEV` d'une issue ouverte ;
 - **campagne close** : dès `pilote.mjs campagne cloturer <nom>` (v3.6.1), le chat de campagne est archivé tout de suite s'il est au repos, sinon au prochain réveil, sans délai ; pour une campagne close autrement, quand son 📘 BILAN est terminé ou `chats.campagne_close_archive_heures` après la clôture (24 h par défaut ; 1 h sur atelier).
 
-Jamais : `❓ AIDE`, `🏛 ARCHI`, une campagne en cours, un chat en plein tour. L'archivage est réversible (désarchiver dans l'application).
+Jamais : `❓ AIDE`, `🏛 ARCHI`, une campagne en cours, un chat en plein tour, ni un chat qui attend Paul (statut `attente_go` ou ligne `⏸`), y compris le chat d'une campagne close (v3.6.3, D78 : des retouches demandées après la clôture peuvent attendre un GO). L'archivage est réversible (désarchiver dans l'application).
 
 Sur le poste (v2.16), la passerelle applique les mêmes règles aux chats du workflow du poste (✅ depuis 1 h, inactif 48 h), jamais aux
 chats libres de Paul (`poste.md`).

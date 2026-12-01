@@ -1334,3 +1334,14 @@ test('3.6.2 : un projet rattaché au déployeur ne livre jamais depuis le poste 
   assert.match(consigne, /rien ne part du poste ni d’atelier vers un serveur/); assert.match(consigne, new RegExp(P.PROCEDURE_DEPLOYEUR)); assert.match(consigne, /jamais à la main sur le serveur/);
 });
 
+
+test('3.6.3 : un chat de campagne close qui attend Paul (⏸) n’est pas archivé, même après campagne cloturer', () => {
+  const c = configTest({ hote: 'atelier', projets: { p: {} } });
+  fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
+  fs.writeFileSync(path.join(c.etat, 'campagnes', 'anim.json'), JSON.stringify({ id: 'anim', projet: 'p', mode: 'auto', statut: 'close', cloture_le: '2026-11-30T20:56:50.705Z', maj: '2026-11-30T20:56:50.705Z', chat: 'chat-anim', items: [] }));
+  P.inscrireChat(c, { chat_id: 'chat-anim', role: 'AUTO', campagne: 'anim', titre: '🟢 AUTO · p · anim · 100% · ⛔ BLOQUÉ', statut: 'attente_go', ligne_etat: '⏸ À TOI · PR prête · Toi : GO', hote: 'atelier', action: 'test' });
+  assert.deepEqual(P.chatsAArchiver(c, new Date('2026-12-01T09:00:00Z')).map((x) => x.chat), []);
+  P.inscrireChat(c, { chat_id: 'chat-anim', statut: 'actif', ligne_etat: '✅ TERMINÉ · campagne close · Toi : rien', action: 'test' });
+  assert.deepEqual(P.chatsAArchiver(c, new Date('2026-12-01T09:00:00Z')).map((x) => x.chat), ['chat-anim']);
+});
+

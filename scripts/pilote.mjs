@@ -1250,6 +1250,7 @@ export function chatsAArchiver(cfg, maintenant = new Date()) {
     const c = camps.find((k) => k.chat === id || k.voie_recette?.chat === id) || (x.orchestrateur || x.voie_recette ? camps.find((k) => k.id === x.campagne) : null);
     if (c || ['AUTO', 'SUP'].includes(x.role)) { // chat de campagne : campagne close et bilan terminé
       if (!c || c.statut !== 'close') continue;
+      if (x.statut === 'attente_go' || /⏸/.test(String(x.ligne_etat || ''))) continue; // v3.6.3 (D78) : un chat de campagne qui attend Paul (⏸) n’est jamais archivé, même campagne close
       const bilan = Object.values(reg).some((b) => b.role === 'BILAN' && [b.campagne, b.lien?.id, b.objet].includes(c.id) && ['clos', 'archive'].includes(b.statut));
       const closeDepuis = depuisH(c.cloture_le || c.maj); const closeH = cfg.chats?.campagne_close_archive_heures ?? 24; // v2.15.3 : bilan versé hors chat 📘 BILAN : campagne close depuis chats.campagne_close_archive_heures (24 h par défaut, v3.5.1)
       if (c.cloture_le) { out.push({ chat: id, titre: t, motif: 'campagne ' + c.id + ' close (clôture explicite, archivage immédiat)' }); continue; } // v3.6.1 : campagne cloturer range le chat sans délai
