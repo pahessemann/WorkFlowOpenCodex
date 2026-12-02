@@ -184,6 +184,8 @@ Hôtes : `☁ atelier`, `💻 local`. Le badge tient sur une ligne et ne coûte 
 
 ### 2.3 bis Ligne d'état : dernière ligne de chaque message final
 
+Dans tout chat $dev, si Paul doit répondre ou agir, écris trois lignes courtes au maximum, sans badge, bilan ni préambule. Ligne 1 « Problème — » : ce qui bloque concrètement. Ligne 2 « Solution proposée — » : ta recommandation. Ligne 3 : la ligne d’état habituelle, avec la réponse ou le geste précis après « Toi : ». Utilise ⏸ À TOI si la suite attend Paul. Garde les détails pour sa demande. Cette règle prime sur le format de compte rendu, y compris en cadrage et en campagne.
+
 Tout message final d'un chat du workflow (campagnes, DEV, CADRE, PROTO, TEST, RELAIS, BILAN, AIDE, ARCHI, sessions de la passerelle poste) se termine par une ligne seule :
 
 `<icône> <ÉTAT> · <ce que fait ou attend le chat, en une phrase> · Toi : <rien | action exacte>`
@@ -198,7 +200,7 @@ Tout message final d'un chat du workflow (campagnes, DEV, CADRE, PROTO, TEST, RE
 
 Exemple : `⏳ EN ATTENTE · retour du poste Windows attendu pour DEV-1038 · Toi : rien`.
 
-**Campagnes : bloc d'état et ligne courte (v2.10).** Un orchestrateur termine chaque message final par la sortie de `node <pilote> ligne-etat <campagne> --texte`, recopiée à l'identique, en texte normal (ni bloc de code, ni balise `<pre>`, qui collent les lignes entre elles) et sans rien après : d'abord un bloc d'une ligne par rubrique non vide, dans cet ordre fixe, puis la ligne d'état courte.
+**Campagnes : bloc d'état et ligne courte (v2.10).** Pour les messages qui ne demandent rien à Paul, un orchestrateur termine chaque message final par la sortie de `node <pilote> ligne-etat <campagne> --texte`, recopiée à l'identique, en texte normal (ni bloc de code, ni balise `<pre>`, qui collent les lignes entre elles) et sans rien après : d'abord un bloc d'une ligne par rubrique non vide, dans cet ordre fixe, puis la ligne d'état courte.
 
     **ma-campagne** · 11/25 closes · ▶ EN COURS
     - 👤 **À toi (1)** :
