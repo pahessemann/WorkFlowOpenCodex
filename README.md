@@ -4,6 +4,31 @@ WorkFlowOpenCodex est un skill pour piloter des travaux de développement depuis
 
 Pour un correctif isolé, une issue Linear et un chat de développement suffisent. Pour une évolution qui touche plusieurs composants, on regroupe les issues en **campagne**. Un chat en garde la responsabilité du cadrage validé jusqu’au bilan. On peut revenir le lendemain, demander le point et retrouver les blocages sans relire chaque conversation.
 
+## Comment s’organise le travail ?
+
+Prenons une application de gestion de commandes. Vous voulez permettre à un client de télécharger les résultats de sa recherche en CSV.
+
+| Notion | Ce qu’elle représente | Dans cet exemple |
+| --- | --- | --- |
+| **Projet** | Le produit ou le dépôt que vous suivez dans la durée. Il peut accueillir plusieurs campagnes. | L’application de gestion de commandes. |
+| **Jalon** (*milestone*) | Une étape du projet dans Linear. Elle regroupe des issues qui contribuent au même résultat. | « Le client peut récupérer ses données ». |
+| **Issue** | Une tâche précise, avec un résultat qu’on peut vérifier. Elle peut aussi être lancée seule. | « Exporter uniquement les commandes qui correspondent aux filtres actifs ». |
+| **Campagne** | Le travail confié à un chat pour atteindre un objectif défini. On la compose avec un ou plusieurs jalons, des issues individuelles, ou les deux. | La campagne `export-csv` coordonne la route API, le bouton et la vérification du fichier obtenu. |
+
+Le **cadrage** fixe avec vous le résultat attendu, les critères pour l’accepter et les limites du mandat. Le **GO** autorise le lancement dans ce périmètre. Une **dépendance** indique qu’une tâche a besoin du résultat d’une autre. Par exemple, on peut préparer le bouton pendant que la route API se développe, puis tester le téléchargement dès que les deux sont disponibles.
+
+### À quel chat s’adresser ?
+
+- **🟣 CADRE** pour décider *quoi construire*. C’est ici qu’on tranche, par exemple, si le CSV doit contenir la page affichée ou tous les résultats filtrés.
+- **🟢 AUTO** pour suivre *l’ensemble de la campagne*. Un seul chat en est responsable. Il organise le travail, suit les dépendances et rassemble les résultats. Un chat **🔵 DEV**, lorsqu’il en ouvre un, traite une seule issue.
+- **❓ AIDE** pour trouver la bonne commande ou consulter le tableau de bord. Pour savoir ce qui bloque une campagne précise, on peut aussi saisir `$dev point <nom>` depuis un chat du workflow.
+
+### Quand peut-on dire que c’est fini ?
+
+Une campagne **en brouillon** a un périmètre préparé. **En cours**, ses issues peuvent se trouver à des étapes différentes. La **revue** examine le changement de code et ses risques. La **recette** vérifie le résultat du point de vue de l’utilisateur, par exemple en téléchargeant le CSV et en comparant son contenu aux commandes filtrées.
+
+Une issue **fusionnée** a rejoint la branche cible. La **livraison** rend cette version disponible dans un environnement précis. La campagne peut être **close** quand toutes ses issues sont terminées ou que les exceptions ont été explicitement mises de côté. Le bilan permet alors de voir ce qui a été vérifié, où la version est disponible et ce qui reste à reprendre.
+
 ## Quelle commande utiliser ?
 
 | Votre besoin | À saisir dans le chat Codex |
