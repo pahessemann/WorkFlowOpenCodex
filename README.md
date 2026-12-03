@@ -29,6 +29,23 @@ Une campagne **en brouillon** a un périmètre préparé. **En cours**, ses issu
 
 Une issue **fusionnée** a rejoint la branche cible. La **livraison** rend cette version disponible dans un environnement précis. La campagne peut être **close** quand toutes ses issues sont terminées ou que les exceptions ont été explicitement mises de côté. Le bilan permet alors de voir ce qui a été vérifié, où la version est disponible et ce qui reste à reprendre.
 
+## Les skills du workflow
+
+| Skill | Quand l’utiliser | Exemple |
+| --- | --- | --- |
+| [`$dev`](SKILL.md) | Cadrer un besoin, confier une issue à un développeur ou coordonner plusieurs issues en campagne. | `$dev point export-csv` pour voir ce qui avance et ce qui bloque. |
+| [`$ponytail`](https://github.com/dietrichgebert/ponytail) | Développer un correctif en réutilisant le code existant et en gardant les vérifications nécessaires. Le workflow utilise le niveau `full` par défaut. | Relire le correctif d’export avec `$ponytail-review` avant la fusion. |
+| [`$unslop`](https://github.com/heydamir/unslop) | Retravailler un écran qui paraît générique. Partir de ce que l’utilisateur vient y faire pour choisir la hiérarchie, les couleurs et la typographie. | Sur une page de commandes, faire ressortir les commandes en retard et l’action de relance. |
+| [`$impeccable`](https://github.com/pbakaus/impeccable) | Examiner ou affiner une interface existante. `critique` classe les défauts de conception, `audit` examine notamment l’accessibilité et l’affichage mobile, `polish` affine les détails. | `$impeccable audit` sur le formulaire de commande pour vérifier sa lisibilité sur mobile. |
+
+Le plugin **Ponytail** fournit aussi cinq commandes ciblées.
+
+- `$ponytail-review` relit un changement et ses effets sur le code voisin. `$ponytail-audit` étend la revue à tout le dépôt.
+- `$ponytail-debt` recense les raccourcis signalés dans le code pour retrouver ce qui reste à reprendre.
+- `$ponytail-help` explique les modes disponibles. `$ponytail-gain` présente les économies mesurées sur le banc d’essai du projet Ponytail.
+
+Pour les décisions techniques complexes, le workflow prévoit également **Claude Advisor**, une option de Claude Code qui permet de demander un second avis à un autre modèle.
+
 ## Quelle commande utiliser ?
 
 | Votre besoin | À saisir dans le chat Codex |
@@ -56,7 +73,7 @@ Supposons que l’export nécessite une route API et un bouton dans l’applicat
 | **Linear** | Le besoin, les critères d’acceptation, les dépendances et l’état des issues. |
 | **Git** | Les modifications, les demandes de fusion et la révision exacte qui a été testée. |
 | **Obsidian** | Les bilans durables des travaux fusionnés, avec les résultats de recette et les limites connues. |
-| **Chat et tableau de bord** | Le travail en cours et les décisions attendues. Lorsqu’une intervention est nécessaire, le chat tient en trois lignes : le problème, la solution proposée et l’action précise à effectuer. |
+| **Chat et tableau de bord** | Le travail en cours et les décisions attendues. Le point conserve toutes ses rubriques, même si une action vous revient. Une demande d’intervention isolée ou une explication ciblée tient en trois lignes : le problème, la solution proposée et l’action précise à effectuer. |
 
 Le **poste** sert au pilotage et aux vérifications qui exigent Windows. L’**atelier** est la machine distante qui peut poursuivre les développements et les tests lorsque le poste est éteint. Une tâche qui exige le poste attend son retour. Le routeur choisit, parmi les modèles configurés sur l’hôte, celui qui convient au développement, à la revue ou au test.
 
