@@ -23,3 +23,5 @@ du workflow, par une évolution (`$dev evolution`, `references/archi.md`).
 | P16 | Le GO unique de lancement autorise les fusions couvertes par le mandat après tests et revue ; une fusion qui déclenche un déploiement attend l'autorisation de l'humain. |
 | P17 | Le tableau de bord est une page locale en lecture seule, liée à `127.0.0.1`, qui recopie les commandes du pilote ; ses futures actions passent toujours par ces commandes et héritent de leurs refus. |
 | P18 | La pastille d’un chat développeur indique qui l’a lancé : 🔵 l’humain, 🤖 une campagne. |
+| P19 | Les ressources de l’hôte priment sur l’autonomie : sous une garde de mémoire libre, rien n’est admis ni relancé, et toute commande lourde attend sa place dans une file commune. |
+| P20 | Lancer une campagne ouvre son chat d’orchestration ; une campagne en cours n’existe jamais sans orchestrateur. |

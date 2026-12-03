@@ -1355,3 +1355,26 @@ test('3.6.3 : un chat de campagne close qui attend Paul (⏸) n’est pas archiv
   assert.deepEqual(P.chatsAArchiver(c, new Date('2026-12-01T09:00:00Z')).map((x) => x.chat), ['chat-anim']);
 });
 
+test('3.6.6 : garde mémoire à l’admission, règle de charge dans les consignes, file lourde hors campagne', () => {
+  const c = configTest({ hote: 'atelier', workflow_autonome: true, projets: { p: {} } });
+  assert.equal(P.memoireBasse(c), null, 'sans garde configurée, aucune limite');
+  c.admission.garde_ram_admission_gio = 8; c.admission.memoire_libre_test = 3.2;
+  assert.equal(P.memoireBasse(c), 3.2);
+  assert.equal(code(() => P.gardeCpu(c, { statut: 'en_attente' })), 'ADMISSION DIFFÉRÉE');
+  c.admission.memoire_libre_test = 20; assert.equal(code(() => P.gardeCpu(c, { statut: 'en_attente' })), 0);
+  fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
+  fs.writeFileSync(path.join(c.etat, 'campagnes', 'k.json'), JSON.stringify({ id: 'k', projet: 'p', mode: 'auto', statut: 'en_cours', items: [] }));
+  const consigne = P.consigneCampagneAutonome(c, P.lireCampagne(c, 'k'));
+  assert.match(consigne, /lourde k --issue <ID>/); assert.match(consigne, /UseSharedCompilation=false/);
+  assert.equal(P.lourde(c, P.HORS_CAMPAGNE, [process.execPath, '-e', '0']).code, 0, 'un chat DEV hors campagne utilise la file lourde');
+});
+
+test('3.6.7 : campagne lancer ouvre le chat d’orchestration et ne le double jamais', async () => {
+  const c = configTest({ hote: 'atelier', workflow_autonome: true, projets: { p: {} }, execution: { sandbox: 'danger-full-access', approvalPolicy: 'never' } }); c.appServerFactice = path.join(c.etat, 'as.jsonl');
+  fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
+  fs.writeFileSync(path.join(c.etat, 'campagnes', 'k.json'), JSON.stringify({ id: 'k', projet: 'p', mode: 'auto', statut: 'brouillon', contrat_valide: true, items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'en_attente', blocked_by: [] }] }));
+  const r = await P.lancerCampagne(c, 'k');
+  assert.equal(r.statut, 'en_cours'); assert.ok(r.chat?.chat, JSON.stringify(r)); assert.equal(P.lireCampagne(c, 'k').chat, r.chat.chat);
+  P.modifierCampagne(c, 'k', (x) => { x.statut = 'en_pause'; });
+  const r2 = await P.lancerCampagne(c, 'k'); assert.equal(r2.statut, 'en_cours'); assert.equal(r2.chat, undefined, 'chat existant : aucun second chat');
+});

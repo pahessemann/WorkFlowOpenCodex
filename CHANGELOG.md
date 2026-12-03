@@ -1,5 +1,13 @@
 # Changelog du socle public
 
+## 3.6.7 — le lancement d’une campagne ouvre son chat d’orchestration — 03/12/2026
+
+`pilote.mjs campagne lancer` passe la campagne en cours puis ouvre aussitôt son chat d’orchestration s’il n’existe pas, sans jamais en créer un second. Depuis le poste, la commande est jouée sur l’hôte d’exécution. Si l’ouverture échoue, la réponse donne la commande `chat` à relancer.
+
+## 3.6.6 — garde mémoire et file lourde obligatoire — 03/12/2026
+
+Sous `admission.garde_ram_admission_gio`, le pilote diffère toute admission et le réveil ne relance plus les orchestrateurs. Même en mode autonome et hors campagne, chaque commande lourde (compilation ou tests .NET, build, test ou typecheck d’un dépôt entier, Storybook, navigateur de recette) passe par `pilote.mjs lourde`, qui attend une place libre et assez de mémoire. La compilation .NET se fait sans serveur de compilation (`-p:UseSharedCompilation=false`).
+
 ## 3.6.5 — chats développeur de l’humain et des campagnes — 03/12/2026
 
 Un chat `DEV` ouvert par une campagne porte la pastille 🤖 ; celui que l’humain lance avec `$dev issue` garde 🔵. Le réveil et le ménage conservent la pastille lorsqu’ils mettent à jour un titre.
