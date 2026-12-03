@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Orchestrateur de campagnes autonomes et supervisées (Linear Milestones et Issues) : composition à froid, chats identifiables d'un coup d'œil, routage économe des modèles et exécution hybride (PC local / VPS atelier).
 ---
 
-# Orchestrateur Dev — Workflow opérationnel (v3.6.0-test)
+# Orchestrateur Dev — Workflow opérationnel (v3.6.5)
 
 Ce skill régit l'orchestration des travaux via `pilote.mjs`, sur le poste local Windows et sur le VPS `atelier` (Linux).
 
@@ -20,6 +20,13 @@ Pour toute tâche de code du workflow, appliquer le skill `ponytail:ponytail` au
 ## Unslop pour les interfaces
 
 Pour une création, refonte ou amélioration visuelle d'interface, utiliser le skill `unslop` lorsque cela sert le besoin : lire `~/.agents/skills/unslop/SKILL.md`, puis appliquer ses recommandations de façon proportionnée. Respecter les demandes de Paul, l'identité du produit, le Design System et l'accessibilité ; ne pas modifier une interface hors périmètre. Le GO unique d'une campagne autorise les travaux visuels qu'il couvre : aucune validation supplémentaire imposée par le skill. Les agents et sous-agents concernés reçoivent cette règle. Aucun achat, installation de dépendance ou génération payante sans demande ou autorisation de Paul. Ne pas utiliser `scripts/story.mjs`, qui supprime des fichiers : conserver la règle de non-suppression. Skill créé par Damir Sokolovsky : https://github.com/heydamir/unslop (CC BY 4.0).
+
+---
+
+## Impeccable pour la revue et la finition des interfaces
+
+Pour une revue UX, un audit d’accessibilité ou de comportement responsive, ou une passe de finition ciblée, utiliser au besoin `~/.agents/skills/impeccable/SKILL.md`. Par exemple, `$impeccable critique` aide à hiérarchiser les défauts d’un écran et `$impeccable polish` à en affiner les détails. Choisir la passe adaptée au besoin et respecter le Design System du projet. Une demande de revue reste une revue.
+Source : https://github.com/pbakaus/impeccable (version installée : 4.13.1).
 
 ---
 
@@ -145,7 +152,8 @@ Exceptions : le chat d'aiguillage s'appelle toujours `❓ AIDE · workflow` et c
 | 🟢 | `AUTO` : campagne autonome | `🟢 AUTO · mon-api · refonte-auth · 42%` | 01 Campagnes |
 | 🟠 | `SUP` : campagne supervisée | `🟠 SUP · deployeur · release-v3 · 10% · ⏸ GO` | 01 Campagnes |
 | 🔷 | `MS` : milestone isolé | `🔷 MS · mon-api · auth-core · 3/7` | 01 Campagnes |
-| 🔵 | `DEV` : une issue | `🔵 DEV · mon-api · #101 login-token` | 02 Développement / `<projet>` |
+| 🔵 | `DEV` : une issue, chat lancé par Paul (`$dev issue`) | `🔵 DEV · mon-api · #101 login-token` | 02 Développement / `<projet>` |
+| 🤖 | `DEV` : une issue, chat ouvert par une campagne (`chat-travail … --campagne`, v3.6.5) | `🤖 DEV · mon-api · #102 refresh-token` | 02 Développement / `<projet>` |
 | 🟣 | `CADRE` : cadrage | `🟣 CADRE · mon-api · multi-tenant` | 03 Cadrage & prototypes |
 | 🎨 | `PROTO` : prototype UI | `🎨 PROTO · mon-web · tableau-bord v2` | 03 Cadrage & prototypes |
 | 🧪 | `TEST` : recette de Milestone (Sonnet) | `🧪 TEST · mon-api · ms auth-core` | 04 Relais & maintenance |
@@ -184,7 +192,7 @@ Hôtes : `☁ atelier`, `💻 local`. Le badge tient sur une ligne et ne coûte 
 
 ### 2.3 bis Ligne d'état : dernière ligne de chaque message final
 
-Dans tout chat $dev, si Paul doit répondre ou agir, écris trois lignes courtes au maximum, sans badge, bilan ni préambule. Ligne 1 « Problème — » : ce qui bloque concrètement. Ligne 2 « Solution proposée — » : ta recommandation. Ligne 3 : la ligne d’état habituelle, avec la réponse ou le geste précis après « Toi : ». Utilise ⏸ À TOI si la suite attend Paul. Garde les détails pour sa demande. Cette règle prime sur le format de compte rendu, y compris en cadrage et en campagne.
+Pour $dev point, même ciblé ou terminé par ⏸ À TOI, restitue intégralement le rapport du pilote avec toutes ses rubriques et sa ligne d’état. Un blocage se décrit en langage courant : ce qui empêche d’avancer, la solution proposée et qui peut agir. Réserve les trois lignes aux demandes d’intervention isolées et aux questions ciblées de Paul sur un souci : « Problème — », « Solution proposée — », puis la ligne d’état avec le geste précis après « Toi : » (ou « rien » si un agent s’en charge).
 
 Tout message final d'un chat du workflow (campagnes, DEV, CADRE, PROTO, TEST, RELAIS, BILAN, AIDE, ARCHI, sessions de la passerelle poste) se termine par une ligne seule :
 

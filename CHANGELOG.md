@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 3.6.5 — chats développeur de l’humain et des campagnes — 03/12/2026
+
+Un chat `DEV` ouvert par une campagne porte la pastille 🤖 ; celui que l’humain lance avec `$dev issue` garde 🔵. Le réveil et le ménage conservent la pastille lorsqu’ils mettent à jour un titre.
+
 ## 3.5.0-test — page du tableau de bord refondue — 27/11/2026
 
 En-tête avec état global, compteurs et fraîcheur ; deux colonnes avec panneau d'actions sur écran large, tout empilé dans un panneau étroit ; chats regroupés et filtrés ; confirmations inline et toasts ; thème et densité mémorisés ; maquette à données fictives sur `/maquette.html`. Serveur et API inchangés.

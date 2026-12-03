@@ -13,6 +13,8 @@ ce que Paul doit faire, et le temps restant. Lecture seule : elle n'écrit rien 
 - Sur le poste, le script interroge atelier par SSH (`registre_distant`) ; les chiffres sont ceux d'atelier.
 - Le même point, rafraîchi tout seul, s'affiche dans le tableau de bord (`$dev tableau`, 3.3, `tableau.md`) : AIDE le rappelle en une ligne après chaque `$dev point`.
 
+Pour $dev point, même ciblé ou terminé par ⏸ À TOI, restitue intégralement le rapport du pilote avec toutes ses rubriques et sa ligne d’état. Un blocage se décrit en langage courant : ce qui empêche d’avancer, la solution proposée et qui peut agir. Réserve les trois lignes aux demandes d’intervention isolées et aux questions ciblées de Paul sur un souci : « Problème — », « Solution proposée — », puis la ligne d’état avec le geste précis après « Toi : » (ou « rien » si un agent s’en charge).
+
 ## Rendu (ordre fixe)
 
 1. **Campagnes** : avancement (closes / total), clôtures des 24 dernières heures, issues restantes, temps restant.
@@ -40,7 +42,7 @@ autre chose que son propre travail) :
   `--reserve "<motif>"` (irréversible ou root, secret à fournir, hors mandat). La ligne d'état liste ces issues dans
   « Toi : décider pour … », et `places` donne aussi `ouvertes` / `ouvertes_max`.
 - Pour `paul`, `--quoi` donne l'action exacte et, pour une décision, la réponse proposée :
-  « Choisir le moteur Word (proposé : HtmlToOpenXml) ».
+  « Le document Word perd ses tableaux. Valider le moteur HtmlToOpenXml pour les conserver. ».
 - Un changement de statut sans `--attend` lève l'arrêt. `contexte` liste `a_qualifier` (issues `bloquee`
   sans arrêt) : l'orchestrateur les qualifie à sa reprise.
 

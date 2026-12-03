@@ -104,6 +104,9 @@ test('campagne : brouillon, contrat obligatoire, lancement, statuts fermés, tit
   P.statutIssue(c, 'refonte', 'DEV-101', 'close', preuve);
   assert.equal(P.titreCampagne(P.lireCampagne(c, 'refonte')).titre, '🟢 AUTO · mon-api · refonte · 50%');
   assert.equal(P.titre('TEST', 'mon-api', 'ms auth-core').dossier, '04 Relais & maintenance');
+  assert.equal(P.titre('DEV', 'p', 'DEV-1').titre, '🔵 DEV · p · DEV-1', 'chat DEV lancé par Paul');
+  assert.equal(P.titre('DEV', 'p', 'DEV-1', null, 'k').titre, '🤖 DEV · p · DEV-1', 'chat DEV ouvert par une campagne (v3.6.5)');
+  assert.equal(P.titre('CADRE', 'p', 'x', null, 'k').titre, '🟣 CADRE · p · x', 'seul le rôle DEV change de pastille');
 });
 
 test('$dev aide : création, ouverture sans doublon, SKILL.md modifié, archivage, nettoyeur', () => {
@@ -392,11 +395,13 @@ test('passerelle poste : dépôt hors quota, relève, preuves, retour, essais se
 test('réveil : la ligne d’état met à jour le registre et le suffixe du titre ; ligne absente signalée (v2.5)', async () => {
   const c = configTest({ hote: 'atelier', execution: { sandbox: 'danger-full-access', approvalPolicy: 'never' } }); c.appServerFactice = path.join(c.etat, 'as.jsonl');
   P.inscrireChat(c, { chat_id: 'W1', role: 'DEV', projet: 'p', objet: '#1 x', statut: 'actif', hote: 'atelier' });
+  P.inscrireChat(c, { chat_id: 'W2', role: 'DEV', projet: 'p', objet: '#2 y', campagne: 'k', statut: 'actif', hote: 'atelier' });
   c.appServerFacticeMessage = 'Bilan.\n⛔ BLOQUÉ · 3 échecs sur DEV-1 (wkhtmltopdf) · Toi : reprendre ce chat';
   await P.reveil(c);
   const reg = P.lireRegistreChats(c).W1; assert.equal(reg.statut, 'bloque'); assert.match(reg.derniere_ligne, /^⛔ BLOQUÉ/);
   const noms = fs.readFileSync(c.appServerFactice, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.method === 'thread/name/set').map((x) => x.params.name);
   assert.ok(noms.includes('🔵 DEV · p · #1 x · ⛔ BLOQUÉ'), JSON.stringify(noms));
+  assert.ok(noms.includes('🤖 DEV · p · #2 y · ⛔ BLOQUÉ'), 'le réveil garde la pastille 🤖 d’un chat de campagne (v3.6.5) : ' + JSON.stringify(noms));
   c.appServerFacticeMessage = 'Bilan sans ligne.'; await P.reveil(c); assert.equal(P.lireRegistreChats(c).W1.ligne_absente, true);
   assert.match(P.chatsEtat(c).tableau.join('\n'), /⛔ BLOQUÉ · 3 échecs/);
 });
@@ -572,6 +577,11 @@ test('point 2.6 : lecture seule, qui débloque, actions dédoublonnées et trié
   assert.ok(a.estimation.si_actions_faites[1] >= a.estimation.sinon[1]);
   assert.match(p.ligne_etat, /^⏸ À TOI · point de 2 campagne\(s\) fait, 1 blocage\(s\) à qualifier · Toi : Fournir le compte service/);
   assert.match(p.rendu, /\*\*Ce que tu dois faire\*\*\n\n1\. Fournir le compte service \(proposé : compte _2\) — débloque 3 issue\(s\)/);
+  for (const rubrique of ['Campagnes', 'État par campagne', 'Blocages', 'Ce que tu dois faire', 'Ressources']) {
+    assert.ok(p.rendu.includes('**' + rubrique + '**'), 'Point avec action de Paul : ' + rubrique);
+  }
+  assert.match(p.consigne, /intégralement.*⏸ À TOI/);
+  assert.match(P.REGLE_LIGNE_ETAT, /Pour \$dev point.*intégralement/);
   assert.equal(p.rendu.split('\n').at(-1), p.ligne_etat, 'le rendu finit par la ligne d’état');
   assert.deepEqual(P.point(at, ['c']).campagnes.map((c) => c.campagne), ['c'], 'nommée : incluse même en pause');
 });

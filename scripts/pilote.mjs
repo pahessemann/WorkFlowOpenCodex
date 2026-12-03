@@ -17,6 +17,8 @@ export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
 export const VERSION = '3.5.0-test';
 const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '❓', ARCHI: '🏛', PROJET: '💬' };
+// v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par Paul.
+const PASTILLE_DEV_CAMPAGNE = '🤖';
 const DOSSIERS = { AUTO: '01 Campagnes', SUP: '01 Campagnes', MS: '01 Campagnes', DEV: '02 Développement', CADRE: '03 Cadrage & prototypes', PROTO: '03 Cadrage & prototypes', TEST: '04 Relais & maintenance', RELAIS: '04 Relais & maintenance', BILAN: '04 Relais & maintenance', AIDE: '00 Accueil', ARCHI: '00 Accueil', PROJET: '00 Accueil' };
 export const TITRE_ARCHI = '🏛 ARCHI · workflow';
 const SUFFIXES = ['⏸ GO', '⛔ BLOQUÉ', '✅'];
@@ -268,10 +270,11 @@ export function escalade(cfg, { criticite, essai, nature = 'bug', sousAgent = fa
 }
 
 // ---------- titres, badges, cartes ----------
-export function titre(role, projet, objet, etat) {
+export function titre(role, projet, objet, etat, campagne = null) {
   role = String(role).toUpperCase(); if (!PASTILLES[role]) refuser('RÔLE INCONNU', role);
   if (role === 'ARCHI') return { titre: TITRE_ARCHI, dossier: DOSSIERS.ARCHI }; // titre fixe, comme AIDE : ni projet ni suffixe d'état
-  const parts = [PASTILLES[role] + ' ' + role, projet, objet].filter(Boolean); if (etat) parts.push(etat);
+  const pastille = role === 'DEV' && campagne ? PASTILLE_DEV_CAMPAGNE : PASTILLES[role];
+  const parts = [pastille + ' ' + role, projet, objet].filter(Boolean); if (etat) parts.push(etat);
   return { titre: parts.join(' · '), dossier: DOSSIERS[role] + (role === 'DEV' ? ' / ' + projet : '') };
 }
 export function titreCampagne(c) {
@@ -864,7 +867,7 @@ export function enregistrerArchi(cfg, id, modele) {
   return inscrireChat(cfg, { chat_id: id, role: 'ARCHI', titre: TITRE_ARCHI, objet: 'workflow', projet: 'workflow', dossier: DOSSIERS.ARCHI, modele: modele || reg[id]?.modele || modeleArchi(cfg), hote: 'local', lien: { type: 'sujet', id: 'workflow' }, statut: 'actif', action: 'chat ARCHI enregistré' });
 }
 // ----- ménage -----
-const PASTILLE_ROLE = /^(🟢|🟠|🔷|🔵|🟣|🎨|🧪|⚙️|📘|❓|💬|🏛\uFE0F?)\s(AUTO|SUP|MS|DEV|CADRE|PROTO|TEST|RELAIS|BILAN|AIDE|PROJET|ARCHI)\s·\s(.+)$/u;
+const PASTILLE_ROLE = /^(🟢|🟠|🔷|🔵|🤖|🟣|🎨|🧪|⚙️|📘|❓|💬|🏛\uFE0F?)\s(AUTO|SUP|MS|DEV|CADRE|PROTO|TEST|RELAIS|BILAN|AIDE|PROJET|ARCHI)\s·\s(.+)$/u;
 function taillesSessions(racine, ids = null) {
   const voulus = ids ? new Set(ids) : null; const chemins = {}; const pile = [racine];
   while (pile.length) { const d = pile.pop(); let l = []; try { l = fs.readdirSync(d, { withFileTypes: true }); } catch { continue; }
@@ -915,7 +918,7 @@ export function analyserMenage(cfg, { chats = [], maintenant = new Date(), linea
     else if (estClos && age > conf.archive) ajout('a_archiver', '✅ depuis ' + (age >= 1 ? Math.round(age) + ' j' : Math.round(age * 24) + ' h') + ' : déplacer dans 99 Archives', true, [{ type: 'archiver' }]);
     else if (!estClos && age > conf.dormant) ajout('dormant', 'sans activité depuis ' + Math.round(age) + ' j : reprendre, mettre en pause ou archiver ?', false, [{ type: 'dormant' }]);
     if (role && (!m || (DOSSIERS[role] && c.dossier && sectionDe(DOSSIERS[role]) !== c.dossier))) {
-      const ops = []; if (!m && r) ops.push({ type: 'renommer', titre: titre(role, r.projet || 'general', r.objet || t).titre }); if (DOSSIERS[role] && c.dossier !== sectionDe(DOSSIERS[role])) ops.push({ type: 'ranger', dossier: sectionDe(DOSSIERS[role]) });
+      const ops = []; if (!m && r) ops.push({ type: 'renommer', titre: titre(role, r.projet || 'general', r.objet || t, null, r.campagne).titre }); if (DOSSIERS[role] && c.dossier !== sectionDe(DOSSIERS[role])) ops.push({ type: 'ranger', dossier: sectionDe(DOSSIERS[role]) });
       if (ops.length) ajout('mal_nomme', ops.map((o) => o.type === 'renommer' ? 'renommer en « ' + o.titre + ' »' : 'ranger dans ' + o.dossier).join(', '), true, ops); }
     if (r?.ligne_absente && !estClos) ajout('sans_ligne', 'dernier message sans ligne d’état : le lui rappeler', false, []);
     if (taille > conf.seuil) ajout('trop_lourd', 'contexte estimé ' + Math.round(taille / 1000) + 'k tokens : fiche de reprise, recréer, archiver l’ancien', false, [{ type: 'recreer' }]);
@@ -1006,7 +1009,7 @@ export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd,
     if (r.status !== 0) refuser('CHAT NON CRÉÉ', 'délégation à atelier : ' + (r.stderr || r.stdout || '').trim().slice(0, 300));
     return { ...JSON.parse(r.stdout), delegue_a: cfg.ssh.atelier };
   }
-  const id = catalogue(cfg, modele); const t = titre(role, projet, objet);
+  const id = catalogue(cfg, modele); const t = titre(role, projet, objet, null, campagne);
   const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg));
   try {
     const e = cfg.execution || {};
@@ -1658,7 +1661,7 @@ export function candidatsNettoyeur(cfg, chats, { maintenant = new Date(), jours 
 export const ETATS_LIGNE = { '▶': 'EN COURS', '⏳': 'EN ATTENTE', '⏸': 'À TOI', '⛔': 'BLOQUÉ', '✅': 'TERMINÉ' };
 const STATUT_PAR_LIGNE = { 'EN COURS': 'actif', 'EN ATTENTE': 'actif', 'À TOI': 'attente_go', 'BLOQUÉ': 'bloque', 'TERMINÉ': 'clos' };
 const SUFFIXE_PAR_LIGNE = { 'À TOI': '⏸ GO', 'BLOQUÉ': '⛔ BLOQUÉ', 'TERMINÉ': '✅' };
-const DEMANDE_A_PAUL = "Dans tout chat $dev, si Paul doit répondre ou agir, écris trois lignes courtes au maximum, sans badge, bilan ni préambule. Ligne 1 « Problème — » : ce qui bloque concrètement. Ligne 2 « Solution proposée — » : ta recommandation. Ligne 3 : la ligne d’état habituelle, avec la réponse ou le geste précis après « Toi : ». Utilise ⏸ À TOI si la suite attend Paul. Garde les détails pour sa demande. Cette règle prime sur le format de compte rendu, y compris en cadrage et en campagne.";
+const DEMANDE_A_PAUL = "Pour $dev point, même ciblé ou terminé par ⏸ À TOI, restitue intégralement le rapport du pilote avec toutes ses rubriques et sa ligne d’état. Un blocage se décrit en langage courant : ce qui empêche d’avancer, la solution proposée et qui peut agir. Réserve les trois lignes aux demandes d’intervention isolées et aux questions ciblées de Paul sur un souci : « Problème — », « Solution proposée — », puis la ligne d’état avec le geste précis après « Toi : » (ou « rien » si un agent s’en charge).";
 export const REGLE_LIGNE_ETAT = 'Ligne d’état : termine CHAQUE message final par une ligne seule, la dernière, au format exact « <icône> <ÉTAT> · <ce que tu fais ou attends, en une phrase> · Toi : <rien | action exacte pour Paul> », avec un seul de ces états : ▶ EN COURS (tu travailles, ou tes sous-agents, avec reprise automatique prévue), ⏳ EN ATTENTE (poste, créneau, dépendance, réveil), ⏸ À TOI (un des 3 motifs d’interruption), ⛔ BLOQUÉ, ✅ TERMINÉ. ' + DEMANDE_A_PAUL;
 const net = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export function formatLigne(icone, quoi, toi = 'rien') { if (!ETATS_LIGNE[icone]) refuser('ÉTAT INCONNU', icone); return icone + ' ' + ETATS_LIGNE[icone] + ' · ' + net(quoi) + ' · Toi : ' + net(toi || 'rien'); }
@@ -1865,7 +1868,7 @@ export function point(cfg, noms = [], { maintenant = Date.now() } = {}) {
   const toi = actions_paul.slice(0, 2).map((a) => a.action + ' (' + a.issues.join(', ') + ')').join(' ; ') + (actions_paul.length > 2 ? ' ; et ' + (actions_paul.length - 2) + ' autre(s) action(s)' : '');
   const ligne_etat = actions_paul.length ? formatLigne('⏸', 'point de ' + n + ' campagne(s) fait' + (qualifier.length ? ', ' + qualifier.length + ' blocage(s) à qualifier' : ''), toi) : formatLigne('✅', 'point de ' + n + ' campagne(s) fait, rien ne t’attend' + (qualifier.length ? ' ; ' + qualifier.length + ' blocage(s) à qualifier par les orchestrateurs' : ''), 'rien');
   try { releverAbonnement(cfg, { maintenant }); } catch {}
-  const p = { genere_le: new Date(maintenant).toISOString(), campagnes, actions_paul, ressources, abonnement: resumeAbonnement(cfg, maintenant), chats_archives_24h: chatsArchives24h(cfg, maintenant), ligne_etat, consigne: 'Recopie le champ rendu tel quel, sans rien ajouter ni retirer ; point en lecture seule.' };
+  const p = { genere_le: new Date(maintenant).toISOString(), campagnes, actions_paul, ressources, abonnement: resumeAbonnement(cfg, maintenant), chats_archives_24h: chatsArchives24h(cfg, maintenant), ligne_etat, consigne: 'Recopie intégralement le champ rendu, y compris quand il finit par ⏸ À TOI. Toutes les rubriques du point restent visibles.' };
   return { ...p, rendu: rendrePoint(p) };
 }
 
@@ -2076,7 +2079,7 @@ function tenirVerrouVoie(f) { // null : la voie est à ce processus ; sinon le p
   catch (e) { if (e.code !== 'EEXIST') throw e; const pid = Number(fs.readFileSync(f, 'utf8')); let vivant = false; try { process.kill(pid, 0); vivant = pid !== process.pid; } catch {} if (vivant) return pid; fs.writeFileSync(f, String(process.pid)); return null; }
 }
 // ---------- v2.16 : archivage automatique des chats du poste par la passerelle (app-server local) ----------
-const ROLE_TRAVAIL = /^(🔵 DEV|🟣 CADRE|🎨 PROTO|⚙️ RELAIS|🧪 TEST|📘 BILAN|🟢 AUTO|🟠 SUP|🟡 MS|💬 PROJET)\s·/u;
+const ROLE_TRAVAIL = /^(🔵 DEV|🤖 DEV|🟣 CADRE|🎨 PROTO|⚙️ RELAIS|🧪 TEST|📘 BILAN|🟢 AUTO|🟠 SUP|🟡 MS|💬 PROJET)\s·/u;
 export function clientAppServerLocal(cfg) {
   const exe = cfg.codexExecutable; if (!exe || !fs.existsSync(exe)) throw new Error('codexExecutable introuvable');
   const p = spawn(exe, ['app-server'], { stdio: ['pipe', 'pipe', 'ignore'], windowsHide: true });
@@ -2178,7 +2181,7 @@ async function suivreLigne(cfg, s, chat, info, lu) {
   const l = lireLigneEtat(msg);
   if (!l) { if (!info.ligne_absente) inscrireChat(cfg, { chat_id: chat, ligne_absente: true, action: 'dernier message sans ligne d’état' }); return null; }
   if (info.derniere_ligne !== l.ligne || info.ligne_absente) inscrireChat(cfg, { chat_id: chat, derniere_ligne: l.ligne, derniere_ligne_le: new Date().toISOString(), ligne_absente: false, ...(['archive', 'a_creer'].includes(info.statut) ? {} : { statut: l.statut }), action: 'ligne d’état : ' + l.etat });
-  if (info.role && info.objet && !['AUTO', 'SUP', 'MS', 'AIDE', 'ARCHI'].includes(info.role)) { const voulu = titre(info.role, info.projet || 'general', info.objet, l.suffixe).titre; if (lu?.thread?.name && lu.thread.name !== voulu) await s.call('thread/name/set', { threadId: chat, name: voulu }).catch(() => {}); }
+  if (info.role && info.objet && !['AUTO', 'SUP', 'MS', 'AIDE', 'ARCHI'].includes(info.role)) { const voulu = titre(info.role, info.projet || 'general', info.objet, l.suffixe, info.campagne).titre; if (lu?.thread?.name && lu.thread.name !== voulu) await s.call('thread/name/set', { threadId: chat, name: voulu }).catch(() => {}); }
   return l;
 }
 export function signalementsPoste(cfg, c) {
