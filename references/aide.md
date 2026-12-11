@@ -52,6 +52,6 @@ registre reste à jour.
 
 Le chat AIDE explique le workflow et oriente les demandes couvertes par le mandat. Pour lancer une commande, utiliser le [lanceur](lanceur.md) avec le modèle réel du chat et une fiche de contexte. Pour une évolution, retrouver le chat ARCHI enregistré. Vérifier la réception de la fiche avant de conclure.
 
-Pour un [point des campagnes](point.md), restituer le rapport du registre configuré. Pour l’état des chats, fournir leurs identifiants et derniers messages à `etat chats --chats-stdin`. Conserver l’origine et la fraîcheur des données distantes.
+Pour un [point des campagnes](point.md), restituer le rapport du registre configuré. Pour l’état des chats, consulter d’abord le registre (`pilote.mjs chats`). Utiliser l’état neutre enregistré pour les chats privés. Pour les seuls chats locaux suivis par `$dev` et non privés, fournir les identifiants et derniers messages à `etat chats --chats-stdin`. Conserver l’origine et la fraîcheur des données distantes.
 
 Pour ouvrir le [tableau local](tableau.md), `tableau servir` démarre ou retrouve le serveur et fournit son URL de session. Ouvrir cette URL dans le navigateur prévu par l’installation. Une consultation ne demande aucune action sur la page.

@@ -8,15 +8,25 @@ Décrire qui utilisera le résultat, dans quelle situation et comment cette pers
 
 Délimiter les dépôts, les issues, les environnements, les effets permis et les actions réservées. Identifier qui peut autoriser quoi à partir du profil. Présenter les questions ouvertes ensemble et conserver la décision au support convenu. Le GO couvre le résultat et les opérations énumérées. Une fusion qui déclenche une livraison exige que ses deux effets soient couverts.
 
+Le suivi commence par un rattachement explicite au workflow ou par un lien de campagne existant. Avant de proposer un rangement, une action Linear ou de publier un état, vérifier ce lien dans le registre. Un autre workflow peut employer les mêmes titres de chats.
+
 ## Avancer avec les dépendances
 
 Le pilote distingue la composition d’un brouillon et le lancement. Avant de lancer, consulter les registres, vérifier le mandat et rattacher le travail à un seul orchestrateur. Chaque issue garde son objet, sa branche ou son espace de travail et ses preuves. Rendre explicite le résultat dont dépend une autre issue, par exemple la disponibilité d’un fichier de test. Sérialiser deux changements incompatibles sur le même fichier.
 
 Dans le mandat validé, choisir une méthode proportionnée, noter une décision qui engage la suite et poursuivre les tâches indépendantes. Pour déléguer, transmettre le critère à vérifier, les fichiers utiles, les dépendances et la portée des autorisations. L’agent délégué lit la politique sur son propre hôte. Si elle manque ou contredit celle du mandat, il signale le point précis avant l’action concernée.
 
+### Choisir où exécuter une tâche
+
+Vérifier les outils et les droits du chat qui recevra le travail. Une requête HTTP peut suffire à lire une ressource. Une page qui exécute du JavaScript peut demander un navigateur sans interface. Si une personne doit saisir un code, résoudre un CAPTCHA ou choisir dans une fenêtre, démarrer directement dans un chat interactif sur le poste autorisé par le profil.
+
+Pour un agent de la passerelle, `passerelle.delai_max_min` donne la durée par défaut en minutes. Avec `--delai`, indiquer la durée d’exécution en secondes. Une tâche déjà déposée garde sa durée explicite lors de la reprise. Avec `--attendre`, indiquer combien de secondes le demandeur attend le résultat. Si cette attente expire, conserver l’identifiant et consulter `poste resultat <tâche>`. Si l’agent est interrompu, le superviseur produit un `retour.md` récupérable dès l’interruption ou à la reprise. Il préserve les preuves déjà déposées et indique celles qui manquent.
+
 ## Obtenir une décision
 
 Quand une action dépasse le mandat, qu’une validation manque ou qu’un environnement est indisponible, suspendre l’action concernée. Expliquer l’effet attendu, le choix proposé, qui peut agir et ce qui peut continuer. À la reprise, rattacher la décision à l’issue et vérifier que la révision, la cible et les effets prévus correspondent toujours au mandat.
+
+Pour une décision prise hors campagne, utiliser `pilote.mjs decision hors-campagne <référence> "<décision>"`. La référence permet de retrouver la décision dans le journal privé de l’hôte.
 
 ## Faire la recette et rendre le résultat
 
@@ -29,5 +39,7 @@ Distinguer ce qui est développé, revu, fusionné, livré et vérifié sur la c
 Consulter le registre du pilote pour identifier le chat responsable et sa dernière activité. La fiche de reprise contient l’objectif, le mandat, l’état réel, les décisions, la révision, les preuves, le blocage éventuel et la prochaine action. Garder les références aux données privées sur leur support autorisé.
 
 Avec `$dev clear`, le remplaçant reçoit la fiche et attend. Vérifier sa réception, transférer le suivi dans le registre, vérifier qu’un seul chat peut poursuivre, puis archiver le précédent. Si une étape échoue, reprendre au dernier état vérifié. Une campagne déjà active se poursuit depuis son chat enregistré.
+
+Pour un chat lancé avec `--prive`, le contexte détaillé reste dans le chat. Le registre et ses vues affichent des libellés neutres pour le titre, l’objet et les textes libres, y compris si l’application fournit un titre ou un dernier message. Après le transfert, vérifier l’identité du remplaçant, son rôle, son état et la conservation du mode privé. Avant de revenir à une version qui ignore ce mode, suspendre le suivi des chats privés.
 
 Les commandes et leurs contrats figurent dans [l’entrée du skill](SKILL.md). Le [parcours d’installation](README.md#installer-avec-un-agent) permet de configurer les décisions propres à une équipe.

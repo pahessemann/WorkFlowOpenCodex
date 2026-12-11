@@ -1,5 +1,11 @@
 # Changelog du socle public
 
+## 4.1.0 — périmètre des chats et retours du poste — 11/12/2026
+
+Le suivi, le ménage et les actions liées à Linear exigent un rattachement explicite ou un lien de campagne existant. L’invocation implicite du skill est désactivée. À la réinstallation, sauvegarder hors des racines de skills et vérifier qu’une seule copie est active.
+
+La passerelle distingue le délai de l’agent et l’attente du demandeur. Après interruption, un retour récupérable inventorie les preuves. Une intervention humaine se prépare dans un chat interactif. Le mode `--prive` conserve un suivi technique au lancement, au réveil et après `$dev clear`. Les décisions hors campagne ont leur journal privé.
+
 ## 4.0.0 — version stable — 11/12/2026
 
 La version testée avec le socle commun et le profil privé devient la version 4. Les travaux des anciennes branches sont réunis sur la branche principale. Le comportement des campagnes et le parcours d’installation restent ceux du socle validé.

@@ -117,15 +117,16 @@ test('$dev aide : création, ouverture sans doublon, SKILL.md modifié, archivag
   assert.ok(r.creation.premier_message.startsWith('▣ ❓ AIDE — workflow')); assert.ok(r.creation.premier_message.includes('« ⚠ Workflow : »'));
   P.enregistrerAide(c, 'T1', 'gpt-6-luna');
   r = P.aide(c, { chats: [A('T1')] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, []);
-  r = P.aide(c, { chats: [A('T1'), A('T0', { maj: '2026-11-18T10:00:00Z' })] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, ['T0']); assert.equal(r.signalements.length, 1);
+  r = P.aide(c, { chats: [A('T1'), A('T0', { maj: '2026-11-18T10:00:00Z' })] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, []); assert.equal(r.signalements.length, 0);
   fs.writeFileSync(path.join(c.etat, 'SKILL.md'), 'v2');
   r = P.aide(c, { chats: [A('T1')] }); assert.equal(r.action, 'maj'); assert.match(r.message, /^ℹ SKILL\.md mis à jour le .+ : relis-le avant de répondre\. Lis WORKFLOW\.md et ORGANISATION\.md/);
   P.enregistrerAide(c, 'T1'); assert.equal(P.aide(c, { chats: [A('T1')] }).action, 'ouvrir');
   r = P.aide(c, { chats: [A('T1', { archive: true })] }); assert.equal(r.action, 'creer'); assert.equal(r.raison, 'archivé'); assert.deepEqual(r.archiver, []);
-  r = P.aide(c, { chats: [A('T9')] }); assert.equal(r.raison, 'non enregistré'); assert.deepEqual(r.archiver, ['T9']);
+  r = P.aide(c, { chats: [A('T9')] }); assert.equal(r.raison, 'absent'); assert.deepEqual(r.archiver, []);
   r = P.aide(c, { chats: [A('T1')], recreer: true }); assert.equal(r.action, 'creer'); assert.deepEqual(r.archiver, ['T1']);
   r = P.aide(c, { chats: [], indisponibles: ['gpt-6-luna'] }); assert.equal(r.creation.modele, 'claude-haiku-5-5'); assert.match(r.signalements[0], /indisponible/);
   const vieux = '2026-11-01T10:00:00Z';
+  P.inscrireChat(c, { chat_id: 'X', role: 'AUTO' });
   assert.deepEqual(P.candidatsNettoyeur(c, [A('T1', { titre: P.TITRE_AIDE + ' ✅', maj: vieux }), { id: 'X', titre: '🟢 AUTO · p · x · 100% · ✅', maj: vieux }, { id: 'T1', titre: 'autre ✅', maj: vieux }], { maintenant: new Date('2026-11-19') }), ['X']);
 });
 
@@ -295,6 +296,39 @@ test('v2.13 : sous-agents Sonnet, Sol et Astra ; nom de catalogue ; relais OpenA
   assert.match(P.contexte.toString(), /jamais le nom court/);
 });
 
+test('archives des skills : protection après expiration et restauration hors des racines actives', () => {
+  const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'archives-skills-'));
+  const [tmp, corbeille, worktrees, skills, sauvegardes] =
+    ['tmp', 'corbeille', 'worktrees', 'skills', 'sauvegardes'].map(nom => path.join(racine, nom));
+  for (const dir of [tmp, corbeille, worktrees, skills, sauvegardes]) fs.mkdirSync(dir);
+  const cfg = { etat: path.join(racine, 'etat'), nettoyage: { actif: true, tmp, corbeille, worktrees } };
+  const actif = path.join(skills, 'dev');
+  fs.mkdirSync(actif);
+  fs.writeFileSync(path.join(actif, 'SKILL.md'), 'version initiale');
+  fs.writeFileSync(path.join(actif, 'profil.local'), 'profil fictif');
+  const sauvegarde = path.join(sauvegardes, 'avant-maj');
+  fs.cpSync(actif, sauvegarde, { recursive: true });
+  const archive = path.join(corbeille, 'archives-skills', 'avant-maj');
+  fs.mkdirSync(path.dirname(archive));
+  fs.cpSync(sauvegarde, archive, { recursive: true });
+  fs.writeFileSync(path.join(actif, 'SKILL.md'), 'nouvelle version');
+  assert.deepEqual(fs.readdirSync(skills), ['dev']);
+  const voisin = path.join(corbeille, 'archives-skills-ordinaire');
+  fs.writeFileSync(voisin, 'temporaire jetable');
+  const maintenant = Date.now() + 72 * 3600000;
+  for (const appliquer of [false, true]) {
+    const resultat = P.nettoyerDisque(cfg, { appliquer, maintenant });
+    assert.deepEqual(resultat.erreurs, []);
+    assert.equal(resultat.corbeille.supprimes, 1);
+    assert.equal(fs.existsSync(voisin), !appliquer);
+    assert.equal(fs.readFileSync(path.join(archive, 'SKILL.md'), 'utf8'), 'version initiale');
+  }
+  fs.cpSync(sauvegarde, actif, { recursive: true });
+  assert.equal(fs.readFileSync(path.join(actif, 'SKILL.md'), 'utf8'), 'version initiale');
+  assert.equal(fs.readFileSync(path.join(actif, 'profil.local'), 'utf8'), 'profil fictif');
+  assert.deepEqual(fs.readdirSync(skills), ['dev']);
+});
+
 test('v2.14 : nettoyage du disque : tmp ancien, corbeille expirée, worktrees d’issues closes propres et poussés ; le reste est gardé', () => {
   assert.equal(P.configNettoyage(configTest({ hote: 'atelier' })).actif, false, 'jamais actif sans nettoyage.actif explicite');
   assert.equal(code(() => P.nettoyerDisque(configTest({ hote: 'atelier' }))), 'NETTOYAGE INACTIF');
@@ -359,6 +393,10 @@ test('v2.16 : la passerelle range les chats du workflow terminés ou inactifs du
     { id: 'h', name: '🔵 DEV · p · DEV-2', updatedAt: s(3), status: { type: 'idle' } }];
   const archives = []; const client = { call: async (m, p) => { if (m === 'thread/list') return { data: fils, nextCursor: null }; if (m === 'thread/archive') { archives.push(p.threadId); return {}; } return {}; }, fermer: () => {} };
   const cfg = configTest({ hote: 'local' });
+  for (const [chat_id, role] of Object.entries({ a: 'AIDE', b: 'ARCHI', c: 'CADRE', d: 'DEV', e: 'CADRE', g: 'TEST', h: 'DEV' })) {
+    P.inscrireChat(cfg, { chat_id, role });
+  }
+  fils.push({ ...fils[2], id: 'exterieur' });
   const blanc = await P.archiverChatsPoste(cfg, { client, maintenant: now, appliquer: false });
   assert.deepEqual(blanc.map((x) => x.chat).sort(), ['c', 'd']); assert.deepEqual(archives, [], 'simulation : rien d’archivé');
   const r = await P.archiverChatsPoste(cfg, { client, maintenant: now });
@@ -711,6 +749,7 @@ test('3.5.1 : chats.campagne_close_archive_heures raccourcit l’archivage d’u
 test('2.6.2 : le ménage archive après archive_apres_heures (1 h)', () => {
   const at = configTest({ chats: { archive_apres_heures: 1 } });
   const vieux = new Date(Date.now() - 2 * 3600000).toISOString();
+  for (const chat_id of ['X', 'Y']) P.inscrireChat(at, { chat_id, role: 'DEV' });
   const a = P.analyserMenage(at, { chats: [{ id: 'X', titre: '🔵 DEV · p · DEV-3 · ✅', maj: vieux }, { id: 'Y', titre: '🔵 DEV · p · DEV-4 · ✅', maj: new Date().toISOString() }] });
   assert.equal(a.totaux.a_archiver, 1);
   const d = JSON.parse(fs.readFileSync(path.join(at.etat, 'menage', 'derniere.json'), 'utf8'));

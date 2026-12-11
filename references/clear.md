@@ -9,3 +9,9 @@ La commande s’exécute dans le chat à transférer. Le registre conserve le r�
 5. Ranger et archiver l’ancien chat dans l’application. Après confirmation, jouer `pilote.mjs clear archiver <ancien> <nouveau>`, puis indiquer au nouveau chat qu’il peut poursuivre.
 
 Si le transfert est interrompu, conserver les deux chats. Examiner le registre avant toute relance. La commande `pilote.mjs clear recuperer` permet de reprendre les transferts interrompus dont les registres sont restés compatibles. En cas de conflit, conserver les données et le signaler à la personne habilitée.
+
+## Chat privé
+
+Vérifier l’identifiant du chat source dans le suivi du pilote. Le titre seul ne prouve pas son rattachement. Pour une source privée, préparer le remplaçant depuis cet identifiant avec `clear creer` ou `clear preparer`. Le pilote transmet le mode privé, le rôle et le modèle. Sur le poste, donner au nouveau chat le titre neutre du registre et lui transmettre directement la fiche. Sur l’hôte d’exécution, le pilote lit le répertoire de travail dans l’application et place la fiche dans le premier message.
+
+`clear rattacher` vérifie que le remplaçant privé a été préparé pour cette source. Les deux identifiants restent visibles dans le journal technique du relais. Le réveil du remplaçant reprend après confirmation de l’archivage de l’ancien chat. La fiche et les messages du chat restent à l’écart du registre et du journal du relais.

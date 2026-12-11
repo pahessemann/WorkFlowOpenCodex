@@ -4,7 +4,7 @@ WorkFlowOpenCodex est un skill pour piloter des travaux de développement depuis
 
 Pour un correctif isolé, une issue Linear et un chat de développement suffisent. Pour une évolution qui touche plusieurs composants, on regroupe les issues en **campagne**. Un chat en garde la responsabilité du cadrage validé jusqu’au bilan. On peut revenir le lendemain, demander le point et retrouver les blocages sans relire chaque conversation.
 
-La version stable est **4.0.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.0.0`.
+La version stable est **4.1.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.1.0`.
 
 ## Installer avec un agent
 
@@ -19,7 +19,13 @@ Sur l’hôte à installer, prévoir Node.js 20 ou plus récent et une copie de 
 5. **Créer le profil privé.** Utiliser le fichier validé, en Markdown UTF-8, dans un emplacement privé hors du dépôt public. Depuis la racine du skill installé, exécuter `node scripts/organisation.mjs installer "<chemin du fichier validé>"`. La création est exclusive. Si un profil est apparu entre-temps, la commande le conserve. Restreindre l’accès au dossier aux utilisateurs autorisés et garder le profil hors publication.
 6. **Vérifier la lecture.** Suivre l’entrée [SKILL.md](SKILL.md) de la copie installée. Sa commande `node scripts/organisation.mjs lire` charge les deux documents pour l’agent. Faire reformuler une règle propre à cette installation, par exemple qui autorise la livraison et sur quelle cible. Comparer à la règle validée. Si une réponse manque, elle reste « à préciser ». Corriger toute divergence avant un travail qui en dépend. Ce contrôle se fait sur chaque hôte concerné, en session privée.
 
+**Mise à jour et restauration.** Avant de remplacer un fichier, inventorier récursivement sur chaque hôte les `SKILL.md` qui déclarent `name: dev-orchestrator` dans les racines de découverte, y compris dans les sous-dossiers cachés, renommés ou imbriqués dans le skill installé. Sauvegarder la copie à remplacer dans un dossier privé hors de ces racines et hors des zones nettoyées. Vérifier la sauvegarde en la relisant et en comparant la liste des chemins et les empreintes SHA-256 avec la source. Conserver cette sauvegarde indépendamment de toute archive de migration.
+
+Pour archiver d’anciennes copies dans la corbeille gérée par le pilote, utiliser le sous-dossier réservé `archives-skills/`. Vérifier avant le déplacement que le nettoyeur en service l’exclut, ou établir une protection persistante sur le système de fichiers si une ancienne version tourne encore. Comparer à nouveau noms et empreintes après déplacement. Après installation ou restauration, refaire cet inventaire récursif sur chaque hôte et vérifier qu’un seul manifeste déclare ce nom, au chemin prévu. Pour revenir en arrière, restaurer les fichiers communs depuis la sauvegarde vérifiée en préservant le profil, la configuration et les registres en service.
+
 ### Vérifier les accès utiles
+
+Le manifeste déclare `dev-orchestrator` et `agents/openai.yaml` demande une invocation explicite. Pour utiliser le raccourci textuel `$dev`, indiquer dans les instructions de l’installation qu’une commande commençant par ce raccourci ouvre le `SKILL.md` installé. Limiter cette convention aux dossiers et chats concernés et respecter le workflow déclaré par les autres dossiers.
 
 Avant le premier travail, identifier avec l’installateur les répertoires que l’agent peut modifier, les services qu’il peut joindre et les opérations qui demandent une validation. Vérifier les accès retenus par des lectures ciblées du dépôt et du suivi des tâches. Une liaison distante ou un déployeur se vérifie uniquement si l’équipe l’utilise. Consigner les limites dans `ORGANISATION.md` et les paramètres machine dans `poste.local.json`.
 

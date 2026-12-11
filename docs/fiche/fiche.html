@@ -18,7 +18,7 @@
 <body>
   <main>
     <section>
-      <p><small>WorkFlowOpenCodex · 4.0.0</small></p>
+      <p><small>WorkFlowOpenCodex · 4.1.0</small></p>
       <h1>Installer le workflow dans son équipe</h1>
       <p>Le socle décrit comment passer d’un besoin à un résultat vérifié. Chaque équipe choisit qui peut décider, quels hôtes elle utilise et où les agents peuvent intervenir.</p>
       <h2>Où écrire chaque règle ?</h2>
@@ -32,23 +32,29 @@
         <li>Donner à l’agent la consigne du README. Il cherche d’abord le profil dans le dossier du skill et le conserve s’il existe.</li>
         <li>Sur un poste neuf, reprendre un profil de l’équipe avec l’accord de l’installateur ou rédiger ensemble les règles. Préciser les décideurs, outils, hôtes, environnements, validations et actions réservées.</li>
         <li>Valider le texte avant la création du fichier privé. Une réponse « à préciser » laisse l’action en attente. Le document peut désigner une source de configuration et ne contient aucun secret.</li>
+        <li>Avant une mise à jour, sauvegarder le skill hors des dossiers de découverte et de la purge. Après la copie, vérifier qu’une seule installation est active sur chaque hôte.</li>
         <li>Depuis l’installation, suivre <code>SKILL.md</code>. L’agent lit les deux documents et reformule une règle locale choisie par l’équipe. Refaire ce contrôle après une réinstallation.</li>
       </ol>
+      <h2>Vérifier le périmètre</h2>
+      <p>Le workflow démarre sur commande explicite. Pour inclure un chat dans le suivi, le ménage ou une action Linear, vérifier son rattachement ou son lien de campagne dans le registre.</p>
     </section>
     <section class="page">
-      <p><small>WorkFlowOpenCodex · 4.0.0</small></p>
+      <p><small>WorkFlowOpenCodex · 4.1.0</small></p>
       <h1>Du mandat à la recette</h1>
       <h2>Cadrer le résultat</h2>
       <p>Pour un export CSV, décider si le fichier doit reprendre les filtres à l’écran. Inscrire le scénario de vérification, la cible et les actes couverts par le GO. Une fusion qui déclenche une livraison engage aussi la cible de livraison.</p>
       <h2>Suivre les dépendances</h2>
       <p>Composer la campagne en brouillon. Une fois le mandat validé, le chat responsable suit les issues et avance sur celles qui sont prêtes. Si une décision manque, indiquer qui peut agir, ce qui attend et ce qui peut continuer.</p>
+      <h2>Déléguer au bon poste</h2>
+      <p>Vérifier les outils du chat. Un code, un CAPTCHA ou un choix à l’écran demande un chat interactif. Pour un agent de la passerelle, <code>--delai</code> fixe sa durée en secondes et <code>--attendre</code> borne l’attente du demandeur. Après interruption, lire le retour et les preuves conservées.</p>
       <h2>Vérifier et livrer</h2>
       <p>Ouvrir le CSV et comparer son contenu aux lignes attendues. Relever la révision, l’environnement et le résultat. Appliquer la politique de l’équipe pour la fusion, la livraison et le contrôle de la version servie.</p>
       <h2>Retrouver le travail</h2>
       <ul>
         <li><code>$dev point</code> donne l’avancement, les blocages et l’action attendue. <code>$dev tableau</code> ouvre la vue locale.</li>
+        <li>Hors campagne, <code>decision hors-campagne</code> consigne le choix dans le journal privé.</li>
         <li><code>pilote.mjs contexte &lt;campagne&gt;</code> retrouve le mandat et l’état de la campagne.</li>
-        <li><code>$dev clear</code> prépare une fiche de reprise. Vérifier le remplaçant, transférer le suivi, puis archiver le chat précédent. Un seul chat poursuit le travail.</li>
+        <li><code>$dev clear</code> prépare une fiche de reprise. Vérifier le remplaçant, transférer le suivi, puis archiver le chat précédent. Un seul chat poursuit le travail. Avec <code>--prive</code> au lancement, son remplaçant conserve le suivi sous libellés neutres.</li>
       </ul>
     </section>
   </main>

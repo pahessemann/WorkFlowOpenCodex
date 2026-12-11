@@ -9,7 +9,7 @@
 
 Le chat lanceur ne fait que lancer : il ne cadre pas et ne code pas. **ARCHI** lance toujours avec `--depuis-role ARCHI` : jamais `executer_ici`, même si son modèle est celui du routeur (v2.5.4).
 
-## `node <pilote> lancer <commande> [arguments] --depuis-modele <modèle du chat> --fiche-stdin [--projet <p>] [--criticite <c>] [--garder <chat> | --nouveau]`
+## `node <pilote> lancer <commande> [arguments] --depuis-modele <modèle du chat> --fiche-stdin [--projet <p>] [--criticite <c>] [--garder <chat> | --nouveau] [--prive]`
 
 1. **Routage** : le routeur donne le modèle de la commande (ex. `cadrage standard`, soit Opus 5.5). S'il est identique au modèle du chat courant, la réponse est `executer_ici`.
 2. **Doublon** : les registres des deux hôtes sont consultés. Un chat vivant (`actif`, `attente_go`, `bloque`, `a_creer`) de même rôle et même objet est rouvert (`action: ouvrir`). Pour un sujet proche (même vocabulaire à 50 % ou plus), une seule question : `--garder <chat>` ou `--nouveau`.
@@ -18,6 +18,14 @@ Le chat lanceur ne fait que lancer : il ne cadre pas et ne code pas. **ARCHI** l
 5. **Premier message** : carte d'identité, règle d'accès, fiche de lancement et commande à exécuter. Le chat reçoit également la consigne de lire `WORKFLOW.md` et le profil privé `ORGANISATION.md` sur son hôte.
 6. **Réponse au lanceur**, en une ligne : `→ ouvert : 🟣 CADRE · <projet> · <objet> (Opus 5.5, 03 Cadrage & prototypes)`.
 
-**Repli** : si aucun chat ne peut être créé par programme, `lancer` rend un bloc prêt à coller (dossier, titre exact, modèle, premier message). Il inscrit quand même le chat au registre avec le statut `a_creer`, et `$dev menage` le rattache ensuite.
+**Repli** : si aucun chat ne peut être créé par programme, `lancer` rend un bloc prêt à coller (dossier, titre exact, modèle, premier message). Il inscrit quand même le chat au registre avec le statut `a_creer`, puis rend son identifiant dans `registre`. Après avoir vérifié le chat créé dans l’application, exécuter `node <pilote> chat-rattacher <registre> <chat_id>` sur le même hôte. Pour ARCHI, utiliser `archi enregistrer <chat_id>`.
 
 v2.19.1 : `node <pilote> discuter|cadrage|prototype|issue|… --depuis-modele … --fiche-stdin` sans le mot `lancer` est accepté comme `lancer <commande> …` : ces commandes n’existent que par le lanceur.
+
+## Suivi privé
+
+Pour un cadreur hors campagne, utiliser `node <pilote> lancer cadrage <sujet> --prive --fiche-stdin`. Les alias de discussion et `chat-travail <rôle> <projet> <objet> --modele <modèle> --prive` transmettent le même mode. Le premier message et la fiche manuelle contiennent le contexte de travail et vont uniquement dans le chat destinataire. Le titre de l’application et le registre portent le rôle et « Chat privé ».
+
+Le lanceur ouvre un chat dédié, même si le modèle courant convient. Il écarte les rapprochements par sujet en mode privé. Pour rouvrir un chat privé de même rôle, passer son identifiant avec `--garder` sur une commande qui réutilise les chats. Les discussions ouvrent toujours un nouveau chat. Le réveil ignore les identifiants provisoires `a_creer`. Leur rattachement par identifiant conserve la confidentialité.
+
+Pour inscrire explicitement un chat existant, appeler `node <pilote> chat-inscrire --json-stdin` avec `chat_id`, `role` et les métadonnées techniques vérifiées. Ajouter `--prive` pour activer le suivi privé, y compris sur une inscription antérieure. Les mises à jour suivantes conservent ce choix. Le registre courant, les nouveaux rapports et les nouveaux journaux de suivi utilisent les métadonnées protégées. Les rapports produits avant ce choix gardent leur historique.

@@ -1,6 +1,6 @@
 {
-  "version": "4.0.0",
-  "description": "Évaluations du pilote avec des projets fictifs et des registres temporaires. Exécuter node scripts/evals.mjs.",
+  "version": "4.1.0",
+  "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "cas": [
     {
       "id": "composer",
@@ -1612,7 +1612,7 @@
     },
     {
       "id": "menage-archi-hors-registre",
-      "commande": "ménage : un 🏛 ARCHI créé à la main hors registre est rattaché (action sûre)",
+      "commande": "Un titre ARCHI sans rattachement reste hors du ménage.",
       "config": {
         "hote": "atelier",
         "deploiement_serveurs": false,
@@ -1635,7 +1635,8 @@
       ],
       "attendu": {
         "code": 0,
-        "contient": "rattacher au registre (ARCHI · workflow)"
+        "contient": "\"lignes\": 0",
+        "exclut": "R2"
       }
     },
     {
@@ -2675,6 +2676,513 @@
         "code": 0,
         "contient": "ORGANISATION.md",
         "fichier": "as.jsonl"
+      }
+    },
+    {
+      "id": "prive-lancement",
+      "commande": "Au lancement, le registre masque le sujet et conserve le rôle.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl",
+        "appServerFacticeMessage": "⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien"
+      },
+      "argv": [
+        "chat-travail",
+        "CADRE",
+        "demo",
+        "TEMOIN-FICTIF-410",
+        "--prive",
+        "--modele",
+        "claude-opus-5-5",
+        "--consigne",
+        "Examiner TEMOIN-FICTIF-410"
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "chats.json",
+        "contient": [
+          "\"prive\": true",
+          "\"role\": \"CADRE\"",
+          "factice-1"
+        ],
+        "exclut": "TEMOIN-FICTIF-410"
+      }
+    },
+    {
+      "id": "prive-reveil",
+      "commande": "Le réveil enregistre un état issu du dernier message sous libellé neutre.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl",
+        "appServerFacticeMessage": "⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien"
+      },
+      "avant": [
+        [
+          "chat-travail",
+          "CADRE",
+          "demo",
+          "TEMOIN-FICTIF-410",
+          "--prive",
+          "--modele",
+          "claude-opus-5-5",
+          "--consigne",
+          "Examiner TEMOIN-FICTIF-410"
+        ]
+      ],
+      "argv": [
+        "reveil"
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "chats.json",
+        "contient": [
+          "\"prive\": true",
+          "\"role\": \"CADRE\"",
+          "factice-1",
+          "\"derniere_ligne\""
+        ],
+        "exclut": "TEMOIN-FICTIF-410"
+      }
+    },
+    {
+      "id": "prive-etat",
+      "commande": "Le tableau ignore le texte privé fourni par l’application.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl",
+        "appServerFacticeMessage": "⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien"
+      },
+      "avant": [
+        [
+          "chat-travail",
+          "CADRE",
+          "demo",
+          "TEMOIN-FICTIF-410",
+          "--prive",
+          "--modele",
+          "claude-opus-5-5",
+          "--consigne",
+          "Examiner TEMOIN-FICTIF-410"
+        ],
+        {
+          "fichier": "app.json",
+          "contenu": "[{\"id\": \"factice-1\", \"titre\": \"TEMOIN-FICTIF-410\", \"dernier_message\": \"⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien\"}]"
+        }
+      ],
+      "argv": [
+        "etat",
+        "chats",
+        "--chats-fichier",
+        "app.json"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "CADRE",
+        "exclut": "TEMOIN-FICTIF-410"
+      }
+    },
+    {
+      "id": "prive-menage",
+      "commande": "Le rapport de ménage ne reprend pas le titre privé fourni par l’application.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl",
+        "appServerFacticeMessage": "⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien"
+      },
+      "avant": [
+        [
+          "chat-travail",
+          "CADRE",
+          "demo",
+          "TEMOIN-FICTIF-410",
+          "--prive",
+          "--modele",
+          "claude-opus-5-5",
+          "--consigne",
+          "Examiner TEMOIN-FICTIF-410"
+        ],
+        {
+          "fichier": "app.json",
+          "contenu": "[{\"id\": \"factice-1\", \"titre\": \"TEMOIN-FICTIF-410\", \"dernier_message\": \"⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien\"}]"
+        }
+      ],
+      "argv": [
+        "menage",
+        "--chats-fichier",
+        "app.json"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "\"rapport\"",
+        "exclut": "TEMOIN-FICTIF-410"
+      }
+    },
+    {
+      "id": "prive-clear",
+      "commande": "Après transfert et réveil, le registre conserve le mode privé du remplaçant.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl",
+        "appServerFacticeMessage": "⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien"
+      },
+      "avant": [
+        [
+          "chat-travail",
+          "CADRE",
+          "demo",
+          "TEMOIN-FICTIF-410",
+          "--prive",
+          "--modele",
+          "claude-opus-5-5",
+          "--consigne",
+          "Examiner TEMOIN-FICTIF-410"
+        ],
+        [
+          "clear",
+          "preparer",
+          "factice-1",
+          "reprise-test"
+        ],
+        [
+          "clear",
+          "rattacher",
+          "factice-1",
+          "reprise-test"
+        ],
+        [
+          "clear",
+          "archiver",
+          "factice-1",
+          "reprise-test"
+        ]
+      ],
+      "argv": [
+        "reveil"
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "chats.json",
+        "contient": [
+          "\"prive\": true",
+          "\"role\": \"CADRE\"",
+          "\"remplace\": \"factice-1\"",
+          "\"chat_id\": \"reprise-test\"",
+          "\"derniere_ligne\""
+        ],
+        "exclut": "TEMOIN-FICTIF-410",
+        "cle": "reprise-test"
+      }
+    },
+    {
+      "id": "etat-autre-workflow",
+      "commande": "Un chat de même rôle fourni par l’application reste hors du tableau.",
+      "avant": [
+        {
+          "fichier": "app.json",
+          "contenu": "[{\"id\": \"externe\", \"titre\": \"🟣 CADRE · TEMOIN-FICTIF-410\", \"dernier_message\": \"⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien\"}]"
+        }
+      ],
+      "argv": [
+        "etat",
+        "chats",
+        "--chats-fichier",
+        "app.json"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "\"tableau\": []",
+        "exclut": "TEMOIN-FICTIF-410"
+      }
+    },
+    {
+      "id": "agent-delai-defaut",
+      "commande": "La tâche en file transmet au poste sa durée en secondes.",
+      "config": {
+        "passerelle": {
+          "delai_max_min": 123
+        }
+      },
+      "avant": [
+        {
+          "fichier": "fiche.txt",
+          "contenu": "Lire la fixture."
+        },
+        [
+          "poste",
+          "demander",
+          "--agent",
+          "--objet",
+          "Essai",
+          "--script",
+          "fiche.txt",
+          "--attendre",
+          "0"
+        ]
+      ],
+      "argv": [
+        "poste",
+        "attendre-commande",
+        "--duree",
+        "1"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "\"delai_s\": 7380,"
+      }
+    },
+    {
+      "id": "agent-delai-explicite",
+      "commande": "La tâche en file transmet au poste sa durée en secondes.",
+      "config": {
+        "passerelle": {
+          "delai_max_min": 123
+        }
+      },
+      "avant": [
+        {
+          "fichier": "fiche.txt",
+          "contenu": "Lire la fixture."
+        },
+        [
+          "poste",
+          "demander",
+          "--agent",
+          "--objet",
+          "Essai",
+          "--script",
+          "fiche.txt",
+          "--attendre",
+          "0",
+          "--delai",
+          "7311"
+        ]
+      ],
+      "argv": [
+        "poste",
+        "attendre-commande",
+        "--duree",
+        "1"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "\"delai_s\": 7311,"
+      }
+    },
+    {
+      "id": "agent-interrompu-retour",
+      "commande": "Une reprise après expiration laisse un retour récupérable.",
+      "avant": [
+        {
+          "fichier": "poste/file/C-test.json",
+          "contenu": "{\"id\": \"C-test\", \"type\": \"commande\", \"mode\": \"agent\", \"statut\": \"en_cours\", \"pris_le\": \"2000-01-01T00:00:00Z\", \"essais_env\": 1, \"delai_s\": 60, \"historique\": []}"
+        }
+      ],
+      "argv": [
+        "poste",
+        "attendre-commande",
+        "--duree",
+        "1"
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "poste/retours/C-test/retour.md",
+        "contient": [
+          "Preuves absentes",
+          "C-test"
+        ]
+      }
+    },
+    {
+      "id": "agent-interrompu-preuve",
+      "commande": "La reprise conserve le contenu d’une preuve déjà déposée.",
+      "avant": [
+        {
+          "fichier": "poste/file/C-test.json",
+          "contenu": "{\"id\": \"C-test\", \"type\": \"commande\", \"mode\": \"agent\", \"statut\": \"en_cours\", \"pris_le\": \"2000-01-01T00:00:00Z\", \"essais_env\": 1, \"delai_s\": 60, \"historique\": []}"
+        },
+        {
+          "fichier": "poste/retours/C-test/essai-2/preuves/trace.txt",
+          "contenu": "preuve témoin"
+        }
+      ],
+      "argv": [
+        "poste",
+        "attendre-commande",
+        "--duree",
+        "1"
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "poste/retours/C-test/essai-2/preuves/trace.txt",
+        "contient": "preuve témoin"
+      }
+    },
+    {
+      "id": "decision-journal-prive",
+      "commande": "Une décision hors campagne atteint son journal dédié.",
+      "argv": [
+        "decision",
+        "hors-campagne",
+        "DEMO-1",
+        "Choix fictif."
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "DEMO-1 · Choix fictif.",
+        "fichier": "decisions-hors-campagne.md"
+      }
+    },
+    {
+      "id": "agent-interrompu-inventaire",
+      "commande": "Le résultat récupérable indique les preuves déposées pour cet essai.",
+      "avant": [
+        {
+          "fichier": "poste/file/C-test.json",
+          "contenu": "{\"id\": \"C-test\", \"type\": \"commande\", \"mode\": \"agent\", \"statut\": \"en_cours\", \"pris_le\": \"2000-01-01T00:00:00Z\", \"essais_env\": 1, \"delai_s\": 60, \"historique\": []}"
+        },
+        {
+          "fichier": "poste/retours/C-test/essai-2/preuves/trace.txt",
+          "contenu": "preuve témoin"
+        },
+        [
+          "poste",
+          "attendre-commande",
+          "--duree",
+          "1"
+        ]
+      ],
+      "argv": [
+        "poste",
+        "resultat",
+        "C-test"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "Preuves déposées",
+          "C-test"
+        ],
+        "exclut": "Preuves absentes"
+      }
+    },
+    {
+      "id": "agent-delai-invalide",
+      "commande": "Une demande hors de la limite configurée est refusée avant exécution.",
+      "config": {
+        "passerelle": {
+          "delai_max_min": 123
+        }
+      },
+      "avant": [
+        {
+          "fichier": "fiche.txt",
+          "contenu": "Lire la fixture."
+        }
+      ],
+      "argv": [
+        "poste",
+        "demander",
+        "--agent",
+        "--objet",
+        "Essai",
+        "--script",
+        "fiche.txt",
+        "--attendre",
+        "0",
+        "--delai",
+        "7381"
+      ],
+      "attendu": {
+        "code": 2,
+        "contient": "DÉLAI INVALIDE"
+      }
+    },
+    {
+      "id": "agent-interaction-visible",
+      "commande": "La consigne déléguée indique où saisir un code ou résoudre un CAPTCHA.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl"
+      },
+      "argv": [
+        "chat-travail",
+        "CADRE",
+        "demo",
+        "essai",
+        "--modele",
+        "claude-opus-5-5",
+        "--consigne",
+        "Examiner le fichier."
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "as.jsonl",
+        "contient": [
+          "CAPTCHA",
+          "chat interactif sur le poste"
+        ]
+      }
+    },
+    {
+      "id": "prive-lanceur-cadrage",
+      "commande": "Le lanceur transmet le mode privé au chat de cadrage dédié.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl",
+        "appServerFacticeMessage": "⏳ EN ATTENTE · TEMOIN-FICTIF-410 · Toi : rien"
+      },
+      "argv": [
+        "lancer",
+        "cadrage",
+        "TEMOIN-FICTIF-410",
+        "--nouveau",
+        "--prive",
+        "--projet",
+        "demo",
+        "--fiche",
+        "Note TEMOIN-FICTIF-410"
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "chats.json",
+        "contient": [
+          "\"prive\": true",
+          "\"role\": \"CADRE\"",
+          "factice-1"
+        ],
+        "exclut": "TEMOIN-FICTIF-410"
+      }
+    },
+    {
+      "id": "menage-autre-workflow-linear",
+      "commande": "Un titre DEV évoquant une issue close ne déclenche aucune action de ménage sur un chat non rattaché.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl"
+      },
+      "avant": [
+        {
+          "fichier": "app.json",
+          "contenu": "[{\"id\": \"externe\", \"titre\": \"🔵 DEV · demo · DEMO-17\", \"hote\": \"atelier\", \"maj\": \"2020-01-01T00:00:00Z\"}]"
+        },
+        {
+          "fichier": "etats.json",
+          "contenu": "{\"DEMO-17\":\"Done\"}"
+        }
+      ],
+      "argv": [
+        "menage",
+        "appliquer",
+        "tout",
+        "--chats-fichier",
+        "app.json",
+        "--linear-fichier",
+        "etats.json"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "\"applique_texte\": \"aucune\"",
+        "exclut": "DEMO-17"
       }
     }
   ]

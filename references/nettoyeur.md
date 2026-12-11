@@ -23,7 +23,7 @@ ou équivalent sur atelier).
 obligatoires). Le réveil le lance toutes les 6 h, ou chaque heure sous 40 Gio libres.
 
 - `/tmp` : entrée de l'agent, rien de modifié depuis 24 h, aucun processus dessus : supprimée.
-- Corbeille `~/.trash-migration-v2` : élément entré depuis plus de 48 h : purgé. C'est la seule purge définitive hors `/tmp`.
+- Corbeille `~/.trash-migration-v2` : le nettoyeur exclut le dossier réservé `archives-skills/` et tout son contenu à chaque passage. Pour les autres entrées, la durée de rétention par défaut est de 48 h.
 - Worktrees liés d'issues closes, propres, poussés, hors livrables protégés et hors processus : déplacés dans la corbeille
   (`nettoyage-<date>`), puis `git worktree prune`. Raison affichée pour chaque worktree gardé.
 - Hors automatisme : qualifications, images containerd, environnements de recette, instantanés Incus.

@@ -4,14 +4,13 @@ Le ménage ne s'occupe que des chats. Worktrees, branches, processus et caches r
 
 ## Analyse (lecture seule) : `node <pilote> menage --chats-fichier <f> [--linear-fichier <f>]`
 
-Modèle : routeur `pilotage leger`. L'agent fournit la liste des chats des hôtes raccordés, sous la forme `[{ id, titre, hote, archive, maj, dossier }]` lue avec `list_threads`, en incluant les dossiers de la barre latérale. Il peut fournir en option l'état Linear des issues liées. `pilote.mjs` confronte ces chats au registre des deux hôtes, aux campagnes et à la taille des sessions.
+Modèle : routeur `pilotage leger`. L'agent fournit la liste des chats des hôtes raccordés, sous la forme `[{ id, titre, hote, archive, maj, dossier }]` lue avec `list_threads`, en incluant les dossiers de la barre latérale. Avant toute consultation de Linear, limiter la liste aux identifiants d’issues explicitement liés aux chats suivis ou présents dans leur campagne. L’état de ces issues peut être fourni au pilote. `pilote.mjs` confronte ces chats au registre des deux hôtes, aux campagnes et à la taille des sessions.
 
 | Catégorie | Critère | Action | Sûre |
 | :--- | :--- | :--- | :---: |
 | `a_cloturer` | objet clos (issue close, campagne close), titre sans ✅ | bilan posté, puis titre en ✅ | oui |
 | `a_archiver` | ✅ depuis plus de `chats.archive_apres_heures` (1 h ; le réveil d'atelier l'archive déjà de lui-même, v2.6.2) | déplacer dans `99 Archives` et archiver | oui |
 | `mal_nomme` | titre non conforme au §2.1 ou mauvais dossier | renommer, ranger | oui |
-| `hors_registre` | chat inconnu du registre | rattacher (sûr) ; rôle illisible : archivage proposé | oui / non |
 | `doublon` | même rôle et même objet | garder le plus récent, archiver l'autre | non |
 | `dormant` | aucune activité depuis `chats.dormant_jours` (14), objet non clos | demander : reprendre, mettre en pause ou archiver | non |
 | `sans_ligne` | dernier message sans ligne d'état (relevé par le réveil, v2.5) | rappeler la règle au chat | non |
@@ -23,8 +22,8 @@ En tête du rapport viennent les rappels : `⏸ GO` en attente depuis plus de 24
 
 - `surs` : seulement les actions sûres. `<numéros>` : les lignes choisies, sûres ou non. `tout` : tout, sauf les chats dormants.
 - Sur atelier, `pilote.mjs` applique lui-même : renommer, ranger, archiver et poster, par l'app-server. Pour les chats du poste, il rend `operations_outil`, que l'agent applique avec les outils de l'application (`set_thread_title`, `move_thread_to_sidebar_section`, `set_thread_archived`).
-- **Garde-fous** : archiver ne supprime jamais rien. Les chats `❓ AIDE`, `🏛 ARCHI` et les chats de campagne en cours ne sont jamais archivés. Chaque action est inscrite au registre avec sa date (`historique`).
-- **`🏛 ARCHI`** : jamais archivé, clos ni recréé par le ménage, même avec `appliquer tout`. Il peut être rattaché au registre et signalé `trop_lourd` (action à décider, sans opération automatique) : ARCHI prépare sa fiche puis applique [la reprise vérifiée](clear.md).
+- **Garde-fous** : archiver ne supprime jamais rien. Les chats `❓ AIDE`, `🏛 ARCHI` et les chats de campagne en cours ne sont jamais archivés. Le registre conserve l’historique des actions ordinaires. Un suivi privé ne conserve que les métadonnées techniques.
+- **`🏛 ARCHI`** : jamais archivé, clos ni recréé par le ménage, même avec `appliquer tout`. Une fois inscrit, il peut être signalé `trop_lourd` (action à décider, sans opération automatique) : ARCHI prépare sa fiche puis applique [la reprise vérifiée](clear.md).
 
 ## Passage hebdomadaire
 
@@ -53,3 +52,11 @@ v2.18 : un chat `💬 PROJET` (discussion, `discuter.md`) est rangé par le rév
 2. À chaque ménage, l’agent relit la liste ouverte des chats (list_threads), la passe à menage --chats-fichier, et applique les actions sûres.
 3. Un chat terminé (campagne close, cadreur ✅, développeur fini) est rangé ensuite ; un chat encore ouvert est gardé, avec la raison au rapport.
 4. Les chats d’atelier s’archivent par l’application (set_thread_archived), pas par le script du poste.
+
+## Identité du chat et confidentialité
+
+L’analyse, l’application du lot et l’archivage sur le poste vérifient l’identifiant du chat auprès du registre ou de la campagne qui le référence. Les inscriptions des versions précédentes restent valides, sauf celles dont l’historique indique un rattachement automatique par titre. Pour confirmer l’une de ces anciennes entrées, utiliser `chat-inscrire` après vérification de l’identité. Un titre imitant le workflow, une pastille ✅ ou le dossier de l’application ne suffisent jamais à autoriser une opération.
+
+Un lot antérieur au contrôle de périmètre doit être recalculé avant `menage appliquer`. Sur un lot récent, le pilote vérifie de nouveau le rattachement, l’hôte et le mode privé de chaque ligne. Les chats privés gardent leur libellé neutre dans les propositions, les opérations et les rapports d’archivage. Le ménage utilise leur état enregistré et écarte les rapprochements par sujet.
+
+Pour un chat privé trop lourd, le ménage propose `$dev clear` dans le chat concerné. Sur le poste, `operations_outil` rend `proposer_clear` avec la consigne à poster. Sur l’hôte d’exécution, le pilote la transmet au chat. Une ancienne opération `recreer` reçue pour cet identifiant suit la même procédure. La fiche de reprise est transmise dans le premier message du remplaçant, sans copie dans le dossier `reprises/`.

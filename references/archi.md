@@ -9,3 +9,5 @@ Le rôle ARCHI maintient la cohérence du socle et analyse les rapports de fonct
 5. Pour reprendre le chat, transmettre le mandat, les sources et les points ouverts, vérifier le successeur et son accès avant de ranger l’ancien chat. Ne relancer aucun travail déjà suivi.
 
 Pour un rapport reçu en lecture, expliquer la conséquence observée et proposer la correction et sa vérification. La réception du rapport ne déclenche aucune modification.
+
+Pour consigner une décision hors campagne, exécuter sur l’hôte du pilote `node <pilote> decision hors-campagne <identifiant> "<texte>"`. Le pilote écrit dans `decisions-hors-campagne.md` sous le répertoire d’état local. Un second envoi du même identifiant et du même texte conserve une seule entrée. Utiliser un libellé neutre pour un sujet privé. Pour écrire dans une campagne historique nommée `hors-campagne`, utiliser `decision --campagne hors-campagne <identifiant> "<texte>"`.

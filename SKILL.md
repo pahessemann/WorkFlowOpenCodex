@@ -3,15 +3,17 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.0.0
+# Orchestrateur de développement · 4.1.0
 
 ## À l’ouverture et à la reprise
 
 Depuis le dossier **installé** qui contient ce `SKILL.md`, exécuter `node scripts/organisation.mjs lire` et lire sa sortie dans la session privée. Cela charge [WORKFLOW.md](WORKFLOW.md) puis le fichier privé `ORGANISATION.md` situé à ses côtés. Faire cette lecture dans chaque chat de travail, y compris à la reprise et sur l’hôte d’un agent délégué. Utiliser le chemin absolu du script installé si le répertoire courant est celui d’un projet. Ne pas recopier le profil dans les tickets, le registre ou les rapports.
 
+Lors d’une mise à jour, sauvegarder la version précédente hors des racines où les skills sont découverts, à un emplacement protégé de la purge. Vérifier la lisibilité de la sauvegarde et l’unicité du skill actif sur chaque hôte.
+
 Pour une campagne déjà en cours, adopter la nouvelle version au prochain point stable, quand aucune issue n’est en `preflight`, `en_cours`, `revue` ou `recette`. Appliquer le mandat et la politique validée. Un profil absent, vide ou illisible renvoie au [parcours d’installation](README.md#installer-avec-un-agent). Une autorisation manquante ou contradictoire suspend l’action qui en dépend. Une configuration machine, un exemple ou une fiche déléguée ne peuvent accorder de droits supplémentaires.
 
-Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt et la référence de la commande concernée. `<pilote>` désigne le chemin du script `scripts/pilote.mjs` de l’installation, déclaré dans `poste.local.json`. Une discussion libre reste une discussion. Les commandes `$dev` sont les points d’entrée explicites.
+Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt et la référence de la commande concernée. `<pilote>` désigne le chemin du script `scripts/pilote.mjs` de l’installation, déclaré dans `poste.local.json`. Une discussion libre reste une discussion. Les commandes `$dev` sont les points d’entrée explicites. Le fichier `agents/openai.yaml` désactive l’invocation implicite. Respecter le workflow déclaré par le dossier. Pour le suivi, le ménage et les actions liées à Linear, vérifier le rattachement explicite du chat ou son lien existant avec une campagne. Un titre ressemblant à celui d’un rôle ne suffit pas.
 
 ## 1. Commandes
 
@@ -57,6 +59,8 @@ AIDE aiguille, ARCHI traite les évolutions, CADRE prépare le mandat, AUTO ou S
 
 Pour un chat de travail, utiliser `node <pilote> chat-travail <rôle> <projet> <objet> --modele <modèle> --consigne-fichier <fiche>`. Pour un orchestrateur, `node <pilote> chat <campagne>` retrouve ou ouvre le chat enregistré. Vérifier l’hôte, le modèle et les droits. Le registre associe rôle, issue ou campagne, identifiant du chat, hôte et activité. `$dev clear` agit dans le chat courant et reprend sa fiche selon le [socle](WORKFLOW.md#reprendre-un-chat) et la procédure de transfert de la version installée (`references/clear.md`).
 
+Au lancement d’un chat privé, passer `--prive`. Le registre, le réveil, le ménage et les rapports conservent son identité technique, son rôle et son état avec des libellés neutres. Le remplaçant hérite de cette protection lors de `$dev clear`.
+
 ### 2.3 bis. Ligne d’état
 
 Utiliser le badge fourni par `pilote.mjs badge` et terminer les réponses de travail par la ligne d’état. Pour une campagne, reprendre `node <pilote> ligne-etat <campagne> --texte`. Pour `$dev point`, reproduire toutes les rubriques du rapport. Dans une demande de décision, nommer l’obstacle, la solution proposée et le geste précis attendu.
@@ -71,6 +75,6 @@ Pour raccorder une interface, voir [le cadrage UI](references/ui-cadrage.md), [l
 
 ## 4. Ressources et exécution
 
-Lire les limites d’admission et la capacité effective sur l’hôte d’exécution. Pour les commandes lourdes, passer par `node <pilote> lourde <campagne|hors-campagne> --issue <ID> -- <commande>`. La passerelle peut transmettre une tâche avec `pilote.mjs poste deposer` ou une demande avec `pilote.mjs poste demander --shell ssh:<alias>|powershell --objet "<quoi>" --attendre 300 --script-stdin`, si les hôtes sont reliés et la tâche autorisée. Les variantes et les retours sont décrits dans [le contrat de la passerelle](references/poste.md).
+Lire les limites d’admission et la capacité effective sur l’hôte d’exécution. Pour les commandes lourdes, passer par `node <pilote> lourde <campagne|hors-campagne> --issue <ID> -- <commande>`. La passerelle peut transmettre une tâche avec `pilote.mjs poste deposer` ou une demande avec `pilote.mjs poste demander --shell ssh:<alias>|powershell --objet "<quoi>" --attendre 300 --script-stdin`, si les hôtes sont reliés et la tâche autorisée. Pour une demande `--agent`, la durée d’exécution par défaut vient de `passerelle.delai_max_min`. Un `--delai` explicite s’exprime en secondes. `--attendre` borne seulement l’attente du demandeur. Pour un code, un CAPTCHA ou un choix humain, ouvrir dès le départ un chat interactif sur un poste autorisé. Les variantes et les retours sont décrits dans [le contrat de la passerelle](references/poste.md).
 
 Le développement peut s’appuyer sur Ponytail full. Pour une interface, Unslop et Impeccable apportent une aide ciblée si ces skills sont installés. Un second avis via Claude Advisor nécessite un environnement Claude Code compatible et l’autorisation d’y transmettre le contexte. Dans tous les cas, la recette porte sur le résultat convenu dans le mandat.
