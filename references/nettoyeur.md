@@ -12,8 +12,7 @@ ou équivalent sur atelier).
 - Ressources Docker de recette : seulement celles enregistrées comme appartenant à une
   issue close ; jamais de `prune` global.
 - **Chats** : hors périmètre. Clôture, archivage, renommage, rangement et doublons de chats relèvent de `$dev menage` (`menage.md`).
-- Espace disque : arrêter toute passe si `C:` passe sous 2 Gio ; worktrees et caches
-  sur `D:` ou sur atelier.
+- Espace disque : vérifier les seuils et les volumes de travail configurés sur l’hôte.
 - **Livrables hors Git** (`livrables/<ID>/`) : jamais effacés par le nettoyeur ni par la purge des worktrees tant que l'issue n'est pas close. La liste protégée est rendue par `node <pilote> nettoyeur candidats` (`ne_jamais_toucher`) et par `node <pilote> livrables proteges`.
 - **Tâches planifiées déclarées** (`taches_planifiees` de `poste.local.json`, `protegee: true`) : jamais supprimées ni désactivées par `$dev nettoyeur` ni par le futur `$dev menage` ; la liste est rendue par `node <pilote> nettoyeur candidats` (`taches_protegees`). Elles restent cachées à l'écran mais figurent dans `$dev etat` avec leur dernière exécution réussie.
 
@@ -30,5 +29,4 @@ obligatoires). Le réveil le lance toutes les 6 h, ou chaque heure sous 40 Gio l
 - Hors automatisme : qualifications, images containerd, environnements de recette, instantanés Incus.
 
 Réglages (`nettoyage`) : `tmp_heures` (24), `corbeille_heures` (48), `intervalle_heures` (6), `seuil_libre_gio` (40), `tmp`,
-`corbeille`, `worktrees`. Compte rendu : `.pilote/nettoyage.json`. L'exécutant de l'hôte surveille l'espace non alloué du volume
-btrfs (balance sous 15 Gio, agrandissement de 20 Gio sous 2 Gio dans la limite de 300 Gio) ; `$dev point` affiche les deux.
+`corbeille`, `worktrees`. Compte rendu : `.pilote/nettoyage.json`. Vérifier que la rétention et toute purge sont autorisées par `ORGANISATION.md` avant activation.

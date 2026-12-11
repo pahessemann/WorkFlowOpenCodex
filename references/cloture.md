@@ -1,13 +1,5 @@
-# Clôture de campagne — `$dev cloture <campagne>`
+# Clôturer une campagne — `$dev cloture <campagne>`
 
-Portée : une campagne entière, quand toutes ses issues sont closes ou explicitement
-mises de côté.
+Comparer les issues closes ou écartées au contrat validé. Vérifier l’intégration, les exceptions acceptées et les preuves. Consigner le résultat, les écarts et les suites dans le support prévu par `ORGANISATION.md`. Pour un vault raccordé, suivre [ingestion.md](ingestion.md).
 
-1. Vérifier les preuves : chaque issue close a sa PR fusionnée et son bilan versé.
-2. Bilan de campagne dans Obsidian (sous-agent `obsidian`, `ingestion.md`) :
-   résultat, décisions prises seul (journal), écarts au contrat, suites.
-3. `pilote.mjs campagne cloturer <nom>` : statut `close`, registre archivé dans
-   `.pilote/archives/`.
-4. Titre du chat de campagne suffixé `✅` ; le réveil d'atelier l'archive dès que ce chat `📘 BILAN` est terminé (v2.6.2).
-5. Chat `📘 BILAN` dans `04 Relais & maintenance` seulement si Paul le demande.
-
+`campagne cloturer <nom>` marque la clôture dans le registre. Vérifier le résultat avant le rangement du chat. Si un chat de bilan est demandé, rattacher sa référence et conserver l’accès aux preuves.

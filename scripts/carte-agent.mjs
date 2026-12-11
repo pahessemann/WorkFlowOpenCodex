@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// carte-agent.mjs — complète en arrière-plan une carte de dépôt « squelette » avec un sous-agent Haiku (2 000 tokens maximum).
+// carte-agent.mjs — complète en arrière-plan une carte de dépôt « squelette » avec un sous-agent lecteur (2 000 tokens maximum).
 // Usage : node carte-agent.mjs <poste.local.json> <projet>   (lancé détaché par pilote.mjs ouvrir ou pilote.mjs carte)
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs'; import path from 'node:path'; import os from 'node:os'; import { spawnSync } from 'node:child_process';
 process.env.PILOTE_CONFIG = process.argv[2];
 const P = await import('./pilote.mjs');
@@ -16,7 +17,11 @@ try {
   const lire = (f, max) => { try { const t = fs.readFileSync(path.join(projet.chemin, f), 'utf8'); return t.length > max ? t.slice(0, max) + '\n[…tronqué]' : t; } catch { return ''; } };
   const projetMd = lire('PROJECT.md', 9000);
   const gates = projetMd.split('\n').filter((l) => /(final|conditionnelle):|test/i.test(l) && l.includes('|')).slice(0, 25).join('\n');
+  // Le lecteur travaille sur sa fiche et ne peut pas ouvrir les fichiers du skill.
+  const profil = spawnSync(process.execPath, [fileURLToPath(new URL('./organisation.mjs', import.meta.url)), 'lire'], { encoding: 'utf8', windowsHide: true });
+  if (profil.status !== 0) throw new Error('Profil de cette installation indisponible.');
   const consigne = ['Tu es un sous-agent lecteur. Rédige la carte de dépôt de « ' + nom + ' » en Markdown, 2 000 tokens au maximum, en français.',
+    'Règles de travail privées pour ta session, à garder hors de la carte :', profil.stdout,
     'Sections : 1. Rôle du dépôt (2 lignes) ; 2. Stack et versions ; 3. Arborescence utile (dossiers clés, où vit quoi) ; 4. Commandes : installer, construire, tester (ciblé et complet), lancer ; 5. Conventions et pièges visibles ; 6. Points d’entrée pour une issue.',
     'N’invente rien : n’utilise que les éléments ci-dessous. Ne lance aucune commande. Réponds uniquement par la carte, en commençant par « # Carte de dépôt — ' + nom + ' ».',
     '', '## Arborescence (fichiers suivis, hors dépendances et builds)', arbo,
@@ -24,7 +29,9 @@ try {
     '', '## Commandes de test et gates (PROJECT.md)', gates || 'aucune',
     '', '## PROJECT.md', projetMd || 'absent'].join('\n');
   const sortie = path.join(os.tmpdir(), 'carte-' + nom + '-' + process.pid + '.md');
-  const modele = P.catalogue(cfg, cfg.modeles.lecteur?.jusqu_a_100k || 'claude-haiku-5-5');
+  const lecteur = cfg.modeles.lecteur?.jusqu_a_100k;
+  if (!lecteur) throw new Error('Modèle lecteur absent de poste.local.json');
+  const modele = P.catalogue(cfg, lecteur);
   log('début · modèle ' + modele + ' · ' + consigne.length + ' caractères de contexte');
   const r = spawnSync(cfg.codexExecutable || 'codex', ['exec', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '-m', modele, '-C', os.tmpdir(), '-o', sortie], { input: consigne, encoding: 'utf8', windowsHide: true, timeout: 15 * 60000 });
   const texte = fs.existsSync(sortie) ? fs.readFileSync(sortie, 'utf8').trim() : '';

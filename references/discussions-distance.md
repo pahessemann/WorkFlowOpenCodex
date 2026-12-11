@@ -1,15 +1,5 @@
-# Discussions et recette à distance
+# Discussion et recette à distance
 
-À charger seulement quand les outils de l'app manquent sur la machine (agent lancé sur
-atelier sans l'app) ou pour une recette sur appareil.
+Un hôte distant peut ouvrir un chat par son app-server, avec un modèle disponible et les permissions configurées pour ce tour. Les registres indiquent où reprendre le travail.
 
-- **Ouvrir un chat** : `pilote.mjs` lance le tour via l'app-server de l'hôte, avec le
-  modèle explicite et le réglage d'exécution de `poste.local.json` appliqué à **chaque**
-  tour (`sandboxPolicy`). Le titre vient de `pilote.mjs titre`.
-- **Aperçu web** : servir en `127.0.0.1` sur l'hôte ; sur atelier, ouvrir le port au
-  navigateur des agents par le dispositif (`recette-atelier.md`). Jamais d'écoute sur
-  une interface publique.
-- **Recette sur appareil Android** : émulateur d'atelier selon le `PROJECT.md` du
-  projet ; un appareil physique reste une recette réservée à Paul.
-- **iOS** : exploration seulement si le contrat le demande.
-
+Pour une recette web, servir l’aperçu en boucle locale. Si l’installation dispose d’un [service de recette](recette-atelier.md), utiliser le port qu’il expose au navigateur autorisé. Pour un appareil ou un émulateur, vérifier la plateforme, la disponibilité, les accès et les gestes autorisés dans `PROJECT.md` et `ORGANISATION.md`.

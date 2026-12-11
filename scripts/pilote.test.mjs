@@ -57,7 +57,7 @@ test('Fable 5.2 n’est jamais routé ; choix visuels sur Fable 5.1 ; img2code n
   const c = configTest();
   assert.equal(P.router(c, { tache: 'choix-visuel', criticite: 'standard', sousAgent: true }).modele, FABLE51);
   const c2 = configTest(); c2.modeles.oeil = FABLE52;
-  assert.equal(code(() => P.router(c2, { tache: 'choix-visuel', criticite: 'leger' })), 'MODÈLE RÉSERVÉ À PAUL');
+  assert.equal(code(() => P.router(c2, { tache: 'choix-visuel', criticite: 'leger' })), 'MODÈLE RÉSERVÉ AU RESPONSABLE');
   assert.equal(code(() => P.router(c, { tache: 'img2code', criticite: 'standard' })), 'TÂCHE NON REPRISE');
 });
 
@@ -100,11 +100,11 @@ test('campagne : brouillon, contrat obligatoire, lancement, statuts fermés, tit
   const preuve = path.join(c.etat, 'DEV-101.recette.json');
   fs.writeFileSync(preuve, JSON.stringify({ issue: 'DEV-101', criteres: [{ critere: 'export refusé sans période', controle: 'dialogue sans période', resultat: 'echec' }] }));
   assert.equal(code(() => P.statutIssue(c, 'refonte', 'DEV-101', 'close', preuve)), 'RECETTE INCOMPLÈTE');
-  fs.writeFileSync(preuve, JSON.stringify({ issue: 'DEV-101', criteres: [{ critere: 'export refusé sans période', controle: 'dialogue sans période', resultat: 'ok', preuve: 'capture 01' }, { critere: 'rendu tablette', controle: 'aucun', resultat: 'non_applicable', justification: 'tablette physique réservée à Paul' }] }));
+  fs.writeFileSync(preuve, JSON.stringify({ issue: 'DEV-101', criteres: [{ critere: 'export refusé sans période', controle: 'dialogue sans période', resultat: 'ok', preuve: 'capture 01' }, { critere: 'rendu tablette', controle: 'aucun', resultat: 'non_applicable', justification: 'tablette physique réservée au responsable' }] }));
   P.statutIssue(c, 'refonte', 'DEV-101', 'close', preuve);
   assert.equal(P.titreCampagne(P.lireCampagne(c, 'refonte')).titre, '🟢 AUTO · mon-api · refonte · 50%');
   assert.equal(P.titre('TEST', 'mon-api', 'ms auth-core').dossier, '04 Relais & maintenance');
-  assert.equal(P.titre('DEV', 'p', 'DEV-1').titre, '🔵 DEV · p · DEV-1', 'chat DEV lancé par Paul');
+  assert.equal(P.titre('DEV', 'p', 'DEV-1').titre, '🔵 DEV · p · DEV-1', 'chat DEV lancé par le responsable');
   assert.equal(P.titre('DEV', 'p', 'DEV-1', null, 'k').titre, '🤖 DEV · p · DEV-1', 'chat DEV ouvert par une campagne (v3.6.5)');
   assert.equal(P.titre('CADRE', 'p', 'x', null, 'k').titre, '🟣 CADRE · p · x', 'seul le rôle DEV change de pastille');
 });
@@ -119,7 +119,7 @@ test('$dev aide : création, ouverture sans doublon, SKILL.md modifié, archivag
   r = P.aide(c, { chats: [A('T1')] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, []);
   r = P.aide(c, { chats: [A('T1'), A('T0', { maj: '2026-11-18T10:00:00Z' })] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, ['T0']); assert.equal(r.signalements.length, 1);
   fs.writeFileSync(path.join(c.etat, 'SKILL.md'), 'v2');
-  r = P.aide(c, { chats: [A('T1')] }); assert.equal(r.action, 'maj'); assert.match(r.message, /^ℹ SKILL\.md mis à jour le .+ : relis-le avant de répondre$/);
+  r = P.aide(c, { chats: [A('T1')] }); assert.equal(r.action, 'maj'); assert.match(r.message, /^ℹ SKILL\.md mis à jour le .+ : relis-le avant de répondre\. Lis WORKFLOW\.md et ORGANISATION\.md/);
   P.enregistrerAide(c, 'T1'); assert.equal(P.aide(c, { chats: [A('T1')] }).action, 'ouvrir');
   r = P.aide(c, { chats: [A('T1', { archive: true })] }); assert.equal(r.action, 'creer'); assert.equal(r.raison, 'archivé'); assert.deepEqual(r.archiver, []);
   r = P.aide(c, { chats: [A('T9')] }); assert.equal(r.raison, 'non enregistré'); assert.deepEqual(r.archiver, ['T9']);
@@ -189,11 +189,11 @@ test('charges lourdes : plusieurs par campagne, plafond hôte commun', () => {
   assert.equal(code(() => P.prendreCreneauLourd(c, 'lourd-b', { attenteMax: 300, pas: 100 })), 'CRÉNEAU LOURD INDISPONIBLE');
 });
 
-test('fiche : mention de modèle ignorée et signalée, Fable 5.2 réservé à Paul ; livrable sans code', () => {
+test('fiche : mention de modèle ignorée et signalée, Fable 5.2 réservé au responsable ; livrable sans code', () => {
   const c = configTest();
   const m = P.mentionsModele(c, 'Utiliser Fable 5.2 pour les visuels, puis un modèle Claude plus modeste.');
   assert.deepEqual(m.map((x) => x.modele), ['claude-fable-5-2']); assert.equal(m[0].reserve_paul, true);
-  assert.match(P.signalementModele('DEV-1335', m[0]), /réservé à Paul : à lancer à la main si Paul le souhaite$/);
+  assert.match(P.signalementModele('DEV-31', m[0]), /réservé au responsable : à lancer à la main si le responsable le souhaite$/);
   assert.deepEqual(P.mentionsModele(c, 'Critères : écran de connexion.'), []);
   assert.equal(P.natureFiche('Aucun code. ## Recette développeur Statut : SANS OBJET'), 'livrable');
   assert.equal(P.natureFiche('Recette développeur : REQUISE'), 'code');
@@ -210,6 +210,10 @@ test('chats de travail : créés par pilote.mjs en accès de l’hôte ; accès 
   c.appServerFacticeMessage = P.MARQUE_RESTREINT + '\nécriture refusée';
   const rv = await P.reveil(c); assert.equal(rv[0].action, 'relance-acces');
   const relance = appels().filter((x) => x.method === 'turn/start').at(-1);
+  for (const message of [tour, relance]) {
+    assert.match(message.params.input[0].text, /Lis WORKFLOW\.md et ORGANISATION\.md/);
+    assert.match(message.params.input[0].text, /prochain point stable/);
+  }
   assert.deepEqual(relance.params.sandboxPolicy, { type: 'dangerFullAccess' }); assert.doesNotMatch(JSON.stringify(appels()), /escalat|requestApproval/i);
   assert.equal(P.accesRestreint(c, r.chat).signale, true);
   await assert.rejects(P.ouvrirChatTravail({ ...c, appServerFactice: null, appServerSocket: null, ssh: {} }, { role: 'DEV', projet: 'p', objet: 'x', modele: 'm' }), (e) => e.titre === 'APP-SERVER INDISPONIBLE');
@@ -327,14 +331,18 @@ test('v2.14 : nettoyage du disque : tmp ancien, corbeille expirée, worktrees d�
 });
 
 
-test('v2.15 : demande construction-ano : applications fermées, référence main par défaut, SHA contrôlé', () => {
+test('v2.15 : demande construction : applications fermées, référence main par défaut, SHA contrôlé', () => {
   const at = configTest({ hote: 'atelier', deploiement_serveurs: false });
   fs.mkdirSync(path.join(at.etat, 'campagnes'), { recursive: true });
   fs.writeFileSync(path.join(at.etat, 'campagnes', 'k.json'), JSON.stringify({ id: 'k', projet: 'p', mode: 'supervise', statut: 'en_cours', items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'recette', blocked_by: [] }] }));
-  assert.equal(code(() => P.demanderExecutant(at, 'k', 'construction-ano', { issue: 'DEV-1', applications: 'app-a,App B!' })), 'APPLICATIONS INVALIDES');
-  assert.equal(code(() => P.demanderExecutant(at, 'k', 'construction-ano', { issue: 'DEV-1', applications: 'app-a', sha: 'abc' })), 'SHA INVALIDE');
-  const r = P.demanderExecutant(at, 'k', 'construction-ano', { issue: 'DEV-1', applications: 'app-a,app-b' });
-  assert.deepEqual(r.demande.applications, ['app-a', 'app-b']); assert.equal(r.demande.ref, 'main'); assert.equal(r.demande.type, 'construction-ano');
+  const demande = { issue: 'DEV-1', applications: 'app-a', environnement: 'integration' };
+  assert.equal(code(() => P.demanderExecutant(at, 'k', 'construction', demande)), 'ENVIRONNEMENT NON AUTORISÉ');
+  at.deploiement = { environnements: ['integration'] };
+  assert.equal(code(() => P.demanderExecutant(at, 'k', 'construction', { issue: 'DEV-1', environnement: 'integration', applications: 'app-a,App B!' })), 'APPLICATIONS INVALIDES');
+  assert.equal(code(() => P.demanderExecutant(at, 'k', 'construction', { issue: 'DEV-1', environnement: 'integration', applications: 'app-a', sha: 'abc' })), 'SHA INVALIDE');
+  const r = P.demanderExecutant(at, 'k', 'construction', { issue: 'DEV-1', environnement: 'integration', applications: 'app-a,app-b' });
+  assert.deepEqual(r.demande.applications, ['app-a', 'app-b']); assert.equal(r.demande.ref, 'main'); assert.equal(r.demande.type, 'construction');
+  assert.equal(r.demande.environnement, 'integration');
 });
 
 
@@ -412,15 +420,15 @@ test('poste retirer : tâche retirée, issue exclue (file, admission, ligne d’
   fs.writeFileSync(path.join(at.etat, 'campagnes', 'k.json'), JSON.stringify({ id: 'k', projet: 'p', mode: 'auto', statut: 'en_cours', items: [{ type: 'issue_standalone', linear_id: 'DEV-7', statut: 'en_attente', blocked_by: [] }, { type: 'issue_standalone', linear_id: 'DEV-8', statut: 'revue', blocked_by: [] }] }));
   const d = P.posteDeposer(at, 'k', 'DEV-7', { fiche: 'Recette sur tablette physique' });
   assert.equal(code(() => P.posteRetirer(at, 'DEV-7', {})), 'MOTIF ABSENT');
-  const r = P.posteRetirer(at, 'DEV-7', { motif: 'recette tablette faite par Paul' });
+  const r = P.posteRetirer(at, 'DEV-7', { motif: 'recette tablette faite par le responsable' });
   assert.equal(r.tache, d.tache); assert.equal(r.statut, 'retiree');
-  const i = P.issues(P.lireCampagne(at, 'k'))[0]; assert.equal(i.poste, undefined); assert.equal(i.poste_exclu, 'recette tablette faite par Paul');
+  const i = P.issues(P.lireCampagne(at, 'k'))[0]; assert.equal(i.poste, undefined); assert.equal(i.poste_exclu, 'recette tablette faite par le responsable');
   assert.equal(P.postePrendre(at).tache, null, 'une tâche retirée n’est jamais relevée');
   assert.equal(code(() => P.posteDeposer(at, 'k', 'DEV-7', { fiche: 'x' })), 'POSTE EXCLU');
-  assert.deepEqual(P.contexte(at, 'k').exclues_poste, ['DEV-7 : recette tablette faite par Paul']);
-  assert.match(P.ligneEtat(at, 'k').detail, /Toi : à faire par toi : DEV-7 \(recette tablette faite par Paul\)$/);
-  assert.match(fs.readFileSync(path.join(at.etat, 'campagnes', 'k.decisions.md'), 'utf8'), /DEV-7 · Retirée de la passerelle poste par Paul/);
-  assert.deepEqual(P.posteFile(at).retirees, ['DEV-7 : recette tablette faite par Paul']);
+  assert.deepEqual(P.contexte(at, 'k').exclues_poste, ['DEV-7 : recette tablette faite par le responsable']);
+  assert.match(P.ligneEtat(at, 'k').detail, /Toi : à faire par toi : DEV-7 \(recette tablette faite par le responsable\)$/);
+  assert.match(fs.readFileSync(path.join(at.etat, 'campagnes', 'k.decisions.md'), 'utf8'), /DEV-7 · Retirée de la passerelle poste par le responsable/);
+  assert.deepEqual(P.posteFile(at).retirees, ['DEV-7 : recette tablette faite par le responsable']);
   P.modifierCampagne(at, 'k', (c) => { c.items[1].statut = 'close'; });
   assert.match(P.ligneEtat(at, 'k').detail, /^⏸ À TOI · il ne reste que ta part : DEV-7/);
   const d2 = P.posteDeposer(at, 'k', 'DEV-7', { fiche: 'y', forcer: true }); assert.equal(P.issues(P.lireCampagne(at, 'k'))[0].poste_exclu, undefined, '--forcer lève l’exclusion'); assert.equal(code(() => P.posteRetirer(at, d2.tache, { motif: 'm' })), 0);
@@ -444,9 +452,13 @@ test('passerelle 2.5.4 : imprimante PDF basculée puis restaurée, même si la s
   const session = path.join(at.etat, 'session.mjs');
   fs.writeFileSync(session, "import fs from 'node:fs'; import path from 'node:path'; const consigne = fs.readFileSync(0, 'utf8'); const imp = JSON.parse(fs.readFileSync(process.env.IMP, 'utf8')); fs.writeFileSync(path.join(process.env.PASSERELLE_TRAVAIL, 'pendant.json'), JSON.stringify({ defaut: imp.defaut, consigne: consigne.includes('la passerelle a déjà mis') })); process.exit(3);");
   process.env.IMP = imp;
-  const po = configTest({ hote: 'local', atelier_simule: fa, passerelle: { actif: true, dossier_travail: path.join(at.etat, 'travail'), commande_test: [process.execPath, session], imprimante_simulee: imp } });
+  const po = configTest({ hote: 'local', atelier_simule: fa, passerelle: { actif: true, dossier_travail: path.join(at.etat, 'travail'), commande_test: [process.execPath, session], imprimante_pdf: true, imprimante_simulee: imp } });
   P.posteDeposer(at, 'k', 'DEV-1', { fiche: 'Tests PDF' });
   const r = P.posteRelever(po);
+  const sansOption = { passerelle: { imprimante_simulee: imp } };
+  const avant = fs.readFileSync(imp, 'utf8');
+  assert.equal(P.basculerImprimante(sansOption).active, false);
+  assert.equal(fs.readFileSync(imp, 'utf8'), avant);
   const pendant = JSON.parse(fs.readFileSync(path.join(r.travail, 'pendant.json'), 'utf8'));
   assert.deepEqual(pendant, { defaut: 'Microsoft Print to PDF', consigne: true }, 'PDF par défaut pendant la tâche, et la consigne le dit');
   assert.equal(JSON.parse(fs.readFileSync(imp, 'utf8')).defaut, 'HP physique', 'restaurée malgré l’échec de la session');
@@ -464,7 +476,7 @@ test('passerelle 2.12 : voie supplémentaire si la principale est occupée et qu
   const session = path.join(at.etat, 'session.mjs');
   fs.writeFileSync(session, "import fs from 'node:fs'; import path from 'node:path'; const d = process.env.PASSERELLE_TRAVAIL; const c = fs.readFileSync(0, 'utf8'); const imp = JSON.parse(fs.readFileSync(process.env.IMP, 'utf8')); fs.writeFileSync(path.join(d, 'pendant.json'), JSON.stringify({ defaut: imp.defaut, voie: c.includes('appartient à la relève principale') })); fs.writeFileSync(path.join(d, 'retour.md'), 'ok'); fs.writeFileSync(path.join(d, 'resultat.json'), JSON.stringify({ resultat: 'ok' }));");
   process.env.IMP = imp;
-  const po = configTest({ hote: 'local', atelier_simule: fa, passerelle: { actif: true, dossier_travail: path.join(at.etat, 'travail'), commande_test: [process.execPath, session], imprimante_simulee: imp, ressources_test: { ram_libre_gio: 10, cpu_pct: 20 } } });
+  const po = configTest({ hote: 'local', atelier_simule: fa, passerelle: { actif: true, dossier_travail: path.join(at.etat, 'travail'), commande_test: [process.execPath, session], imprimante_pdf: true, imprimante_simulee: imp, ressources_test: { ram_libre_gio: 10, cpu_pct: 20 } } });
   const avec = (p) => ({ ...po, passerelle: { ...po.passerelle, ...p } });
   P.posteDeposer(at, 'k', 'DEV-1', { fiche: 'a' }); P.posteDeposer(at, 'k', 'DEV-2', { fiche: 'b' });
   const occupant = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 60000)'], { stdio: 'ignore' });
@@ -573,12 +585,12 @@ test('point 2.6 : lecture seule, qui débloque, actions dédoublonnées et trié
   assert.equal(p.actions_paul.length, 1, 'même action dans deux campagnes : une seule ligne');
   assert.deepEqual(p.actions_paul[0].issues.sort(), ['DEV-3', 'DEV-9']); assert.equal(p.actions_paul[0].debloque, 3, 'DEV-3, DEV-4 (dépendante) et DEV-9');
   assert.equal(a.estimation.fiabilite, 'faible'); assert.equal(a.estimation.unite, 'heures de travail des agents');
-  assert.equal(a.estimation.plafond_sans_toi, 4, 'sans Paul : DEV-1 close + DEV-2, DEV-5, DEV-6');
+  assert.equal(a.estimation.plafond_sans_toi, 4, 'sans le responsable : DEV-1 close + DEV-2, DEV-5, DEV-6');
   assert.ok(a.estimation.si_actions_faites[1] >= a.estimation.sinon[1]);
   assert.match(p.ligne_etat, /^⏸ À TOI · point de 2 campagne\(s\) fait, 1 blocage\(s\) à qualifier · Toi : Fournir le compte service/);
   assert.match(p.rendu, /\*\*Ce que tu dois faire\*\*\n\n1\. Fournir le compte service \(proposé : compte _2\) — débloque 3 issue\(s\)/);
   for (const rubrique of ['Campagnes', 'État par campagne', 'Blocages', 'Ce que tu dois faire', 'Ressources']) {
-    assert.ok(p.rendu.includes('**' + rubrique + '**'), 'Point avec action de Paul : ' + rubrique);
+    assert.ok(p.rendu.includes('**' + rubrique + '**'), 'Point avec action du responsable : ' + rubrique);
   }
   assert.match(p.consigne, /intégralement.*⏸ À TOI/);
   assert.match(P.REGLE_LIGNE_ETAT, /Pour \$dev point.*intégralement/);
@@ -712,13 +724,13 @@ test('2.6.2 : campagne ajouter : issue admissible, motif obligatoire, doublon si
   assert.equal(code(() => P.ajouterIssues(at, 'k', ['DEV-5'], {})), 'MOTIF ABSENT');
   assert.equal(code(() => P.ajouterIssues(at, 'k', ['dev5'], { motif: 'm' })), 'IDENTIFIANT INVALIDE');
   assert.equal(code(() => P.ajouterIssues(at, 'k', ['DEV-5'], { motif: 'm', projet: 'inconnu' })), 'PROJET INCONNU');
-  const r = P.ajouterIssues(at, 'k', ['DEV-5', 'DEV-1'], { motif: 'mandat de cadrage autonome de Paul', bloqueePar: ['DEV-1'], projet: 'p' });
+  const r = P.ajouterIssues(at, 'k', ['DEV-5', 'DEV-1'], { motif: 'mandat de cadrage autonome du responsable', bloqueePar: ['DEV-1'], projet: 'p' });
   assert.deepEqual(r.ajoutees, ['DEV-5']); assert.deepEqual(r.deja_presentes, ['DEV-1']); assert.equal(r.total, 2);
   const i5 = P.issues(P.lireCampagne(at, 'k')).find((i) => i.linear_id === 'DEV-5');
   assert.equal(i5.statut, 'en_attente'); assert.deepEqual(i5.blocked_by, ['DEV-1']); assert.equal(i5.branche, 'codex/issue-DEV-5');
   P.ajouterIssues(at, 'k', ['DEV-6'], { motif: 'm', milestone: 'ms-1' });
   assert.equal(P.lireCampagne(at, 'k').items[1].issues[0].linear_id, 'DEV-6');
-  assert.match(fs.readFileSync(path.join(at.etat, 'campagnes', 'k.decisions.md'), 'utf8'), /DEV-5 · Ajoutée à la campagne en cours \(pilote\.mjs campagne ajouter\) : mandat de cadrage autonome de Paul ; bloquée par DEV-1/);
+  assert.match(fs.readFileSync(path.join(at.etat, 'campagnes', 'k.decisions.md'), 'utf8'), /DEV-5 · Ajoutée à la campagne en cours \(pilote\.mjs campagne ajouter\) : mandat de cadrage autonome du responsable ; bloquée par DEV-1/);
   P.modifierCampagne(at, 'k', (c) => { c.statut = 'close'; });
   assert.equal(code(() => P.ajouterIssues(at, 'k', ['DEV-7'], { motif: 'm' })), 'CAMPAGNE CLOSE');
 });
@@ -951,10 +963,10 @@ test('2.9 : places libérées par l’attente extérieure, CADREUR REQUIS, cadre
   P.executer(['arret', 'k', 'DEV-2', '--attend', 'paul', '--quoi', 'lancer la commande root', '--irreversible', 'commande sudo sur atelier'], at);
   P.decision(at, 'k', 'DEV-1', 'cadrage de déblocage ouvert (deblocage-DEV-1)');
   assert.equal(code(() => P.statutIssue(at, 'k', 'DEV-1', 'revue', null, { attend: 'paul', quoi: 'x' })), 'CADREUR REQUIS', 'une ouverture de cadrage ne vaut pas conclusion');
-  P.decision(at, 'k', 'DEV-1', 'Conclusion du cadreur : option A retenue sauf avis contraire ; réservé à Paul : oui');
+  P.decision(at, 'k', 'DEV-1', 'Conclusion du cadreur : option A retenue sauf avis contraire ; réservé au responsable : oui');
   P.statutIssue(at, 'k', 'DEV-1', 'revue', null, { attend: 'paul', quoi: 'confirmer option A' });
   const l = P.issues(P.lireCampagne(at, 'k'));
-  assert.deepEqual(P.actifsAdmission(l).map((i) => i.linear_id), ['DEV-3'], 'les issues qui attendent Paul libèrent leur place');
+  assert.deepEqual(P.actifsAdmission(l).map((i) => i.linear_id), ['DEV-3'], 'les issues qui attendent le responsable libèrent leur place');
   assert.equal(P.ouvertesAdmission(l).length, 3); assert.equal(P.ouvertesMax(at), 8);
   const ligne = P.ligneEtat(at, 'k').detail; assert.match(ligne, /^▶/); assert.match(ligne, /2 en attente hors agents/); assert.match(ligne, /Toi : .*décider pour DEV-1 \(confirmer option A\)/);
   const lances = []; const lanceur = async (cfg, o) => { lances.push(o); return { action: 'cree', chat: 'chat-' + o.args[0] }; };
@@ -962,7 +974,7 @@ test('2.9 : places libérées par l’attente extérieure, CADREUR REQUIS, cadre
   assert.equal(await P.cadreursAuto(at, k(), { maintenant: t0, lanceur }), null, 'premier passage : état mémorisé');
   assert.equal(await P.cadreursAuto(at, k(), { maintenant: new Date(+t0 + 60 * 60000), lanceur }), null, 'immobile depuis 1 h seulement');
   const r = await P.cadreursAuto(at, k(), { maintenant: new Date(+t0 + 125 * 60000), lanceur });
-  assert.deepEqual(r.lances.map((x) => x.issue), ['DEV-3'], 'DEV-1 attend Paul après cadrage, DEV-2 est irréversible, DEV-4 attend sa dépendance');
+  assert.deepEqual(r.lances.map((x) => x.issue), ['DEV-3'], 'DEV-1 attend le responsable après cadrage, DEV-2 est irréversible, DEV-4 attend sa dépendance');
   assert.equal(lances[0].depuisRole, 'AUTO'); assert.equal(lances[0].nouveau, true); assert.match(lances[0].fiche, /Conclusion du cadreur/);
   assert.equal(P.issues(k()).find((i) => i.linear_id === 'DEV-3').cadreur.chat, 'chat-deblocage-DEV-3');
   assert.equal(await P.cadreursAuto(at, k(), { maintenant: new Date(+t0 + 130 * 60000), lanceur }), null, 'le journal a bougé : nouvel état');
@@ -970,8 +982,8 @@ test('2.9 : places libérées par l’attente extérieure, CADREUR REQUIS, cadre
   assert.match(P.ligneEtat(at, 'k').detail, /Toi : rien/, 'attente levée');
   fs.writeFileSync(path.join(at.etat, 'campagnes', 'm.json'), JSON.stringify({ id: 'm', projet: 'p', mode: 'auto', statut: 'en_cours', items: [it('DEV-8', 'bloquee'), it('DEV-9', 'en_attente', { blocked_by: ['DEV-8'] })] }));
   assert.match(P.ligneEtat(at, 'm').detail, /^⏳ .*Toi : reprendre les issues bloquées/);
-  P.executer(['arret', 'm', 'DEV-8', '--attend', 'paul', '--quoi', 'lancer la phase 2 depuis le poste', '--reserve', 'production et identifiants de Paul'], at);
-  assert.match(P.ligneEtat(at, 'm').detail, /^⏸ .*Toi : décider pour DEV-8 \(lancer la phase 2 depuis le poste\)/, '2.9.1 : l’action de Paul prime sur le message générique');
+  P.executer(['arret', 'm', 'DEV-8', '--attend', 'paul', '--quoi', 'lancer la phase 2 depuis le poste', '--reserve', 'production et identifiants du responsable'], at);
+  assert.match(P.ligneEtat(at, 'm').detail, /^⏸ .*Toi : décider pour DEV-8 \(lancer la phase 2 depuis le poste\)/, '2.9.1 : l’action du responsable prime sur le message générique');
 });
 
 
@@ -981,7 +993,7 @@ test('2.10 : bloc d’état rendu par le script, Toi en premier, dernière ligne
   fs.mkdirSync(path.join(at.etat, 'campagnes'), { recursive: true });
   const it = (id, statut, extra = {}) => ({ type: 'issue_standalone', linear_id: id, statut, blocked_by: [], ...extra });
   fs.writeFileSync(path.join(at.etat, 'campagnes', 'k.json'), JSON.stringify({ id: 'k', projet: 'p', mode: 'auto', statut: 'en_cours', items: [it('DEV-1', 'close'), it('DEV-2', 'preflight'), it('DEV-3', 'revue'), it('DEV-4', 'bloquee'), it('DEV-5', 'en_attente', { blocked_by: ['DEV-4'] }), it('DEV-6', 'en_attente', { blocked_by: ['DEV-4'] })] }));
-  P.executer(['arret', 'k', 'DEV-4', '--attend', 'paul', '--quoi', 'installer PowerShell 7 sur le poste', '--reserve', 'installation sur le poste de Paul'], at);
+  P.executer(['arret', 'k', 'DEV-4', '--attend', 'paul', '--quoi', 'installer PowerShell 7 sur le poste', '--reserve', 'installation sur le poste du responsable'], at);
   const e = P.ligneEtat(at, 'k'); const lignes = e.bloc.split('\n');
   assert.equal(lignes[0], '**k** · 1/6 closes · ▶ EN COURS');
   assert.equal(lignes[1], '- 👤 **À toi (1)** :'); assert.equal(lignes[2], '  1. DEV-4 · installer PowerShell 7 sur le poste → débloque 2 issue(s)', 'Toi en premier, une action par ligne, avec ce qu’elle débloque');
@@ -989,18 +1001,18 @@ test('2.10 : bloc d’état rendu par le script, Toi en premier, dernière ligne
   const longue = P.ligneEtat(at, 'k').bloc.split('\n')[2]; assert.ok(longue.length < 205 && /…/.test(longue) && /→ débloque 2 issue\(s\)$/.test(longue), 'action longue coupée sur un mot : ' + longue);
   assert.equal(lignes[3], '- 🤖 Agents (2) : DEV-2 démarrage · DEV-3 revue');
   assert.ok(lignes.includes('- 🕓 À venir (2) : 2 attendent leurs dépendances'));
-  assert.ok(!lignes.some((x) => x.startsWith('- ⛔')), '2.21.1 : une bloquée qui attend Paul n’apparaît que dans 👤 Toi');
+  assert.ok(!lignes.some((x) => x.startsWith('- ⛔')), '2.21.1 : une bloquée qui attend le responsable n’apparaît que dans 👤 Toi');
   assert.equal(e.ligne, '▶ EN COURS · 2 agent(s) au travail · 2 à venir · Toi : DEV-4 · installer PowerShell 7 sur le poste');
   { const f = P.ligneEtat(at, 'k'); assert.equal(P.executer(['ligne-etat', 'k', '--texte'], at).__texte, f.bloc + '\n\n' + f.ligne); }
   assert.match(e.detail, /décider pour DEV-4/, 'la ligne détaillée reste disponible');
   P.statutIssue(at, 'k', 'DEV-3', 'fusionnee'); assert.match(P.ligneEtat(at, 'k').bloc, /🤖 Agents \(2\) : DEV-2 démarrage · DEV-3 à recetter/, '2.11.2 : une issue fusionnée à recetter reste visible');
   P.statutIssue(at, 'k', 'DEV-4', 'en_cours');
-  assert.doesNotMatch(P.ligneEtat(at, 'k').bloc, /👤/, 'rubrique absente quand Paul n’a rien à faire'); assert.match(P.ligneEtat(at, 'k').ligne, /Toi : rien$/);
+  assert.doesNotMatch(P.ligneEtat(at, 'k').bloc, /👤/, 'rubrique absente quand le responsable n’a rien à faire'); assert.match(P.ligneEtat(at, 'k').ligne, /Toi : rien$/);
 });
 
 
 
-test('2.11 : demandes à l’exécutant de l’hôte, rubrique 🛠, refus remonté à Paul, relance des issues admises', async () => {
+test('2.11 : demandes à l’exécutant de l’hôte, rubrique 🛠, refus remonté au responsable, relance des issues admises', async () => {
   const { createHash } = await import('node:crypto');
   const at = configTest({ hote: 'atelier', deploiement_serveurs: false, gh: false });
   fs.mkdirSync(path.join(at.etat, 'campagnes'), { recursive: true });
@@ -1019,8 +1031,8 @@ test('2.11 : demandes à l’exécutant de l’hôte, rubrique 🛠, refus remon
   fs.mkdirSync(path.join(at.etat, 'executant', 'resultats'), { recursive: true });
   fs.writeFileSync(path.join(at.etat, 'executant', 'resultats', d.id + '.json'), JSON.stringify({ id: d.id, statut: 'refus', message: 'cible hors de la liste fermée', le: new Date().toISOString() }));
   assert.doesNotMatch(P.ligneEtat(at, 'k').bloc, /👤/, '2.15.2 : un refus technique reste aux agents'); assert.match(P.ligneEtat(at, 'k').bloc, /DEV-1 root-atelier \(refusé\)/);
-  fs.writeFileSync(path.join(at.etat, 'executant', 'resultats', d.id + '.json'), JSON.stringify({ id: d.id, statut: 'refus', message: 'aucun mandat root-atelier de Paul', le: new Date().toISOString() }));
-  assert.match(P.ligneEtat(at, 'k').bloc, /👤 \*\*À toi \(1\)\*\* :\n  1\. DEV-1 · exécutant root-atelier refusé : aucun mandat root-atelier de Paul/);
+  fs.writeFileSync(path.join(at.etat, 'executant', 'resultats', d.id + '.json'), JSON.stringify({ id: d.id, statut: 'refus', message: 'aucun mandat root-atelier du responsable', le: new Date().toISOString() }));
+  assert.match(P.ligneEtat(at, 'k').bloc, /👤 \*\*À toi \(1\)\*\* :\n  1\. DEV-1 · exécutant root-atelier refusé : aucun mandat root-atelier du responsable/);
   const c = P.lireCampagne(at, 'k'); const E = P.empreinteReprise(at, c);
   const dr = P.decisionReprise(at, { ...c, dernier_reveil: '2026-11-21T21:00:00Z', empreinte_repos: E, repos_le: '2026-11-21T21:35:00Z' }, { maintenant: new Date('2026-11-21T22:00:00Z') });
   assert.equal(dr.relancer, true); assert.match(dr.raison, /issues admises sans mouvement depuis 25 min/);
@@ -1078,7 +1090,7 @@ test('2.17 : modes de fournisseur, cadreurs sur Fable 5.1, mode auto, chats exis
   P.composer(c, { nom: 'boucle', projet: 'p', ids: ['DEV-1'] }); fs.writeFileSync(path.join(c.etat, 'campagnes', 'boucle.contrat.md'), 'x'); P.validerContrat(c, 'boucle');
   assert.equal(P.gardeBoucle(c, 'boucle', 'DEV-1', 'tests').a_neuf_12h, 1); P.gardeBoucle(c, 'boucle', 'DEV-1', 'dev'); P.gardeBoucle(c, 'boucle', 'DEV-1', 'tests');
   assert.equal(code(() => P.gardeBoucle(c, 'boucle', 'DEV-1', 'tests')), 'CADREUR REQUIS', '3ᵉ recette à neuf en 12 h'); assert.equal(P.gardeBoucle(c, 'boucle', 'DEV-1', 'dev').a_neuf_12h, 2);
-  P.decision(c, 'boucle', 'DEV-1', 'Conclusion du cadreur : rejouer la recette avec le jeu corrigé ; réservé à Paul : non'); assert.equal(P.gardeBoucle(c, 'boucle', 'DEV-1', 'tests', { maintenant: Date.now() + 1000 }).a_neuf_12h, 1, 'la conclusion du cadreur rouvre les essais');
+  P.decision(c, 'boucle', 'DEV-1', 'Conclusion du cadreur : rejouer la recette avec le jeu corrigé ; réservé au responsable : non'); assert.equal(P.gardeBoucle(c, 'boucle', 'DEV-1', 'tests', { maintenant: Date.now() + 1000 }).a_neuf_12h, 1, 'la conclusion du cadreur rouvre les essais');
   assert.equal(P.gardeBoucle(c, 'boucle', 'DEV-1', 'tests', { maintenant: Date.now() + 13 * 3600000 }).a_neuf_12h, 1, 'fenêtre de 12 h');
 });
 
@@ -1110,7 +1122,7 @@ test('2.19 : mains du poste : commande demandée par atelier, écoutée et joué
   const d = P.posteDemander(at, { script: 'sudo -n systemctl status deployeurer-maj.path', shell: 'ssh:serveur', objet: 'état de l’unité de mise à jour', demandeur: 'chat-cadreur' });
   assert.equal(d.statut, 'en_file'); assert.equal(d.connecte, false, 'poste pas encore à l’écoute');
   assert.equal(P.postePrendre(at, { poste: 'x' }).tache, null, 'la relève des recettes ne prend pas les commandes');
-  assert.match(P.posteResultat(at, d.tache).message, /poste non connecté.*ne pas la confier à Paul/);
+  assert.match(P.posteResultat(at, d.tache).message, /poste non connecté.*ne pas la confier au responsable/);
   const echo = path.join(at.etat, 'echo.mjs'); fs.writeFileSync(echo, "const t = require('fs').readFileSync(0, 'utf8'); console.log('sortie de ' + process.argv[2] + ' : ' + t.trim()); process.exit(t.includes('echoue') ? 3 : 0);".replace("const t = require('fs')", "import fs from 'node:fs'; const t = fs"));
   const po = configTest({ hote: 'local', atelier_simule: fa, passerelle: { actif: true, dossier_travail: path.join(at.etat, 'travail'), ssh_commande: [process.execPath, echo], ecoute_duree_s: 1, ecoute_pause_ms: 10, ecoute_echecs_max: 2 } });
   assert.equal(P.posteEcouter(po, { cycles: 1 }).faites, 1);
@@ -1119,14 +1131,14 @@ test('2.19 : mains du poste : commande demandée par atelier, écoutée et joué
   const e = P.posteDemander(at, { script: 'echoue', shell: 'ssh:serveur' }); P.posteEcouter(po, { cycles: 1 }); const re = P.posteResultat(at, e.tache); assert.equal(re.resultat, 'echec'); assert.equal(re.code, 3);
   const f = P.posteFile(at); assert.equal(f.commandes.rendues_24h, 2); assert.deepEqual(f.en_file, []);
   const att = P.posteDemander(at, { script: 'x', shell: 'ssh:serveur', attendreS: 1 }); assert.equal(att.statut, 'en_file', 'attente bornée : rend la main avec la suite à suivre'); assert.match(att.suite, /poste resultat/);
-  assert.match(P.reglePoste(at), /ne se demande JAMAIS à Paul : node .* poste demander --shell ssh:<alias>\|powershell/);
+  assert.match(P.reglePoste(at), /ne se demande JAMAIS au responsable : node .* poste demander --shell ssh:<alias>\|powershell/);
   const hors = configTest({ hote: 'local', atelier_simule: path.join(at.etat, 'absent.json'), passerelle: { actif: true, ecoute_pause_ms: 1, ecoute_echecs_max: 2 } }); assert.equal(P.posteEcouter(hors).action, 'arret', 'atelier injoignable : l’écoute s’arrête, la tâche planifiée la relancera');
 });
 
 test('2.19.1 : « lancer » oublié par le chat lanceur : la commande $dev est quand même lancée', async () => {
   const c = configTest({ hote: 'atelier' }); c.appServerFactice = path.join(c.etat, 'app.jsonl'); c.projets = { 'projet-a': { chemin: c.etat } }; const f = path.join(c.etat, 'poste.local.json'); fs.writeFileSync(f, JSON.stringify(c));
   const run = (argv, input) => spawnSync(process.execPath, [path.join(path.dirname(fileURLToPath(import.meta.url)), 'pilote.mjs'), ...argv], { input, encoding: 'utf8', env: { ...process.env, PILOTE_CONFIG: f } });
-  const r = run(['discute', '--depuis-modele', 'gpt-6-luna', '--fiche-stdin'], 'Paul : $dev discute'); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /💬 PROJET · general · discussion du/);
+  const r = run(['discute', '--depuis-modele', 'gpt-6-luna', '--fiche-stdin'], 'le responsable : $dev discute'); assert.equal(r.status, 0, r.stderr); assert.match(r.stdout, /💬 PROJET · general · discussion du/);
   const r2 = run(['cadrage', 'exports', '--projet', 'projet-a', '--depuis-modele', 'gpt-6-luna', '--fiche-stdin'], 'x'); assert.equal(r2.status, 0, r2.stderr); assert.match(r2.stdout, /🟣 CADRE · projet-a · exports/);
   const r3 = run(['inconnue', '--fiche-stdin'], 'x'); assert.notEqual(r3.status, 0);
 });
@@ -1166,7 +1178,7 @@ test('2.20 : fenêtre à consommer, pause par économie, reprise qui relance l�
   quotas(36, 28); const r = await P.reveil(c); assert.ok(r.some((x) => x.action === 'reprise : fenêtre à consommer (v2.20)' && x.campagne === 'eco' && x.relance?.action === 'relancé'), JSON.stringify(r).slice(0, 600));
   assert.equal(P.lireCampagne(c, 'eco').statut, 'en_cours'); assert.equal(P.lireCampagne(c, 'eco').pause_motif, undefined);
   assert.match(fs.readFileSync(c.appServerFactice, 'utf8'), /Reprise \(fenêtre à consommer/);
-  P.mettreEnPause(c, 'eco'); const rr = await P.reprendreCampagne(c, 'eco'); assert.equal(rr.relance.action, 'relancé', 'reprise par Paul : orchestrateur relancé aussitôt');
+  P.mettreEnPause(c, 'eco'); const rr = await P.reprendreCampagne(c, 'eco'); assert.equal(rr.relance.action, 'relancé', 'reprise par le responsable : orchestrateur relancé aussitôt');
 });
 
 test('2.20.1 : temps restant : poste à part, total stable dans le temps', () => {
@@ -1205,27 +1217,27 @@ test('2.21 : une revue favorable inscrite suffit pour empiler, et se perd au ret
   assert.match(P.contexte(at, 'k').consigne, /pilote\.mjs revue <campagne> <ID> favorable/);
 });
 
-test('2.21.1 : bloc lisible, issue arrêtée hors admissibles, action de Paul en clair dans la ligne courte', () => {
+test('2.21.1 : bloc lisible, issue arrêtée hors admissibles, action du responsable en clair dans la ligne courte', () => {
   const at = configTest({ hote: 'atelier', deploiement_serveurs: false, gh: false });
   fs.mkdirSync(path.join(at.etat, 'campagnes'), { recursive: true });
   const it = (id, statut, extra = {}) => ({ type: 'issue_standalone', linear_id: id, statut, blocked_by: [], ...extra });
-  fs.writeFileSync(path.join(at.etat, 'campagnes', 'q.json'), JSON.stringify({ id: 'q', projet: 'p', mode: 'auto', statut: 'en_cours', items: [it('DEV-1431', 'bloquee'), it('DEV-1413', 'en_attente'), it('DEV-1437', 'en_attente')] }));
-  P.executer(['arret', 'q', 'DEV-1431', '--attend', 'paul', '--quoi', 'fusionner la PR #145 vers main', '--reserve', 'fusion dans main du déployeur'], at);
-  P.executer(['arret', 'q', 'DEV-1413', '--attend', 'agents', '--quoi', 'close sans fusion après fusion de DEV-1431'], at);
+  fs.writeFileSync(path.join(at.etat, 'campagnes', 'q.json'), JSON.stringify({ id: 'q', projet: 'p', mode: 'auto', statut: 'en_cours', items: [it('DEV-21', 'bloquee'), it('DEV-22', 'en_attente'), it('DEV-23', 'en_attente')] }));
+  P.executer(['arret', 'q', 'DEV-21', '--attend', 'responsable', '--quoi', 'fusionner la PR #5 vers main', '--reserve', 'fusion dans main du déployeur'], at);
+  P.executer(['arret', 'q', 'DEV-22', '--attend', 'agents', '--quoi', 'close sans fusion après fusion de DEV-21'], at);
   const e = P.ligneEtat(at, 'q'); const lignes = e.bloc.split('\n');
-  assert.ok(lignes.includes('- 🕓 À venir (2) : admissibles DEV-1437 · en attente DEV-1413 (close sans fusion après fusion de DEV-1431)'), e.bloc);
+  assert.ok(lignes.includes('- 🕓 À venir (2) : admissibles DEV-23 · en attente DEV-22 (close sans fusion après fusion de DEV-21)'), e.bloc);
   assert.ok(!/0 attendent|⛔/.test(e.bloc), e.bloc);
-  assert.equal(e.ligne, '▶ EN COURS · 1 admissible(s) · 1 en attente · Toi : DEV-1431 · fusionner la PR #145 vers main');
+  assert.equal(e.ligne, '▶ EN COURS · 1 admissible(s) · 1 en attente · Toi : DEV-21 · fusionner la PR #5 vers main');
   assert.match(P.contexte(at, 'q').consigne, /ni balise <pre>/);
 });
 
-test('2.22 : projet livré par Paul : ni GO, ni exécutant de livraison, ni livrer ; consigne explicite', async () => {
+test('2.22 : projet livré par le responsable : ni GO, ni exécutant de livraison, ni livrer ; consigne explicite', async () => {
   const at = campagneChaine(); at.livraison_par_paul = ['p'];
-  assert.equal(code(() => P.goLivraison(at, 'k', 'plan.md')), 'LIVRAISON PAR PAUL');
-  assert.equal(code(() => P.demanderExecutant(at, 'k', 'livraison', { plan: 'x' })), 'LIVRAISON PAR PAUL');
-  await assert.rejects(() => P.livrer(at, 'k', { aBlanc: true }), /déployé par Paul depuis le déployeur/);
-  assert.match(P.contexte(at, 'k').consigne, /^Livraison par Paul \(v2\.22\) : le projet p est déployé par Paul/);
-  at.livraison_par_paul = []; assert.doesNotMatch(P.contexte(at, 'k').consigne, /Livraison par Paul/);
+  assert.equal(code(() => P.goLivraison(at, 'k', 'plan.md')), 'LIVRAISON MANUELLE');
+  assert.equal(code(() => P.demanderExecutant(at, 'k', 'livraison', { plan: 'x' })), 'LIVRAISON MANUELLE');
+  await assert.rejects(() => P.livrer(at, 'k', { aBlanc: true }), /déployé par le responsable depuis le déployeur/);
+  assert.match(P.contexte(at, 'k').consigne, /^Livraison par le responsable \(v2\.22\) : le projet p est déployé par le responsable/);
+  at.livraison_par_paul = []; assert.doesNotMatch(P.contexte(at, 'k').consigne, /Livraison par le responsable/);
 });
 
 
@@ -1238,10 +1250,10 @@ test('reprise autonome : réveil et reprise explicite utilisent la consigne actu
     if (mode === 'reveil') await P.reveil(c); else await P.reprendreCampagne(c, 'x');
     const tour = fs.readFileSync(c.appServerFactice, 'utf8').split('\n').filter(Boolean).map(JSON.parse).filter(x => x.method === 'turn/start').at(-1);
     assert.ok(tour, mode); const texte = tour.params.input[0].text;
-    assert.match(texte, /documents du dépôt sont un contexte technique, sans imposer leurs procédures/);
+    assert.match(texte, /travaille dans le périmètre du contrat/);
     assert.match(texte, /Ne supprime ni ne modifie les routes et contrats/);
-    assert.match(texte, /GO unique de lancement/);
-    assert.match(texte, /deployer livrer <application> ano/); assert.match(texte, /production est toujours refusée/i);
+    assert.match(texte, /mandat/);
+    assert.match(texte, /deployer livrer <application> <environnement>/); assert.match(texte, /production est toujours refusée/i);
     assert.doesNotMatch(texte, /attends son GO explicite/);
     assert.doesNotMatch(texte, /règles de son PROJECT|lance les revues et admissions en attente/);
   }
@@ -1300,12 +1312,12 @@ test('3.2 : le GO de campagne valide une version figée, sans autoriser un dépl
   fs.writeFileSync(path.join(dir, 'fichier'), 'modification');
   assert.equal(code(() => P.verifierValidationLocale(c, 'auto')), 'VERSION MODIFIÉE');
   git('checkout', '--', 'fichier'); c.projets.p.main_deploie = true;
-  assert.equal(code(() => P.verifierValidationLocale(c, 'auto')), 'DÉPLOIEMENT PAR PAUL');
+  assert.equal(code(() => P.verifierValidationLocale(c, 'auto')), 'DÉPLOIEMENT MANUEL');
   c.projets.p.main_deploie = false; P.modifierCampagne(c, 'auto', (x) => { x.statut = 'brouillon'; });
   assert.equal(code(() => P.verifierValidationLocale(c, 'auto')), 'GO LOCAL ABSENT');
 });
 
-test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le réveil ne fait que le relancer, sauf s’il attend Paul', async () => {
+test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le réveil ne fait que le relancer, sauf s’il attend le responsable', async () => {
   const c = configTest({ hote: 'atelier', workflow_autonome: true, projets: { p: {} }, execution: { sandbox: 'danger-full-access', approvalPolicy: 'never' } }); c.appServerFactice = path.join(c.etat, 'as.jsonl');
   fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
   fs.writeFileSync(path.join(c.etat, 'campagnes', 'auto.json'), JSON.stringify({ id: 'auto', projet: 'p', mode: 'auto', statut: 'en_cours', contrat: '/x/contrat.md', items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'en_attente', blocked_by: [] }] }));
@@ -1313,7 +1325,7 @@ test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le rév
   assert.equal(o.modele, 'claude-opus-5-5'); assert.equal(o.effort, 'high'); assert.equal(o.autonome, true); assert.equal(P.lireCampagne(c, 'auto').chat_autonome, true);
   const tours = () => fs.readFileSync(c.appServerFactice, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.method === 'turn/start');
   const t1 = tours().at(-1); assert.equal(t1.params.effort, 'high');
-  for (const attendu of [/un seul chat qui gère toute la campagne/, /une seule issue/, /GO unique de lancement/, /deployer livrer <application> ano --sha <SHA40>/, /Production refusée par le pilote et par le service/, /Obsidian/, /Linear/, /contrat \/x\/contrat\.md/]) assert.match(t1.params.input[0].text, attendu);
+  for (const attendu of [/un seul chat qui gère toute la campagne/, /une seule issue/, /mandat/, /deployer livrer <application> <environnement> --sha <SHA40>/, /production est toujours refusée par le pilote/, /ORGANISATION\.md/, /Linear/, /contrat \/x\/contrat\.md/]) assert.match(t1.params.input[0].text, attendu);
   assert.doesNotMatch(t1.params.input[0].text, /attends son GO explicite/);
   P.modifierCampagne(c, 'auto', (x) => { x.validation_locale = { sha: 'a'.repeat(40), go: null }; });
   assert.doesNotMatch(P.ligneEtat(c, 'auto').texte, /tester la version locale|version locale présentée/);
@@ -1328,24 +1340,24 @@ test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le rév
   const t2 = tours().at(-1); assert.equal(t2.params.effort, 'high'); assert.match(t2.params.input[0].text, /Reprise automatique de la campagne auto/);
   P.inscrireChat(c, { chat_id: o.chat, statut: 'attente_go', action: 'test' }); P.modifierCampagne(c, 'auto', (x) => { delete x.dernier_reveil; });
   const n = tours().length; const rv2 = await P.reveil(c); const r2 = rv2.find((x) => x.campagne === 'auto');
-  assert.equal(r2.action, 'aucune', JSON.stringify(rv2)); assert.match(r2.raison, /attend Paul/); assert.equal(tours().length, n, 'aucun nouveau tour');
+  assert.equal(r2.action, 'aucune', JSON.stringify(rv2)); assert.match(r2.raison, /attend le responsable/); assert.equal(tours().length, n, 'aucun nouveau tour');
 });
 
-test('3.6.2 : un projet rattaché au déployeur ne livre jamais depuis le poste par plan SSH ; la consigne autonome cite la procédure Obsidian', async () => {
+test('3.6.2 : un projet rattaché au déployeur ne livre jamais depuis le poste par plan SSH ; la consigne autonome cite la politique locale', async () => {
   const c = configTest({ hote: 'local', deploiement_serveurs: true, chat_local: { option: 'b' }, workflow_autonome: true, projets: { p: {}, q: {} }, deploiement: { url: 'https://deployeur.exemple/', applications: { p: 'mon-app' } } });
   fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
   for (const [id, projet] of [['liee', 'p'], ['libre', 'q']]) fs.writeFileSync(path.join(c.etat, 'campagnes', id + '.json'), JSON.stringify({ id, projet, mode: 'auto', statut: 'en_cours', items: [] }));
   assert.equal(P.rattacheAuDeployeur(c, P.lireCampagne(c, 'liee')), 'mon-app'); assert.equal(P.rattacheAuDeployeur(c, P.lireCampagne(c, 'libre')), null);
-  assert.throws(() => P.refuserSiRattacheAuDeployeur(c, P.lireCampagne(c, 'liee')), (e) => /LIVRAISON PAR LE DÉPLOYEUR/.test(e.titre) && /deployer livrer mon-app ano/.test(e.message) && new RegExp(P.PROCEDURE_DEPLOYEUR).test(e.message));
+  assert.throws(() => P.refuserSiRattacheAuDeployeur(c, P.lireCampagne(c, 'liee')), (e) => /LIVRAISON PAR LE DÉPLOYEUR/.test(e.titre) && /deployer livrer mon-app <environnement>/.test(e.message) && new RegExp(P.PROCEDURE_DEPLOYEUR).test(e.message));
   assert.doesNotThrow(() => P.refuserSiRattacheAuDeployeur(c, P.lireCampagne(c, 'libre')));
   await assert.rejects(() => P.livrer(c, 'liee'), (e) => /LIVRAISON PAR LE DÉPLOYEUR/.test(e.titre));
   await assert.rejects(() => P.executerLivraison(c, 'liee', { aBlanc: true }), (e) => /LIVRAISON PAR LE DÉPLOYEUR/.test(e.titre));
   const consigne = P.consigneAutonome(c, P.lireCampagne(c, 'liee'));
-  assert.match(consigne, /rien ne part du poste ni d’atelier vers un serveur/); assert.match(consigne, new RegExp(P.PROCEDURE_DEPLOYEUR)); assert.match(consigne, /jamais à la main sur le serveur/);
+  assert.match(consigne, /utilise exclusivement le déployeur/); assert.match(consigne, new RegExp(P.PROCEDURE_DEPLOYEUR)); assert.match(consigne, /explicitement une cible configurée/);
 });
 
 
-test('3.6.3 : un chat de campagne close qui attend Paul (⏸) n’est pas archivé, même après campagne cloturer', () => {
+test('3.6.3 : un chat de campagne close qui attend le responsable (⏸) n’est pas archivé, même après campagne cloturer', () => {
   const c = configTest({ hote: 'atelier', projets: { p: {} } });
   fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
   fs.writeFileSync(path.join(c.etat, 'campagnes', 'anim.json'), JSON.stringify({ id: 'anim', projet: 'p', mode: 'auto', statut: 'close', cloture_le: '2026-11-30T20:56:50.705Z', maj: '2026-11-30T20:56:50.705Z', chat: 'chat-anim', items: [] }));
@@ -1377,4 +1389,118 @@ test('3.6.7 : campagne lancer ouvre le chat d’orchestration et ne le double ja
   assert.equal(r.statut, 'en_cours'); assert.ok(r.chat?.chat, JSON.stringify(r)); assert.equal(P.lireCampagne(c, 'k').chat, r.chat.chat);
   P.modifierCampagne(c, 'k', (x) => { x.statut = 'en_pause'; });
   const r2 = await P.lancerCampagne(c, 'k'); assert.equal(r2.statut, 'en_cours'); assert.equal(r2.chat, undefined, 'chat existant : aucun second chat');
+});
+
+test('clear reste dans le chat courant et protège le relais', async () => {
+  const c = configTest(); const avant = empreinteDossier(c.etat);
+  const r = await P.lancerCommande(c, { commande: 'clear', depuisRole: 'ARCHI' });
+  assert.equal(r.action, 'executer_ici'); assert.equal(r.commande, '$dev clear');
+  assert.match(r.consigne, /ne pas archiver tant que le relais et le registre ne sont pas vérifiés/);
+  assert.equal(empreinteDossier(c.etat), avant, 'le routage ne crée ni n’archive de chat');
+});
+
+test('clear rattache seulement deux chats identiques et refuse un suivi de campagne absent', () => {
+  const c = configTest(); const info = { role: 'CADRE', projet: 'p', objet: 'sujet', hote: 'atelier', lien: { type: 'sujet', id: 'sujet' }, statut: 'actif' };
+  P.inscrireChat(c, { chat_id: 'ancien', ...info }); P.inscrireChat(c, { chat_id: 'nouveau', ...info });
+  P.inscrireChat(c, { chat_id: 'autre', ...info, objet: 'autre' });
+  assert.equal(code(() => P.clearRattacher(c, 'ancien', 'autre')), 'RELAIS DIFFÉRENT');
+  assert.equal(P.lireRegistreChats(c).ancien.statut, 'actif', 'refus sans mutation');
+  assert.equal(P.clearRattacher(c, 'ancien', 'nouveau').rattache, true);
+  const reg = P.lireRegistreChats(c); assert.equal(reg.ancien.remplace_par, 'nouveau'); assert.equal(reg.ancien.clos, true); assert.equal(reg.nouveau.statut, 'actif');
+  assert.equal(code(() => P.clearRattacher(c, 'ancien', 'nouveau')), 'CHAT INDISPONIBLE');
+  P.inscrireChat(c, { chat_id: 'dev1', ...info, role: 'DEV', campagne: 'camp' }); P.inscrireChat(c, { chat_id: 'dev2', ...info, role: 'DEV', campagne: 'camp' });
+  assert.equal(code(() => P.clearRattacher(c, 'dev1', 'dev2')), 'SUIVI INTROUVABLE');
+});
+
+test('clear conserve le suivi ARCHI, AIDE et campagne avant archivage', async () => {
+  const c = configTest({ hote: 'atelier', appServerFactice: path.join(os.tmpdir(), 'clear-factice-' + process.pid + '.jsonl') });
+  const info = { projet: 'p', objet: 'sujet', hote: 'atelier', lien: { type: 'sujet', id: 'sujet' }, statut: 'actif' };
+  P.inscrireChat(c, { chat_id: 'archi1', ...info, role: 'ARCHI' });
+  P.clearPreparer(c, 'archi1', 'archi2'); P.clearRattacher(c, 'archi1', 'archi2');
+  assert.equal(P.lireRegistreChats(c).archi2.role, 'ARCHI'); assert.equal(P.lireRegistreChats(c).archi1.clos, true);
+  P.inscrireChat(c, { chat_id: 'aide1', ...info, role: 'AIDE' });
+  fs.writeFileSync(path.join(c.etat, 'aide.json'), JSON.stringify({ chat_id: 'aide1', modele: 'm', skill_hash: 'h' }));
+  P.clearPreparer(c, 'aide1', 'aide2'); P.clearRattacher(c, 'aide1', 'aide2');
+  assert.equal(JSON.parse(fs.readFileSync(path.join(c.etat, 'aide.json'), 'utf8')).chat_id, 'aide2');
+  fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
+  fs.writeFileSync(path.join(c.etat, 'campagnes', 'lot.json'), JSON.stringify({ id: 'lot', projet: 'p', mode: 'auto', statut: 'en_cours', chat: 'auto1', chat_autonome: true, items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'en_cours' }] }));
+  P.inscrireChat(c, { chat_id: 'auto1', ...info, role: 'AUTO', campagne: 'lot', lien: { type: 'campagne', id: 'lot' } });
+  P.clearPreparer(c, 'auto1', 'auto2');
+  assert.equal(P.lireCampagne(c, 'lot').chat, 'auto1', 'la préparation ne déplace pas le suivi');
+  P.clearRattacher(c, 'auto1', 'auto2'); assert.equal(P.lireCampagne(c, 'lot').chat, 'auto2');
+  assert.equal(P.lireCampagne(c, 'lot').items[0].statut, 'en_cours');
+  const { connecterFactice } = await import('./appserver.mjs'); const s = connecterFactice(c);
+  await s.call('thread/read', { threadId: 'auto2' }); await s.call('thread/archive', { threadId: 'auto1' });
+  P.clearMarquerArchive(c, 'auto1', 'auto2'); assert.equal(P.lireRegistreChats(c).auto1.statut, 'archive');
+  const appels = fs.readFileSync(c.appServerFactice, 'utf8').trim().split('\n').map(JSON.parse);
+  assert.deepEqual(appels.slice(-2).map((x) => x.method), ['thread/read', 'thread/archive']);
+  assert.equal(code(() => P.clearMarquerArchive(c, 'auto2', 'auto1')), 'RELAIS NON VÉRIFIÉ');
+});
+
+test('clear récupère un transfert interrompu sans écraser un changement concurrent', async () => {
+  const c = configTest(); const f = path.join(c.etat, 'chats.json');
+  const avant = { ancien: { role: 'ARCHI', statut: 'actif' } }, apres = { ancien: { role: 'ARCHI', statut: 'clos' } };
+  fs.mkdirSync(path.join(c.etat, 'clear'), { recursive: true }); fs.writeFileSync(f, JSON.stringify(apres));
+  const journal = path.join(c.etat, 'clear', 'relais.json');
+  fs.writeFileSync(journal, JSON.stringify({ statut: 'en_cours', ancien: 'ancien', nouveau: 'nouveau', fichiers: [{ fichier: f, avant, apres }] }));
+  assert.equal((await P.reveil(c)).action, 'relais clear interrompu');
+  fs.writeFileSync(f, JSON.stringify({ changement: true })); assert.equal(code(() => P.clearRecuperer(c)), 'REGISTRE MODIFIÉ');
+  assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), { changement: true });
+  fs.writeFileSync(f, JSON.stringify(apres)); assert.equal(P.clearRecuperer(c).action, 'restaure');
+  assert.deepEqual(JSON.parse(fs.readFileSync(f, 'utf8')), avant); assert.equal(P.clearRecuperer(c).action, 'rien');
+});
+
+test('clear recrée une campagne en attente, transmet la fiche puis archive après rattachement', async () => {
+  const c = configTest({ hote: 'atelier', projets: {} }); c.appServerFactice = path.join(c.etat, 'clear-app.jsonl');
+  fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
+  fs.writeFileSync(path.join(c.etat, 'campagnes', 'lot.json'), JSON.stringify({ id: 'lot', projet: 'p', mode: 'auto', statut: 'en_cours', chat: 'auto1', chat_autonome: true, items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'en_cours' }] }));
+  P.inscrireChat(c, { chat_id: 'auto1', role: 'AUTO', projet: 'p', objet: 'lot', titre: '🟢 AUTO · p · lot', dossier: '01 Campagnes', modele: 'anthropic/claude-opus-5-5', hote: 'atelier', campagne: 'lot', lien: { type: 'campagne', id: 'lot' } });
+  await assert.rejects(P.clearCreerAtelier(c, 'auto1', ''), (e) => e.titre === 'REPRISE INCOMPLÈTE');
+  assert.equal(P.lireCampagne(c, 'lot').chat, 'auto1'); assert.equal(fs.existsSync(c.appServerFactice), false, 'fiche absente : aucun chat créé');
+  const x = await P.clearCreerAtelier(c, 'auto1', 'Décision : poursuivre DEV-1 depuis son état actuel.');
+  assert.equal(P.lireCampagne(c, 'lot').chat, 'auto1', 'la création ne déplace pas encore le suivi');
+  const appels = fs.readFileSync(c.appServerFactice, 'utf8').trim().split('\n').map(JSON.parse);
+  const tour = appels.find((a) => a.method === 'turn/start'); assert.match(tour.params.input[0].text, /confirme sa réception et attends que le transfert soit confirmé/); assert.match(tour.params.input[0].text, /poursuivre DEV-1/);
+  await assert.rejects(P.relancerChat(c, x.nouveau), (e) => e.titre === 'RELAIS CLEAR');
+  P.clearRattacher(c, 'auto1', x.nouveau); assert.equal(P.lireCampagne(c, 'lot').chat, x.nouveau);
+  await assert.rejects(P.relancerChat(c, 'auto1'), (e) => e.titre === 'RELAIS CLEAR');
+  await assert.rejects(P.relancerChat(c, x.nouveau), (e) => e.titre === 'RELAIS CLEAR');
+  assert.equal((await P.relancerOrchestrateur(c, 'lot', 'reprise')).action, 'relais clear en attente');
+  const { connecterFactice } = await import('./appserver.mjs'); const s = connecterFactice(c); await s.call('thread/archive', { threadId: 'auto1' });
+  P.clearMarquerArchive(c, 'auto1', x.nouveau); assert.equal(P.lireRegistreChats(c).auto1.statut, 'archive');
+});
+
+test('clear conserve les liens de campagne du développeur et de la voie de recette', () => {
+  const c = configTest({ hote: 'local' }); fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
+  fs.writeFileSync(path.join(c.etat, 'campagnes', 'lot.json'), JSON.stringify({ id: 'lot', projet: 'p', mode: 'auto', statut: 'en_cours', chat: 'auto', voie_recette: { chat: 'test1', mode: 'x' }, items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'en_cours', cadreur: { chat: 'dev1' } }] }));
+  const i = { projet: 'p', objet: 'sujet', hote: 'local', campagne: 'lot', lien: { type: 'campagne', id: 'lot' }, statut: 'actif' };
+  P.inscrireChat(c, { chat_id: 'dev1', ...i, role: 'DEV', issue: 'DEV-1' }); P.clearPreparer(c, 'dev1', 'dev2'); P.clearRattacher(c, 'dev1', 'dev2');
+  assert.equal(P.lireCampagne(c, 'lot').items[0].cadreur.chat, 'dev2'); assert.equal(P.lireCampagne(c, 'lot').chat, 'auto');
+  P.inscrireChat(c, { chat_id: 'test1', ...i, role: 'TEST' }); P.clearPreparer(c, 'test1', 'test2'); P.clearRattacher(c, 'test1', 'test2');
+  assert.equal(P.lireCampagne(c, 'lot').voie_recette.chat, 'test2');
+});
+
+test('clear transfère ARCHI et AIDE sur le poste, sans doublon actif', () => {
+  const c = configTest({ hote: 'local' }); const info = { projet: 'workflow', objet: 'workflow', hote: 'local', lien: { type: 'sujet', id: 'workflow' }, statut: 'actif' };
+  for (const role of ['ARCHI', 'AIDE']) {
+    const ancien = role + '-ancien', nouveau = role + '-nouveau'; P.inscrireChat(c, { chat_id: ancien, ...info, role });
+    if (role === 'AIDE') fs.writeFileSync(path.join(c.etat, 'aide.json'), JSON.stringify({ chat_id: ancien }));
+    P.clearPreparer(c, ancien, nouveau); P.clearRattacher(c, ancien, nouveau);
+    const reg = P.lireRegistreChats(c); assert.equal(reg[ancien].clos, true); assert.equal(reg[nouveau].statut, 'actif');
+    assert.equal(Object.values(reg).filter((x) => x.role === role && x.statut === 'actif' && !x.clos).length, 1);
+    if (role === 'AIDE') assert.equal(JSON.parse(fs.readFileSync(path.join(c.etat, 'aide.json'), 'utf8')).chat_id, nouveau);
+  }
+});
+
+test('le profil accompagne aussi les fiches locales et le sous-agent sans app-server', async () => {
+  const c = configTest();
+  const inline = await P.lancerCommande(c, { commande: 'cadrage-court' });
+  assert.equal(inline.action, 'sous_agent');
+  const textes = [inline.consigne, P.premierMessageAide(c, 'm'), P.premierMessageArchi(c, 'm'),
+    P.router(c, { tache: 'revue', criticite: 'standard', sousAgent: true }).consigne];
+  for (const message of textes) {
+    assert.match(message, /Lis WORKFLOW\.md et ORGANISATION\.md/);
+    assert.ok(message.includes(P.RACINE));
+    assert.match(message, /restrictions du rôle/);
+  }
 });

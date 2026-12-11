@@ -4,7 +4,7 @@ Alias (v2.18.1) : `$dev discute`, `$dev discussion`. Sans projet connu en premie
 `💬 PROJET · general · <sujet ou date>`, contexte = point de toutes les campagnes en cours, sans `PROJECT.md` particulier.
 
 `$dev discuter <projet> [sujet]` ouvre **à chaque appel un nouveau chat** `💬 PROJET · <projet> · <sujet ou « discussion du JJ/MM HHhMM »>`,
-sur atelier, dans `00 Accueil`, avec le modèle du routeur (`discussion standard` : Sonnet 5.5 ; Sol en mode `gpt`). Un chat de
+sur l’hôte configuré, dans `00 Accueil`, avec le modèle du routeur (`discussion standard`). Un chat de
 discussion n'est jamais rouvert par la commande : on repart d'un contexte court. Il est rangé dans `99 Archives` après 24 h sans
 activité (`chats.discussion_archive_heures`) ou 1 h après sa ligne `✅`.
 
@@ -13,8 +13,8 @@ activité (`chats.discussion_archive_heures`) ou 1 h après sa ligne `✅`.
 1. `PROJECT.md` et `AGENTS.override.md` du dépôt (dossier courant du chat), puis la carte du dépôt si elle existe.
 2. L'état des campagnes du projet : `node <pilote> etat` (campagnes dont `projet` est ce projet), puis
    `node <pilote> point <campagne…> --texte` pour celles qui sont en cours.
-3. Les 20 dernières lignes des journaux de décisions de ces campagnes (`~/.pilote/campagnes/<campagne>.decisions.md`).
-4. Se présenter en 5 lignes au plus (projet, campagnes en cours, ce qui attend Paul), puis attendre la question.
+3. Les 20 dernières lignes des journaux de décisions de ces campagnes (`<etat>/campagnes/<campagne>.decisions.md`).
+4. Se présenter en 5 lignes au plus (projet, campagnes en cours, les décisions attendues), puis attendre la question.
 
 Le reste se lit à la demande : code, `git log` et `git diff`, issues et milestones Linear (lecture), notes Obsidian (lecture).
 
@@ -26,13 +26,13 @@ commentaire Linear, ni note Obsidian, ni commande `pilote.mjs` qui modifie l'ét
 
 ## Relais par le lanceur
 
-Quand la discussion débouche sur une action **et que Paul la demande** (« lance-le », « cadre ça », une commande `$dev`), le chat la
+Quand la discussion débouche sur une action **et qu’elle est autorisée selon `ORGANISATION.md`** (« lance-le », « cadre ça », une commande `$dev`), le chat la
 confie au lanceur avec une fiche de 15 lignes au plus (demande mot pour mot, ce qui a été établi, issues et fichiers cités) :
 `node <pilote> lancer <commande> [arguments] --depuis-role PROJET --projet <projet> --nouveau --fiche-stdin`.
 
 | Besoin | Commande relayée |
 |---|---|
-| Décider, découper, écrire des issues | `cadrage <sujet>` (cadreur sur Fable 5.1) |
+| Décider, découper, écrire des issues | `cadrage <sujet>` |
 | Issue à ajouter à une campagne en cours | `cadrage <sujet>` : le cadreur l'inscrit (`campagne ajouter`) |
 | Maquette ou prototype | `prototype <sujet>` |
 | Changer le workflow lui-même | `evolution <sujet>` (vers 🏛 ARCHI) |
@@ -43,5 +43,5 @@ son modèle est celui du routeur pour la commande.
 ## Ligne d'état
 
 Chaque message final se termine par une ligne seule : `⏳ EN ATTENTE · discussion sur <sujet> · Toi : <ta réponse attendue ou rien>`,
-ou `✅ TERMINÉ · <ce qui a été conclu ou relayé> · Toi : rien` quand Paul clôt la discussion. Au-delà d'environ 100 k tokens de contexte,
+ou `✅ TERMINÉ · <ce qui a été conclu ou relayé> · Toi : rien` quand le responsable clôt la discussion. Au-delà d'environ 100 k tokens de contexte,
 proposer un nouveau `$dev discuter`.

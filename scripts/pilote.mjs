@@ -1,9 +1,11 @@
 #!/usr/bin/env node
-// pilote.mjs — orchestrateur du workflow $dev v2.2 (Paul).
+// pilote.mjs — orchestrateur du workflow $dev v2.2.
 // Écrit de zéro pour la v2.2. Aucune dépendance externe ; Node 20+.
 // Configuration : poste.local.json à la racine du skill (ou PILOTE_CONFIG).
 // État : dossier cfg.etat (campagnes/, comptes.json, refus.json, bilans/).
 import fs from 'node:fs';
+import { livraisonManuelle, verifierEnvironnement, RefusDeploiement } from './deployeur.mjs';
+import { avecProfil, lectureProfil } from './profil.mjs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync, spawn } from 'node:child_process';
@@ -15,9 +17,9 @@ export const ETATS_ISSUE = ['en_attente', 'preflight', 'en_cours', 'revue', 'rec
 export const ETATS_CAMPAGNE = ['brouillon', 'en_cours', 'en_pause', 'close'];
 export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
-export const VERSION = '3.5.0-test';
+export const VERSION = '3.7.0';
 const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '❓', ARCHI: '🏛', PROJET: '💬' };
-// v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par Paul.
+// v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par le responsable.
 const PASTILLE_DEV_CAMPAGNE = '🤖';
 const DOSSIERS = { AUTO: '01 Campagnes', SUP: '01 Campagnes', MS: '01 Campagnes', DEV: '02 Développement', CADRE: '03 Cadrage & prototypes', PROTO: '03 Cadrage & prototypes', TEST: '04 Relais & maintenance', RELAIS: '04 Relais & maintenance', BILAN: '04 Relais & maintenance', AIDE: '00 Accueil', ARCHI: '00 Accueil', PROJET: '00 Accueil' };
 export const TITRE_ARCHI = '🏛 ARCHI · workflow';
@@ -120,12 +122,13 @@ export function basculerCompteAnthropic(cfg, id) { const ocx = cfg.ocx || path.j
 export function fenetreAConsommer(cfg, a, maintenant = Date.now()) { const s = { reste_min_pct: 30, heures_max: 36, ...(cfg.abonnement?.consommer || {}) }; const c = (a?.comptes || []).filter((x) => x.pct !== null && x.remise && Date.parse(x.remise) > maintenant).map((x) => ({ id: x.id, compte: x.compte, reste: 100 - x.pct, remise: x.remise, heures: Math.round((Date.parse(x.remise) - maintenant) / 3600000) })).filter((x) => x.reste >= s.reste_min_pct && x.heures <= s.heures_max).sort((x, y) => x.heures - y.heures); return c[0] || null; }
 export async function relancerOrchestrateur(cfg, nom, texte) {
   const c = lireCampagne(cfg, nom); if (!c.chat) return { action: 'aucun chat' }; if (!cfg.appServerSocket && !cfg.appServerFactice) return { action: 'au prochain réveil' };
+  if (relaisSuspendu(lireRegistreChats(cfg), c.chat) || clearEnAttente(cfg)) return { action: 'relais clear en attente' };
   const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg)); const e = cfg.execution || {};
   try { const lu = await s.call('thread/read', { threadId: c.chat }).catch(() => null); const st = lu?.thread?.status?.type; if (st === 'active') return { action: 'déjà au travail' };
     if (!lu?.thread || st === 'notLoaded') await s.call('thread/resume', { threadId: c.chat, model: c.chat_modele, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' }).catch(() => null);
     await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: c.chat_effort || 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte }] }); return { action: 'relancé' }; } finally { s.fermer(); }
 }
-export async function reprendreCampagne(cfg, nom, motif = 'reprise décidée par Paul') {
+export async function reprendreCampagne(cfg, nom, motif = 'reprise décidée par le responsable') {
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['reprendre', nom, '--motif', motif]);
   const r = lancer(cfg, nom); modifierCampagne(cfg, nom, (c) => { delete c.pause_motif; }); decision(cfg, nom, 'GLOBAL', 'Reprise : ' + motif + '.');
   let relance; try { const cr = lireCampagne(cfg, nom); const texte = pilotageParChat(cr) ? 'Reprise (' + motif + ') : la campagne est en cours. ' + consigneCampagneAutonome(cfg, cr) : cfg.workflow_autonome === true ? 'Reprise (' + motif + ') : la campagne est en cours. ' + consigneAutonome(cfg, cr) : 'Reprise (' + motif + ') : la campagne est en cours. Reprends chaque issue depuis l’état noté au journal, lance les revues et admissions en attente ; une commande hors atelier passe par poste demander, un blocage par un cadreur. Termine par ton bloc et ta ligne d’état.'; relance = await relancerOrchestrateur(cfg, nom, texte); } catch (e) { relance = { action: 'au prochain réveil', erreur: e.message }; }
@@ -157,7 +160,7 @@ function rolesSelonMode(cfg, effectif, tache, criticite, p, f, entree = 0) {
 }
 // Modèle réellement envoyé à chaque thread/start, thread/resume et turn/start : en mode gpt, les chats existants passent aussi chez OpenAI.
 export function modeleEffectif(cfg, m) {
-  if (!m || !cfg?.modeles) return m; let eff; try { eff = modeFournisseur(cfg).effectif; } catch { return m; } const fable = cfg.modeles.fable_standby && /^(anthropic[/])?claude-fable-/.test(String(m)) && !(cfg.modeles.reserve_paul || []).some((x) => String(m).endsWith(x)); if (fable) return catalogue(cfg, eff === 'gpt' ? idsModeles(cfg).Astra : idsModeles(cfg).O); if (eff !== 'gpt') return m; // v2.19.3 : Fable 5.1 en standby, chats existants compris
+  if (!m || !cfg?.modeles) return m; let eff; try { eff = modeFournisseur(cfg).effectif; } catch { return m; } const fable = cfg.modeles.fable_standby && /^(anthropic[/])?claude-fable-/.test(String(m)) && !modelesReserves(cfg).some((x) => String(m).endsWith(x)); if (fable) return catalogue(cfg, eff === 'gpt' ? idsModeles(cfg).Astra : idsModeles(cfg).O); if (eff !== 'gpt') return m; // v2.19.3 : Fable 5.1 en standby, chats existants compris
   const ids = idsModeles(cfg); const court = String(m).replace(/^anthropic\//, ''); const cible = { [ids.H]: ids.Terra, [ids.S]: ids.Sol, [ids.O]: ids.Astra, [ids.F]: ids.Astra }[court]; return cible ? catalogue(cfg, cible) : m;
 }
 function avecMode(cfg) { if (cfg && !cfg.transformerModele) Object.defineProperty(cfg, 'transformerModele', { value: (m) => modeleEffectif(cfg, m), enumerable: false, configurable: true }); return cfg; }
@@ -211,13 +214,14 @@ export function gardeBoucle(cfg, nom, id, tache, { maintenant = Date.now() } = {
 }
 function refusActifs(cfg) { const r = lireJson(path.join(cfg.etat, 'refus.json'), {}); const now = Date.now(); return Object.keys(r).filter((m) => Date.parse(r[m].jusque) > now); }
 export function catalogue(cfg, id) { return (cfg.modeles.catalogue || {})[id] || id; }
+function modelesReserves(cfg) { return [...(cfg.modeles.reserves || []), ...(cfg.modeles.reserve_paul || [])]; }
 function controlerModele(cfg, id, sousAgent) {
-  if ((cfg.modeles.reserve_paul || []).includes(id)) refuser('MODÈLE RÉSERVÉ À PAUL', id + ' n’est jamais attribué automatiquement');
+  if (modelesReserves(cfg).includes(id)) refuser('MODÈLE RÉSERVÉ AU RESPONSABLE', id + ' n’est jamais attribué automatiquement');
   if (sousAgent && !sousAgentsDispo(cfg).includes(id)) refuser('MODÈLE INDISPONIBLE', id + ' n’est pas disponible en sous-agent (modeles.sous_agents, ou sous_agents_gpt en mode gpt)');
   return id;
 }
 export function router(cfg, { tache, criticite, volumetrie = 'compact', sousAgent = false, entree = 0, trivial = false }) {
-  if (tache === 'img2code') refuser('TÂCHE NON REPRISE', 'img2code reste dans l’archive (décision de Paul du 19/11/2026)');
+  if (tache === 'img2code') refuser('TÂCHE NON REPRISE', 'img2code reste dans l’archive');
   if (!MATRICE[tache]) refuser('TÂCHE INCONNUE', tache + ' (tâches : ' + Object.keys(MATRICE).join(', ') + ')');
   if (trivial) criticite = 'leger'; // proportionnalité (modeles.md §0)
   if (!CRITICITES.includes(criticite)) refuser('CRITICITÉ INCONNUE', String(criticite));
@@ -232,12 +236,13 @@ export function router(cfg, { tache, criticite, volumetrie = 'compact', sousAgen
   const garde = (id) => { if (!id) return null; if (entree > 100000 && id === ids.H) return null; if (entree > 272000 && estOpenAI(id)) return null; return id; };
   let choisi = garde(primaire), raison = 'matrice';
   if (!choisi && entree > 100000 && primaire === ids.H) { choisi = garde(sousAgent ? (dispo.includes(ids.Luna) && entree <= 272000 ? ids.Luna : (dispo.includes(ids.S) ? ids.S : ids.O)) : (entree <= 272000 ? ids.Luna : ids.S)); raison = 'garde de volume'; }
-  if (choisi && refus.includes(choisi)) { const relais = relaisOpenAI(ids, choisi); const alt = [fallback, relais].find((m) => m && !refus.includes(m) && (!sousAgent || dispo.includes(m)) && !(cfg.modeles.reserve_paul || []).includes(m)); choisi = garde(alt); raison = alt && alt === relais && alt !== fallback ? 'refus fournisseur : relais OpenAI' : 'refus fournisseur : alternative'; }
+  if (choisi && refus.includes(choisi)) { const relais = relaisOpenAI(ids, choisi); const alt = [fallback, relais].find((m) => m && !refus.includes(m) && (!sousAgent || dispo.includes(m)) && !modelesReserves(cfg).includes(m)); choisi = garde(alt); raison = alt && alt === relais && alt !== fallback ? 'refus fournisseur : relais OpenAI' : 'refus fournisseur : alternative'; }
   if (!choisi) refuser('MODÈLE INDISPONIBLE', 'aucun modèle admissible pour ' + tache + ' ' + criticite);
   controlerModele(cfg, choisi, sousAgent);
   const res = { tache, criticite, volumetrie, sous_agent: sousAgent, modele: choisi, catalogue: catalogue(cfg, choisi), fallback: fallback && controlerModeleSilencieux(cfg, fallback, sousAgent), raison, fournisseur: mf.effectif };
   if (substitution) res.substitution = substitution;
-  if (tache === 'revue' && sousAgent) res.consigne = 'sous-agent démarré à neuf : diff, fiche et critères de l’issue uniquement';
+  if (tache === 'revue' && sousAgent) res.consigne = 'Sous-agent démarré à neuf. Limite la revue au diff, à la fiche et aux critères de l’issue. ' + lectureProfil;
+  else if (sousAgent) res.consigne = lectureProfil;
   if (volumetrie === 'large') {
     const direct = (tache === 'cadrage' && criticite === 'sensible') || tache === 'visuel';
     let lecteur = null;
@@ -254,7 +259,7 @@ export function router(cfg, { tache, criticite, volumetrie = 'compact', sousAgen
 function controlerModeleSilencieux(cfg, id, sa) { try { return controlerModele(cfg, id, sa); } catch { return null; } }
 export function escalade(cfg, { criticite, essai, nature = 'bug', sousAgent = false }) {
   const ids = idsModeles(cfg); essai = Number(essai);
-  if (essai > MAX_ESSAIS && cfg.workflow_autonome !== true) refuser('CIRCUIT-BREAKER', 'plus de ' + MAX_ESSAIS + ' essais : issue ⛔ BLOQUÉ, escalade à Paul (blocages.md)', 4);
+  if (essai > MAX_ESSAIS && cfg.workflow_autonome !== true) refuser('CIRCUIT-BREAKER', 'plus de ' + MAX_ESSAIS + ' essais : issue ⛔ BLOQUÉ, escalade au responsable (blocages.md)', 4);
   if (cfg.workflow_autonome === true && essai > MAX_ESSAIS) essai = MAX_ESSAIS;
   let id;
   if (criticite === 'leger') id = [null, ids.H, ids.S, ids.O][essai];
@@ -347,6 +352,7 @@ export function verifierPreuveAutonome(id, preuve) {
   return 1;
 }
 export function statutIssue(cfg, nom, id, statut, preuve, { attend = null, quoi = null, sansFusion = null, irreversible = null } = {}) {
+  if (attend === 'responsable') attend = 'paul'; // format du registre existant
   nom = redirigerCampagne(cfg, nom, id);
   if (!ETATS_ISSUE.includes(statut)) refuser('STATUT INCONNU', statut + ' (liste fermée : ' + ETATS_ISSUE.join(', ') + ')');
   if (attend) verifierArret(statut, attend, quoi);
@@ -365,14 +371,14 @@ export function essai(cfg, nom, id, resultat) {
     if (resultat === 'succes') return { issue: id, attempts: i.attempts };
     if (resultat !== 'echec') refuser('RÉSULTAT INCONNU', resultat);
     i.attempts = (i.attempts || 0) + 1;
-    if (i.attempts >= MAX_ESSAIS && cfg.workflow_autonome !== true) { i.statut = 'bloquee'; return { issue: id, attempts: i.attempts, statut: 'bloquee', message: 'CIRCUIT-BREAKER : ⛔ BLOQUÉ, escalade à Paul' }; }
+    if (i.attempts >= MAX_ESSAIS && cfg.workflow_autonome !== true) { i.statut = 'bloquee'; return { issue: id, attempts: i.attempts, statut: 'bloquee', message: 'CIRCUIT-BREAKER : ⛔ BLOQUÉ, escalade au responsable' }; }
     return { issue: id, attempts: i.attempts, prochain_essai: i.attempts + 1 };
   });
 }
 export function reprise(cfg, nom, id, sha, branche) { return modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); i.sha_reprise = sha; i.branche_reprise = branche; return { issue: id, sha_reprise: sha, branche_reprise: branche }; }); }
 // Limites d'admission en clair : message de reprise, digest et contexte (v2.4.3).
 export function limitesTexte(cfg) { const a = cfg.admission || {}; return 'Limites d\'admission actuelles sur cet hôte (poste.local.json) : ' + (a.dev_max || 4) + ' développements actifs et ' + (a.lourdes_max || 1) + ' charges lourdes par campagne' + (a.lourdes_max_hote ? ', ' + a.lourdes_max_hote + ' sur l\'hôte' : '') + '. Elles priment sur les chiffres de ta consigne initiale et sur toute décision antérieure du journal ; une place libre sous ces limites s\'utilise sans attendre. Admission différée tant que l\'attente CPU dépasse ' + (a.garde_cpu_pct ?? 40) + ' % sur 60 s (pilote.mjs le refuse lui-même).'; }
-// Ligne GLOBAL inscrite par 🏛 ARCHI dans le journal de chaque campagne en cours, après un GO de Paul (archi.md).
+// Ligne GLOBAL inscrite par 🏛 ARCHI dans le journal de chaque campagne en cours, après un GO du responsable (archi.md).
 export function decisionGlobale(cfg, texte) { if (!String(texte || '').trim()) refuser('TEXTE ABSENT', 'usage : pilote.mjs decision-globale <texte> | --texte-stdin'); const toutes = listerCampagnes(cfg); const enCours = toutes.filter((c) => c.statut === 'en_cours').map((c) => c.id); const ignorees = toutes.filter((c) => c.statut !== 'en_cours').map((c) => c.id);
   for (const n of enCours) decision(cfg, n, 'GLOBAL', texte); return { inscrit: enCours, ignorees, resume: 'inscrit dans : ' + (enCours.join(', ') || 'aucune') + ' ; ignorées (pas en cours) : ' + (ignorees.join(', ') || 'aucune') }; }
 // v2.21 : une revue favorable inscrite suffit pour empiler les issues dépendantes, sans attendre le statut recette.
@@ -388,13 +394,15 @@ export function revueIssue(cfg, nom, id, verdict, { sha = null } = {}) { const r
 export function decision(cfg, nom, id, texte) { if (!id || id === true || !net(texte)) refuser('DÉCISION VIDE', 'usage : decision <campagne> <ID|GLOBAL> <texte> (reçu : ' + (id === undefined || id === true ? 'aucun identifiant' : id + ' sans texte') + ')'); nom = redirigerCampagne(cfg, nom, id); // v2.8.5 : plus de ligne « undefined » au journal
  lireCampagne(cfg, nom); const f = path.join(dossierCampagnes(cfg), nom + '.decisions.md'); fs.appendFileSync(f, '- ' + new Date().toISOString() + ' · ' + id + ' · ' + texte.replace(/\s+/g, ' ') + '\n'); const rv = id !== 'GLOBAL' ? verdictRevue(texte) : null; if (rv) { try { return { journal: f, revue: marquerRevue(cfg, nom, id, rv.verdict, rv.sha) }; } catch {} } return { journal: f }; } // v2.21 : une décision FAVORABLE ou DÉFAVORABLE inscrit le verdict
 export function consigneAutonome(cfg, c) {
-  return 'Mode autonome : pour le code, applique ponytail:ponytail niveau full ou lis ~/.agents/skills/ponytail/SKILL.md si le plugin manque ; transmets la règle aux développeurs et sous-agents, en respectant les consignes de Paul et sans suppression définitive. Pour les travaux visuels pertinents, utilise ~/.agents/skills/unslop/SKILL.md sous mandat et sans GO supplémentaire ; respecte le Design System et évite scripts/story.mjs. Poursuis l’objectif et les issues de la campagne en utilisant Linear ; les documents du dépôt sont un contexte technique, sans imposer leurs procédures propres. La section Mode autonome du SKILL prévaut sur ses anciennes procédures lorsqu’elles imposent une méthode. Les AGENTS peuvent être chargés automatiquement : respecte les instructions de priorité supérieure et les protections applicables ; signale une contradiction qui empêche d’avancer. Choisis les méthodes, tests, revues et délégations proportionnés ; le routeur pilote.mjs modele choisit le modèle selon la tâche et la criticité. Ne supprime ni ne modifie les routes et contrats d’API existants (paramètres, réponses, droits, erreurs, effets) : ajoute une route ou un contrat distinct si nécessaire. Protège les données et les secrets. Le GO unique de lancement autorise les fusions couvertes par le mandat après tests et revue adaptés ; vérifie le candidat et la base avant fusion, sans demander un nouveau GO par SHA. Après fusion, mets à jour Linear et Obsidian, puis livre toi-même sur Ano avec le compte du déployeur : node ' + (cfg.pilote || 'pilote.mjs') + ' deployer livrer <application> ano --sha <SHA40 de la fusion> (identifiants : deployer catalogue), vérifie que la version servie est la bonne et note l’opération dans Linear (décision de Paul du 30/11/2026). PP ne se livre et ne se recette qu’à la demande de Paul, par exemple quand des données manquent en Ano ; la recette automatique après livraison se fait sur Ano. La production est toujours refusée (pilote et service) et reste à la main de Paul ; un retour arrière (rollback) ou une reprise (resume) se décide avec lui. Règle absolue (Paul, 30/11/2026) : pour une application rattachée au déployeur (toutes les applications du catalogue du déployeur), rien ne part du poste ni d’atelier vers un serveur : ni construction ni envoi d’image, ni copie de fichiers, ni docker compose up ; une intervention manuelle sur un conteneur rendrait la version servie inconnue du déployeur et bloquerait les mises à jour suivantes. En cas d’échec de livraison, lis le rapport (deployer statut, journaux), corrige par un nouveau commit dans le dépôt de l’application ou une nouvelle version du déployeur, puis relivre ; jamais à la main sur le serveur. Procédure de référence à lire avant toute livraison, dans le vault Obsidian : ' + PROCEDURE_DEPLOYEUR + '. Reprends les tâches en cours sans les interrompre ; pas de procédure ou sous-agent imposé. Termine avec la ligne d’état. ' + DEMANDE_A_PAUL;
+  return lectureProfil + ' Mode autonome : travaille dans le périmètre du contrat. Choisis des tests et une revue proportionnés. Le routeur pilote.mjs modele fournit le modèle de chaque tâche. Ne supprime ni ne modifie les routes et contrats existants : ajoute une route ou un contrat distinct si nécessaire. Protège les données et les secrets. Vérifie le candidat et sa base avant toute fusion autorisée. Mets à jour le suivi prévu au mandat. '
+    + (livraisonReservee(cfg, c) ? regleLivraisonManuelle(c) : 'Livre uniquement si le mandat et la politique locale autorisent explicitement une cible configurée. Pour une application rattachée, utilise exclusivement le déployeur : deployer livrer <application> <environnement> --sha <SHA40>. Vérifie ensuite la version servie. La production est toujours refusée par le pilote.')
+    + ' Termine avec la ligne d’état.';
 }
 export function contexte(cfg, nom) {
   const c = lireCampagne(cfg, nom); const l = issues(c); const par = {};
   const voieC = !!c.voie_recette?.chat; const retC = retenues(cfg, c); const trierRet = (x) => [...x].sort((a, b) => (retC[b.linear_id] || 0) - (retC[a.linear_id] || 0)); const stC = statutsAvecSoeurs(cfg, c); const critC = chaineCritique(cfg, c); // v2.7-2.8
   for (const i of l) (par[i.statut] ||= []).push(i.linear_id + (i.sha_reprise ? '@reprise:' + i.sha_reprise.slice(0, 8) : '') + (i.attempts ? ' essais:' + i.attempts : ''));
-  return { campagne: c.id, projet: c.projet, mode: c.mode, statut: c.statut, signalements: signalementsLivraison(cfg, c), hote_execution: c.hote_execution, ...avancement(c), par_statut: par, a_qualifier: l.filter((i) => i.statut === 'bloquee' && !i.arret && !i.poste_exclu).map((i) => i.linear_id), admission: { dev_max: cfg.admission?.dev_max || 4, ouvertes_max: ouvertesMax(cfg), en_attente_exterieure: l.filter((i) => ACTIFS_ISSUE.includes(i.statut) && attendDehors(i)).map((i) => i.linear_id + ' (' + i.arret.attend + ')'), lourdes_max: cfg.admission?.lourdes_max || 1, ...(cfg.admission?.lourdes_max_hote ? { lourdes_max_hote: cfg.admission.lourdes_max_hote } : {}), regle: limitesTexte(cfg) }, a_relancer: trierRet(l.filter((i) => ACTIFS_ISSUE.includes(i.statut) && !auPoste(i) && !(voieC && i.statut === 'recette'))).map((i) => i.linear_id), voie_recette: voieC ? c.voie_recette.chat : null, chaine_critique: critC, admissibles: l.filter((i) => i.statut === 'en_attente' && !i.poste_exclu).map((i) => [i, admissibilite(cfg, c, i, stC)]).filter(([, a]) => a.ok).map(([i, a]) => i.linear_id + (a.empile ? ' (empilée sur ' + a.empile.sur.join(', ') + ')' : '')), a_rebaser: l.filter((i) => i.statut !== 'close' && i.empile_sur?.length && i.empile_sur.every((d) => ['close', 'fusionnee'].includes(stC[d]))).map((i) => i.linear_id), exclues_poste: l.filter((i) => i.poste_exclu && i.statut !== 'close').map((i) => i.linear_id + ' : ' + i.poste_exclu), poste_a_debloquer: l.filter((i) => aDebloquerPoste(cfg, i)).map((i) => i.linear_id + ' : ' + i.poste_env_echecs + ' échecs d’environnement (' + (i.poste_env_cause || 'voir le retour') + ')'), au_poste: l.filter(auPoste).map((i) => i.linear_id + ' (' + i.poste + ')'), retours_poste: l.filter((i) => i.poste === 'retour').map((i) => ({ issue: i.linear_id, resultat: i.poste_resultat, retour: i.poste_retour })), ligne_etat: ligneEtat(cfg, nom).ligne, a_recetter: voieC ? [] : trierRet(l.filter((i) => i.statut === 'fusionnee')).map((i) => i.linear_id), retient: Object.fromEntries(Object.entries(retC).filter(([, n]) => n > 0)), consigne: cfg.workflow_autonome === true ? consigneAutonome(cfg, c) : (livreParPaul(cfg, c) ? regleLivraisonPaul(c) + ' ' : '') + limitesTexte(cfg) + ' ' + reglePoste(cfg) + ' Sous-agents (v2.13) : passe à spawn_agent le champ catalogue de pilote.mjs modele (ex. ' + catalogue(cfg, idsModeles(cfg).S) + '), jamais le nom court ; disponibles en sous-agent : ' + sousAgentsDispo(cfg).map((m) => catalogue(cfg, m)).join(', ') + '. Garde de boucle (v2.17) : demande le modèle de chaque sous-agent par pilote.mjs modele <tâche> <criticité> compact ' + c.id + ' --sous-agent --issue <ID> ; au 3ᵉ sous-agent de même tâche démarré à neuf sur une issue en 12 h, il répond CADREUR REQUIS : lance alors le cadreur de déblocage au lieu d’un nouvel essai. Si spawn_agent refuse un modèle de cette liste, signale-le à ARCHI au journal (pilote.mjs decision) au lieu de changer de modèle en silence. Aucun agent concurrent : relancer seulement les issues listées dans a_relancer, depuis leur fiche. Les issues de a_relancer sont déjà admises et gardent leur place : relance chacune tout de suite (sous-agent dev, revue ou recette selon son statut), sans attendre de place libre ; des places toutes occupées n’empêchent que les nouvelles admissions. Une passe qui ne relance rien alors que a_relancer n’est pas vide est une erreur. Ensuite, chaque issue de a_recetter reçoit sa recette propre (critères de sa fiche, charge lourde), puis passe à close si elle réussit. Une issue de au_poste attend le poste Windows : ne la relance pas. Chaque retour de retours_poste : lis retour.md et les preuves ; si environnement, diagnostique, vérifie un changement et indique --changement au redépôt ; ne relance jamais une session précédente encore active ; réutilise les preuves valides selon test.md ; tout changement de statut solde le retour. Une issue de exclues_poste attend Paul (motif indiqué) : ne la redépose pas au poste et ne l’admets pas. Une issue de poste_a_debloquer attend une action de Paul sur le poste : ne la redépose pas (pilote.mjs le refuse). Quand tu arrêtes une issue (bloquee, ou revue/recette qui attend autre chose que ton travail), dis qui la débloque : pilote.mjs statut <campagne> <ID> <statut> --attend paul|agents|poste|env --quoi "<cause courte ; pour paul : l’action exacte et la réponse proposée>", ou pilote.mjs arret <campagne> <ID> --attend … --quoi … sans changer le statut ; qualifie aussi chaque issue de a_qualifier. $dev point en dépend (point.md). Avant de passer une issue en bloquee (hors action irréversible), cherche une solution ou une décision avec un cadreur : node ' + RACINE + '/scripts/pilote.mjs lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin (fiche de 15 lignes : blocage, essais, options ; le cadreur conclut par pilote.mjs decision <campagne> <ID> "Conclusion du cadreur : … ; réservé à Paul : oui|non") ; mandat de Paul : le cadreur décide par défaut (« à confirmer »), publie au besoin une issue corrective (pilote.mjs campagne ajouter) et écrit sa conclusion au journal ; l’issue reste en_attente (pilote.mjs arret … --attend agents --quoi "cadrage de déblocage") et ne passe bloquee --attend paul que si le cadreur conclut à un motif réservé à Paul, avec sa réponse proposée. v2.9 : --attend paul est refusé sans cette conclusion (CADREUR REQUIS) ; motif réservé à Paul d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>". Ne demande jamais une décision à Paul dans ton texte : seule la ligne d’état lui parle. Une issue qui attend Paul, le poste ou l’environnement ne compte plus dans tes places : continue d’admettre tant que dev_max et ouvertes_max le permettent. Si la campagne ne bouge plus pendant 2 h, le réveil lance lui-même les cadreurs. v2.11 : une action réservée à Paul que conclut un cadreur (root dans atelier : root-atelier ; CLI du déployeur sur le serveur : serveur-cli ; livraison sous GO ou mandat anticipé : livraison) se demande par pilote.mjs executant demander <campagne> <type> --issue <ID> (…) ; l’exécutant de l’hôte la traite en 5 min, même poste éteint, et inscrit le résultat au journal (pilote.mjs executant etat <campagne>). Ne la mets pas --attend paul : dépose toujours la demande d’abord (v2.14.1) ; seul un refus « aucun mandat » de l’exécutant justifie --attend paul. a_relancer et a_recetter sont triés : les premières issues débloquent le plus d’issues (retient), traite-les d’abord. Admission empilée (v2.8, v2.21) : une issue dont les dépendances ont une revue favorable inscrite ou sont en recette est admissible (liste admissibles) ; dès qu’une revue est favorable, inscris-la aussitôt par pilote.mjs revue <campagne> <ID> favorable --sha <SHA> (une décision qui commence par FAVORABLE l’inscrit aussi, DÉFAVORABLE la retire), sans attendre la recette ; pilote.mjs ouvrir la fait partir de la branche de sa dépendance (champ empilement) ; sa PR vise cette branche et ne fusionne qu’après la clôture de la dépendance. Issues de a_rebaser : dépendance fusionnée, rebase leur branche sur la cible, rétablis la PR vers la cible, puis pilote.mjs desempiler <campagne> <ID>. Traite d’abord chaine_critique. Bloc d’état (v2.10, v2.21.1) : chaque message final se termine par la sortie de pilote.mjs ligne-etat <campagne> --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>). Charges lourdes : pilote.mjs lourde <campagne> --issue <ID> -- <commande> (la file sert d’abord les issues qui en débloquent le plus).' + (voieC ? ' Voie de recette dédiée (v2.7) : quand le code d’une issue est fait et sa revue favorable, passe-la en recette (pilote.mjs statut <campagne> <ID> recette) sans jouer la recette toi-même ; les issues en recette ou fusionnées appartiennent à la voie (chat 🧪 TEST), qui les clôt ou te les renvoie en en_cours avec la cause au journal ; elles ne comptent pas dans tes places.' : '') };
+  return { campagne: c.id, projet: c.projet, mode: c.mode, statut: c.statut, signalements: signalementsLivraison(cfg, c), hote_execution: c.hote_execution, ...avancement(c), par_statut: par, a_qualifier: l.filter((i) => i.statut === 'bloquee' && !i.arret && !i.poste_exclu).map((i) => i.linear_id), admission: { dev_max: cfg.admission?.dev_max || 4, ouvertes_max: ouvertesMax(cfg), en_attente_exterieure: l.filter((i) => ACTIFS_ISSUE.includes(i.statut) && attendDehors(i)).map((i) => i.linear_id + ' (' + i.arret.attend + ')'), lourdes_max: cfg.admission?.lourdes_max || 1, ...(cfg.admission?.lourdes_max_hote ? { lourdes_max_hote: cfg.admission.lourdes_max_hote } : {}), regle: limitesTexte(cfg) }, a_relancer: trierRet(l.filter((i) => ACTIFS_ISSUE.includes(i.statut) && !auPoste(i) && !(voieC && i.statut === 'recette'))).map((i) => i.linear_id), voie_recette: voieC ? c.voie_recette.chat : null, chaine_critique: critC, admissibles: l.filter((i) => i.statut === 'en_attente' && !i.poste_exclu).map((i) => [i, admissibilite(cfg, c, i, stC)]).filter(([, a]) => a.ok).map(([i, a]) => i.linear_id + (a.empile ? ' (empilée sur ' + a.empile.sur.join(', ') + ')' : '')), a_rebaser: l.filter((i) => i.statut !== 'close' && i.empile_sur?.length && i.empile_sur.every((d) => ['close', 'fusionnee'].includes(stC[d]))).map((i) => i.linear_id), exclues_poste: l.filter((i) => i.poste_exclu && i.statut !== 'close').map((i) => i.linear_id + ' : ' + i.poste_exclu), poste_a_debloquer: l.filter((i) => aDebloquerPoste(cfg, i)).map((i) => i.linear_id + ' : ' + i.poste_env_echecs + ' échecs d’environnement (' + (i.poste_env_cause || 'voir le retour') + ')'), au_poste: l.filter(auPoste).map((i) => i.linear_id + ' (' + i.poste + ')'), retours_poste: l.filter((i) => i.poste === 'retour').map((i) => ({ issue: i.linear_id, resultat: i.poste_resultat, retour: i.poste_retour })), ligne_etat: ligneEtat(cfg, nom).ligne, a_recetter: voieC ? [] : trierRet(l.filter((i) => i.statut === 'fusionnee')).map((i) => i.linear_id), retient: Object.fromEntries(Object.entries(retC).filter(([, n]) => n > 0)), consigne: cfg.workflow_autonome === true ? consigneAutonome(cfg, c) : (livraisonReservee(cfg, c) ? regleLivraisonManuelle(c) + ' ' : '') + lectureProfil + ' ' + limitesTexte(cfg) + ' ' + reglePoste(cfg) + ' Sous-agents (v2.13) : passe à spawn_agent le champ catalogue de pilote.mjs modele (ex. ' + catalogue(cfg, idsModeles(cfg).S) + '), jamais le nom court ; disponibles en sous-agent : ' + sousAgentsDispo(cfg).map((m) => catalogue(cfg, m)).join(', ') + '. Garde de boucle (v2.17) : demande le modèle de chaque sous-agent par pilote.mjs modele <tâche> <criticité> compact ' + c.id + ' --sous-agent --issue <ID> ; au 3ᵉ sous-agent de même tâche démarré à neuf sur une issue en 12 h, il répond CADREUR REQUIS : lance alors le cadreur de déblocage au lieu d’un nouvel essai. Si spawn_agent refuse un modèle de cette liste, signale-le à ARCHI au journal (pilote.mjs decision) au lieu de changer de modèle en silence. Aucun agent concurrent : relancer seulement les issues listées dans a_relancer, depuis leur fiche. Les issues de a_relancer sont déjà admises et gardent leur place : relance chacune tout de suite (sous-agent dev, revue ou recette selon son statut), sans attendre de place libre ; des places toutes occupées n’empêchent que les nouvelles admissions. Une passe qui ne relance rien alors que a_relancer n’est pas vide est une erreur. Ensuite, chaque issue de a_recetter reçoit sa recette propre (critères de sa fiche, charge lourde), puis passe à close si elle réussit. Une issue de au_poste attend le poste Windows : ne la relance pas. Chaque retour de retours_poste : lis retour.md et les preuves ; si environnement, diagnostique, vérifie un changement et indique --changement au redépôt ; ne relance jamais une session précédente encore active ; réutilise les preuves valides selon test.md ; tout changement de statut solde le retour. Une issue de exclues_poste attend le responsable (motif indiqué) : ne la redépose pas au poste et ne l’admets pas. Une issue de poste_a_debloquer attend une action du responsable sur le poste : ne la redépose pas (pilote.mjs le refuse). Quand tu arrêtes une issue (bloquee, ou revue/recette qui attend autre chose que ton travail), dis qui la débloque : pilote.mjs statut <campagne> <ID> <statut> --attend responsable|agents|poste|env --quoi "<cause courte ; pour le responsable : l’action exacte et la réponse proposée>", ou pilote.mjs arret <campagne> <ID> --attend … --quoi … sans changer le statut ; qualifie aussi chaque issue de a_qualifier. $dev point en dépend (point.md). Avant de passer une issue en bloquee (hors action irréversible), cherche une solution ou une décision avec un cadreur : node ' + RACINE + '/scripts/pilote.mjs lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin (fiche de 15 lignes : blocage, essais, options ; le cadreur conclut par pilote.mjs decision <campagne> <ID> "Conclusion du cadreur : … ; réservé au responsable : oui|non") ; dans les limites du mandat validé, le cadreur propose une décision et, si autorisé, publie une issue corrective (pilote.mjs campagne ajouter) et écrit sa conclusion au journal ; l’issue reste en_attente (pilote.mjs arret … --attend agents --quoi "cadrage de déblocage") et ne passe bloquee --attend responsable que si le cadreur conclut à un motif réservé au responsable, avec sa réponse proposée. v2.9 : --attend responsable est refusé sans cette conclusion (CADREUR REQUIS) ; motif réservé au responsable d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>". Ne demande jamais une décision au responsable dans ton texte : seule la ligne d’état lui parle. Une issue qui attend le responsable, le poste ou l’environnement ne compte plus dans tes places : continue d’admettre tant que dev_max et ouvertes_max le permettent. Si la campagne ne bouge plus pendant 2 h, le réveil lance lui-même les cadreurs. v2.11 : une action réservée au responsable que conclut un cadreur (root dans atelier : root-atelier ; CLI du déployeur sur le serveur : serveur-cli ; livraison sous GO ou mandat anticipé : livraison) se demande par pilote.mjs executant demander <campagne> <type> --issue <ID> (…) ; l’exécutant de l’hôte la traite en 5 min, même poste éteint, et inscrit le résultat au journal (pilote.mjs executant etat <campagne>). Ne la mets pas --attend responsable : dépose toujours la demande d’abord (v2.14.1) ; seul un refus « aucun mandat » de l’exécutant justifie --attend responsable. a_relancer et a_recetter sont triés : les premières issues débloquent le plus d’issues (retient), traite-les d’abord. Admission empilée (v2.8, v2.21) : une issue dont les dépendances ont une revue favorable inscrite ou sont en recette est admissible (liste admissibles) ; dès qu’une revue est favorable, inscris-la aussitôt par pilote.mjs revue <campagne> <ID> favorable --sha <SHA> (une décision qui commence par FAVORABLE l’inscrit aussi, DÉFAVORABLE la retire), sans attendre la recette ; pilote.mjs ouvrir la fait partir de la branche de sa dépendance (champ empilement) ; sa PR vise cette branche et ne fusionne qu’après la clôture de la dépendance. Issues de a_rebaser : dépendance fusionnée, rebase leur branche sur la cible, rétablis la PR vers la cible, puis pilote.mjs desempiler <campagne> <ID>. Traite d’abord chaine_critique. Bloc d’état (v2.10, v2.21.1) : chaque message final se termine par la sortie de pilote.mjs ligne-etat <campagne> --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>). Charges lourdes : pilote.mjs lourde <campagne> --issue <ID> -- <commande> (la file sert d’abord les issues qui en débloquent le plus).' + (voieC ? ' Voie de recette dédiée (v2.7) : quand le code d’une issue est fait et sa revue favorable, passe-la en recette (pilote.mjs statut <campagne> <ID> recette) sans jouer la recette toi-même ; les issues en recette ou fusionnées appartiennent à la voie (chat 🧪 TEST), qui les clôt ou te les renvoie en en_cours avec la cause au journal ; elles ne comptent pas dans tes places.' : '') };
 }
 export function digest(cfg, nom) {
   const c = lireCampagne(cfg, nom); const l = issues(c); const depuis = Date.now() - 86400000;
@@ -412,17 +420,17 @@ export function presenterLocal(cfg, nom, { dossier, branche, lancer: instruction
   const c = lireCampagne(cfg, nom); const principal = cfg.projets?.[c.projet]?.branche_principale || 'main';
   const tete = git(dossier, 'rev-parse', '--verify', 'HEAD'); const ref = git(dossier, 'rev-parse', '--verify', 'refs/heads/' + branche); const base = git(dossier, 'rev-parse', '--verify', 'refs/remotes/origin/' + principal); const etat = git(dossier, 'status', '--porcelain');
   if (branche === principal || tete.code || ref.code || base.code || tete.out !== ref.out || !/^[0-9a-f]{40}$/.test(tete.out) || etat.code || etat.out) refuser('VERSION NON FIGÉE', 'Le worktree doit être propre, à la tête d’une branche candidate distincte de la branche principale, avec sa référence distante disponible.');
-  return modifierCampagne(cfg, nom, (x) => { x.validation_locale = { sha: tete.out, branche, base_sha: base.out, branche_principale: principal, dossier, instructions: net(instructions), presente_le: new Date().toISOString(), go: null }; return { campagne: nom, ...x.validation_locale, action: cfg.workflow_autonome === true ? 'Version figée ; le GO de campagne couvre la fusion après contrôles, hors déploiement.' : 'Paul teste localement puis donne son GO sur ce SHA.' }; });
+  return modifierCampagne(cfg, nom, (x) => { x.validation_locale = { sha: tete.out, branche, base_sha: base.out, branche_principale: principal, dossier, instructions: net(instructions), presente_le: new Date().toISOString(), go: null }; return { campagne: nom, ...x.validation_locale, action: cfg.workflow_autonome === true ? 'Version figée ; le GO de campagne couvre la fusion après contrôles, hors déploiement.' : 'le responsable teste localement puis donne son GO sur ce SHA.' }; });
 }
 export function validerLocal(cfg, nom, sha) {
-  return modifierCampagne(cfg, nom, (c) => { const v = c.validation_locale; if (!v || !/^[0-9a-f]{40}$/.test(String(sha)) || sha !== v.sha) refuser('SHA NON PRÉSENTÉ', 'Le GO explicite de Paul doit viser exactement le SHA présenté.'); const h = git(v.dossier, 'rev-parse', '--verify', 'refs/heads/' + v.branche); const b = git(v.dossier, 'rev-parse', '--verify', 'refs/remotes/origin/' + v.branche_principale); const w = git(v.dossier, 'status', '--porcelain'); if (h.code || h.out !== v.sha || b.code || b.out !== v.base_sha || w.code || w.out) refuser('VERSION MODIFIÉE', 'Candidat, base ou worktree modifié : présenter et tester une nouvelle version.'); v.go = { sha, le: new Date().toISOString() }; return { campagne: nom, sha, go: v.go, rappel: 'Enregistrer uniquement après le GO explicite de Paul ; aucun déploiement.' }; });
+  return modifierCampagne(cfg, nom, (c) => { const v = c.validation_locale; if (!v || !/^[0-9a-f]{40}$/.test(String(sha)) || sha !== v.sha) refuser('SHA NON PRÉSENTÉ', 'Le GO explicite du responsable doit viser exactement le SHA présenté.'); const h = git(v.dossier, 'rev-parse', '--verify', 'refs/heads/' + v.branche); const b = git(v.dossier, 'rev-parse', '--verify', 'refs/remotes/origin/' + v.branche_principale); const w = git(v.dossier, 'status', '--porcelain'); if (h.code || h.out !== v.sha || b.code || b.out !== v.base_sha || w.code || w.out) refuser('VERSION MODIFIÉE', 'Candidat, base ou worktree modifié : présenter et tester une nouvelle version.'); v.go = { sha, le: new Date().toISOString() }; return { campagne: nom, sha, go: v.go, rappel: 'Enregistrer uniquement après le GO explicite du responsable ; aucun déploiement.' }; });
 }
 export function verifierValidationLocale(cfg, nom) {
   const c = lireCampagne(cfg, nom); const v = c.validation_locale; const autonome = cfg.workflow_autonome === true && c.statut === 'en_cours' && c.contrat_valide === true && cfg.projets?.[c.projet]?.main_deploie === false;
-  if (cfg.workflow_autonome === true && cfg.projets?.[c.projet]?.main_deploie === true) refuser('DÉPLOIEMENT PAR PAUL', 'Cette fusion déclenche un déploiement réservé à Paul.');
-  if (!v || (!autonome && (!v.go || v.go.sha !== v.sha))) refuser('GO LOCAL ABSENT', 'Aucune validation locale ni autorisation de campagne applicable ; une fusion qui déclenche un déploiement reste réservée à Paul.');
+  if (cfg.workflow_autonome === true && cfg.projets?.[c.projet]?.main_deploie === true) refuser('DÉPLOIEMENT MANUEL', 'Cette fusion déclenche un déploiement réservé au responsable.');
+  if (!v || (!autonome && (!v.go || v.go.sha !== v.sha))) refuser('GO LOCAL ABSENT', 'Aucune validation locale ni autorisation de campagne applicable ; une fusion qui déclenche un déploiement reste réservée au responsable.');
   const h = git(v.dossier, 'rev-parse', '--verify', 'refs/heads/' + v.branche); const b = git(v.dossier, 'rev-parse', '--verify', 'refs/remotes/origin/' + v.branche_principale); const w = git(v.dossier, 'status', '--porcelain'); if (h.code || h.out !== v.sha || b.code || b.out !== v.base_sha || w.code || w.out) refuser('VERSION MODIFIÉE', 'Candidat, base ou worktree modifié : requalifier les preuves avant fusion.');
-  return { campagne: nom, sha: v.sha, branche: v.branche, cible: v.branche_principale, autorisee: true, autorisation: autonome ? 'GO de lancement de la campagne' : 'GO local', rappel: 'Vérifier aussi les refs distantes immédiatement avant fusion ; Paul garde les déploiements à sa main.' };
+  return { campagne: nom, sha: v.sha, branche: v.branche, cible: v.branche_principale, autorisee: true, autorisation: autonome ? 'GO de lancement de la campagne' : 'GO local', rappel: 'Vérifier aussi les refs distantes immédiatement avant fusion ; le responsable garde les déploiements à sa main.' };
 }
 function lireEnv(f) { const o = {}; if (!fs.existsSync(f)) return o; for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m) o[m[1]] = m[2]; } return o; }
 // ---------- fiche d'issue : mentions de modèle, nature du livrable ----------
@@ -431,10 +439,10 @@ const ALIAS_MODELES = [[/\bfable\s*5[.,]2\b|claude-fable-5-2/i, 'claude-fable-5-
   [/gpt-6\.2-astra|\bastra\b/i, 'gpt-6.2-astra'], [/gpt-6\.2-sol\b/i, 'gpt-6.2-sol'], [/gpt-6-luna|\bluna\b/i, 'gpt-6-luna'], [/gpt-6\.1-terra|\bterra\b/i, 'gpt-6.1-terra'], [/\bgpt-\d[\w.-]*/i, 'gpt']];
 export function mentionsModele(cfg, texte) {
   const vus = new Set(); const res = [];
-  for (const [re, id] of ALIAS_MODELES) { if (re.test(texte || '') && !vus.has(id)) { vus.add(id); res.push({ modele: id, reserve_paul: (cfg.modeles.reserve_paul || []).includes(id) }); } }
+  for (const [re, id] of ALIAS_MODELES) { if (re.test(texte || '') && !vus.has(id)) { vus.add(id); res.push({ modele: id, reserve_paul: modelesReserves(cfg).includes(id) }); } }
   return res.filter((m) => !(m.modele === 'claude-fable' && (vus.has('claude-fable-5-1') || vus.has('claude-fable-5-2'))));
 }
-export const signalementModele = (id, m) => id + ' : la fiche nomme ' + m.modele + ', mention ignorée (une issue ne nomme jamais de modèle ; le routeur choisit)' + (m.reserve_paul ? ' — réservé à Paul : à lancer à la main si Paul le souhaite' : '');
+export const signalementModele = (id, m) => id + ' : la fiche nomme ' + m.modele + ', mention ignorée (une issue ne nomme jamais de modèle ; le routeur choisit)' + (m.reserve_paul ? ' — réservé au responsable : à lancer à la main si le responsable le souhaite' : '');
 export function natureFiche(texte) {
   const t = texte || '';
   const sansCode = /recette d[ée]veloppeur[\s\S]{0,120}sans objet/i.test(t) && /aucun code\b(?! de\b| du\b| des\b| d’| d')|aucune r[ée]alisation applicative|sans modification de d[ée]p[ôo]t/i.test(t);
@@ -451,7 +459,7 @@ export function lireFiche(cfg, id, { maxAgeMin = 10 } = {}) {
   if (fs.existsSync(f) && (Date.now() - fs.statSync(f).mtimeMs) < maxAgeMin * 60000) return { texte: fs.readFileSync(f, 'utf8'), source: 'cache' };
   if (!cfg.codexExecutable) return { texte: fs.existsSync(f) ? fs.readFileSync(f, 'utf8') : '', source: fs.existsSync(f) ? 'cache ancien' : null };
   const sortie = f + '.' + process.pid + '.tmp'; fs.mkdirSync(path.dirname(f), { recursive: true });
-  const consigne = 'Avec l outil Linear, lis l issue ' + id + ' et recopie mot pour mot son titre (première ligne, préfixée par « # ») puis sa description complète, sans rien ajouter ni commenter. Si tu n as pas d outil Linear ou si l issue est introuvable, réponds seulement : FICHE INDISPONIBLE';
+  const consigne = lectureProfil + '\n\n' + 'Avec l outil Linear, lis l issue ' + id + ' et recopie mot pour mot son titre (première ligne, préfixée par « # ») puis sa description complète, sans rien ajouter ni commenter. Si tu n as pas d outil Linear ou si l issue est introuvable, réponds seulement : FICHE INDISPONIBLE';
   const modele = catalogue(cfg, cfg.modeles.ouvrier?.[1] || 'gpt-6-luna');
   const r = spawnSync(cfg.codexExecutable, ['exec', '--ephemeral', '--skip-git-repo-check', '-s', 'read-only', '-m', modele, '-C', os.tmpdir(), '-o', sortie], { input: consigne, encoding: 'utf8', windowsHide: true, timeout: 3 * 60000 });
   const texte = fs.existsSync(sortie) ? fs.readFileSync(sortie, 'utf8').trim() : ''; fs.rmSync(sortie, { force: true });
@@ -486,7 +494,7 @@ export function ouvrir(cfg, nom, id, { compte, fiche, livrable, aBlanc, nature: 
   const bloque = (raison) => { if (!aBlanc) statutIssue(cfg, nom, id, 'bloquee'); refuser('PRÉFLIGHT TECHNIQUE BLOQUÉ', id + ' : ' + raison); };
   const reparations = []; const signalements = [];
   for (const d of [cfg.etat, path.join(cfg.etat, 'campagnes'), path.join(cfg.etat, 'carte')]) if (!fs.existsSync(d)) { fs.mkdirSync(d, { recursive: true }); reparations.push('dossier créé : ' + d); }
-  if (!projet?.chemin || !fs.existsSync(projet.chemin)) bloque('dépôt ' + nomProjet + ' introuvable (' + (projet?.chemin || 'aucun chemin') + ') : Paul doit cloner le dépôt sur cet hôte ou corriger projets.' + nomProjet + '.chemin dans poste.local.json');
+  if (!projet?.chemin || !fs.existsSync(projet.chemin)) bloque('dépôt ' + nomProjet + ' introuvable (' + (projet?.chemin || 'aucun chemin') + ') : le responsable doit cloner le dépôt sur cet hôte ou corriger projets.' + nomProjet + '.chemin dans poste.local.json');
   if (!fs.existsSync(path.join(cfg.etat, 'carte', nomProjet + '.md'))) { reparations.push('carte générée : ' + genererCarte(cfg, nomProjet, projet)); const pid = aBlanc ? null : lancerAgentCarte(cfg, nomProjet); if (pid) reparations.push('complétion de la carte lancée en arrière-plan (sous-agent Haiku, pid ' + pid + ')'); }
   else if (carteSquelette(cfg, nomProjet)) signalements.push('carte ' + nomProjet + ' encore à l\'état de squelette (utilisable)');
   let texteFiche = fiche ? (fs.existsSync(fiche) ? fs.readFileSync(fiche, 'utf8') : fiche) : '';
@@ -503,19 +511,19 @@ export function ouvrir(cfg, nom, id, { compte, fiche, livrable, aBlanc, nature: 
     return { issue: id, nature, a_blanc: !!aBlanc, livrables: dossier, worktree: null, consigne: 'démarrage allégé : aucun worktree applicatif, aucune branche, aucun compte ; livrables (planche, note, maquette statique) dans ' + dossier, routage, reparations, signalements, statut: aBlanc ? i.statut : 'preflight' };
   }
   if (aBlanc) return { issue: id, nature, a_blanc: true, routage, reparations, signalements, statut: i.statut };
-  if (i.poste_exclu) refuser('ADMISSION DIFFÉRÉE', id + ' attend Paul : ' + i.poste_exclu, 5);
+  if (i.poste_exclu) refuser('ADMISSION DIFFÉRÉE', id + ' attend le responsable : ' + i.poste_exclu, 5);
   gardeCpu(cfg, i);
   const l = issues(c), actifs = actifsAdmission(l, id, !!c.voie_recette?.chat);
   if (actifs.length >= (cfg.admission.dev_max || 4)) refuser('ADMISSION DIFFÉRÉE', 'limite de ' + cfg.admission.dev_max + ' développements actifs atteinte', 5);
-  const ouvertes = ouvertesAdmission(l, id, !!c.voie_recette?.chat); if (ouvertes.length >= ouvertesMax(cfg)) refuser('ADMISSION DIFFÉRÉE', 'limite de ' + ouvertesMax(cfg) + ' issues ouvertes atteinte (dont ' + (ouvertes.length - actifs.length) + ' en attente de Paul, du poste ou de l’environnement)', 5); // v2.9
+  const ouvertes = ouvertesAdmission(l, id, !!c.voie_recette?.chat); if (ouvertes.length >= ouvertesMax(cfg)) refuser('ADMISSION DIFFÉRÉE', 'limite de ' + ouvertesMax(cfg) + ' issues ouvertes atteinte (dont ' + (ouvertes.length - actifs.length) + ' en attente du responsable, du poste ou de l’environnement)', 5); // v2.9
   const adm = admissibilite(cfg, c, i); if (!adm.ok) refuser('ADMISSION DIFFÉRÉE', adm.raison, 5); // v2.7-2.8 : sœurs et admission empilée
   const base = adm.empile?.branche ? 'origin/' + adm.empile.branche : i.sha_valide || l.find((x) => x.linear_id === id)?.sha_depart || c.items.find((it) => it.type === 'milestone' && it.issues.some((x) => x.linear_id === id))?.sha_depart || 'origin/' + (projet.branche_principale || 'main');
   const wt = path.join(cfg.worktrees || path.join(cfg.etat, 'worktrees'), nomProjet, id);
-  if (compte && !compteLibre(cfg, nomProjet, projet, compte)) refuser('COMPTE INDISPONIBLE', 'réserve ' + compte + '_<n> vide ou entièrement prise pour ' + nomProjet + ' sur cet hôte (' + path.join(projet.chemin, '.env.local') + ') : Paul doit fournir des comptes ' + compte + '_<n>_USERNAME / _PASSWORD ; issue non admise');
+  if (compte && !compteLibre(cfg, nomProjet, projet, compte)) refuser('COMPTE INDISPONIBLE', 'réserve ' + compte + '_<n> vide ou entièrement prise pour ' + nomProjet + ' sur cet hôte (' + path.join(projet.chemin, '.env.local') + ') : le responsable doit fournir des comptes ' + compte + '_<n>_USERNAME / _PASSWORD ; issue non admise');
   exclure(projet.chemin, [...(projet.hors_git || []), '.env.local']);
   if (fs.existsSync(wt)) { if (git(wt, 'status', '--porcelain').out) bloque('worktree existant non propre : ' + wt); }
-  else { git(projet.chemin, 'fetch', '-q', 'origin'); const r = git(projet.chemin, 'worktree', 'add', '-q', '-B', i.branche, wt, base); if (r.code) bloque(/denied|permission|authenticat|403|could not read/i.test(r.err) ? 'accès Git refusé au dépôt ' + nomProjet + ' : Paul doit donner à ce compte le droit de lecture/écriture sur son origin (' + r.err.split('\n')[0] + ')' : 'worktree : ' + r.err); }
-  const p = git(wt, 'push', '-q', '-u', 'origin', i.branche + ':' + i.branche); if (p.code) bloque((/denied|permission|authenticat|403/i.test(p.err) ? 'accès en écriture refusé sur origin de ' + nomProjet + ' : Paul doit accorder le droit de pousser à ce compte — ' : 'branche distante : ') + p.err.split('\n')[0]);
+  else { git(projet.chemin, 'fetch', '-q', 'origin'); const r = git(projet.chemin, 'worktree', 'add', '-q', '-B', i.branche, wt, base); if (r.code) bloque(/denied|permission|authenticat|403|could not read/i.test(r.err) ? 'accès Git refusé au dépôt ' + nomProjet + ' : le responsable doit donner à ce compte le droit de lecture/écriture sur son origin (' + r.err.split('\n')[0] + ')' : 'worktree : ' + r.err); }
+  const p = git(wt, 'push', '-q', '-u', 'origin', i.branche + ':' + i.branche); if (p.code) bloque((/denied|permission|authenticat|403/i.test(p.err) ? 'accès en écriture refusé sur origin de ' + nomProjet + ' : le responsable doit accorder le droit de pousser à ce compte — ' : 'branche distante : ') + p.err.split('\n')[0]);
   for (const f of projet.hors_git || []) { const s = path.join(projet.chemin, f); if (fs.existsSync(s)) { fs.copyFileSync(s, path.join(wt, f)); if (!fs.readFileSync(s).equals(fs.readFileSync(path.join(wt, f)))) bloque('copie hors Git différente : ' + f); } }
   let reserve = null;
   if (compte) reserve = reserverCompte(cfg, nomProjet, projet, id, compte, wt);
@@ -551,7 +559,7 @@ export function refus(cfg, modele, message, minutes = 60) {
 }
 export function deployer(cfg, projet, cible) {
   if (!cfg.deploiement_serveurs) refuser('DÉPLOIEMENT REFUSÉ SUR CET HÔTE', 'hôte ' + cfg.hote + ' : déploiement et administration de serveurs réservés au poste local (projet de déploiement)', 3);
-  return { projet, cible, consigne: 'déploiement serveur depuis le poste : action irréversible, ⏸ GO de Paul puis procédure de déploiement' };
+  return { projet, cible, consigne: 'déploiement serveur depuis le poste : action irréversible, ⏸ GO du responsable puis procédure de déploiement' };
 }
 
 
@@ -573,15 +581,17 @@ export function extrairePlan(texte) {
   if (fautes.length) refuser('PLAN INVALIDE', fautes.join(' ; '), 6);
   return p;
 }
-// v2.22 : projets que Paul déploie lui-même depuis le déployeur (poste.local.json : livraison_par_paul) ; le travail des agents s’arrête à la fusion.
-export const livreParPaul = (cfg, c) => !!c && (cfg.livraison_par_paul || []).includes(c.projet);
-export const regleLivraisonPaul = (c) => 'Livraison par Paul (v2.22) : le projet ' + c.projet + ' est déployé par Paul lui-même depuis le déployeur. Ne livre rien et ne touche à aucun serveur : ni $dev livrer, ni livraison-go, ni exécutant livraison, ni poste demander vers un serveur pour déployer. Ton travail s’arrête au commit et à la fusion dans la branche principale ; une issue de livraison, de phase 2 ou de vérification sur serveur se clôt sans fusion (motif « livraison par Paul depuis le déployeur »), puis la campagne continue.';
-export function refuserSiLivreParPaul(cfg, c) { if (livreParPaul(cfg, c)) refuser('LIVRAISON PAR PAUL', cfg.workflow_autonome === true ? 'Paul déploie lui-même. Les fusions couvertes par le mandat sont autonomes après vérifications ; une fusion déclenchant un déploiement attend son autorisation.' : 'le projet ' + c.projet + ' est déployé par Paul depuis le déployeur : fusionne dans la branche principale, clos l’issue de livraison sans fusion (motif « livraison par Paul depuis le déployeur ») et continue, sans GO, sans exécutant et sans serveur', 6); }
-// v3.6.2 (D77, Paul 30/11) : pour une application rattachée au déployeur, rien ne part du poste vers un serveur (ni image, ni fichiers, ni compose) ; toute mise à jour passe par pilote.mjs deployer (déployeur → serveur).
-export const PROCEDURE_DEPLOYEUR = 'apps/projets/deployeur/05-INFRA/02-Zoom-Infra/10-procedure-mise-a-jour-agents.md';
+// v2.22 : projets que le responsable déploie lui-même depuis le déployeur (poste.local.json : livraison_manuelle) ; le travail des agents s’arrête à la fusion.
+export const livraisonReservee = (cfg, c) => !!c && livraisonManuelle(cfg, c.projet);
+export const regleLivraisonManuelle = (c) => 'Livraison par le responsable (v2.22) : le projet ' + c.projet + ' est déployé par le responsable lui-même depuis le déployeur. Ne livre rien et ne touche à aucun serveur : ni $dev livrer, ni livraison-go, ni exécutant livraison, ni poste demander vers un serveur pour déployer. Ton travail s’arrête au commit et à la fusion dans la branche principale ; une issue de livraison, de phase 2 ou de vérification sur serveur se clôt sans fusion (motif « livraison par le responsable depuis le déployeur »), puis la campagne continue.';
+export function refuserSiLivraisonManuelle(cfg, c) { if (livraisonReservee(cfg, c)) refuser('LIVRAISON MANUELLE', cfg.workflow_autonome === true ? 'le responsable déploie lui-même. Les fusions couvertes par le mandat sont autonomes après vérifications ; une fusion déclenchant un déploiement attend son autorisation.' : 'le projet ' + c.projet + ' est déployé par le responsable depuis le déployeur : fusionne dans la branche principale, clos l’issue de livraison sans fusion (motif « livraison par le responsable depuis le déployeur ») et continue, sans GO, sans exécutant et sans serveur', 6); }
+// API des versions précédentes.
+export { livraisonReservee as livreParPaul, regleLivraisonManuelle as regleLivraisonPaul, refuserSiLivraisonManuelle as refuserSiLivreParPaul };
+// v3.6.2 (applications rattachées) : pour une application rattachée au déployeur, rien ne part du poste vers un serveur (ni image, ni fichiers, ni compose) ; toute mise à jour passe par pilote.mjs deployer (déployeur → serveur).
+export const PROCEDURE_DEPLOYEUR = 'ORGANISATION.md';
 export function rattacheAuDeployeur(cfg, c) { return (c && cfg.deploiement?.applications?.[c.projet]) || null; }
-export function refuserSiRattacheAuDeployeur(cfg, c) { const app = rattacheAuDeployeur(cfg, c); if (app) refuser('LIVRAISON PAR LE DÉPLOYEUR', 'le projet ' + c.projet + ' (' + app + ') est rattaché au déployeur : aucune livraison ne part du poste vers un serveur (ni construction ni envoi d’image, ni copie de fichiers, ni docker compose up). Livre par node <pilote> deployer livrer ' + app + ' ano --sha <SHA40> ; procédure de référence dans le vault Obsidian : ' + PROCEDURE_DEPLOYEUR, 6); }
-export function goLivraison(cfg, nom, plan) { refuserSiLivreParPaul(cfg, lireCampagne(cfg, nom)); refuserSiRattacheAuDeployeur(cfg, lireCampagne(cfg, nom)); // v2.22, v3.6.2
+export function refuserSiRattacheAuDeployeur(cfg, c) { const app = rattacheAuDeployeur(cfg, c); if (app) refuser('LIVRAISON PAR LE DÉPLOYEUR', 'le projet ' + c.projet + ' (' + app + ') est rattaché au déployeur : aucune livraison ne part du poste vers un serveur (ni construction ni envoi d’image, ni copie de fichiers, ni docker compose up). Livre par node <pilote> deployer livrer ' + app + ' <environnement> --sha <SHA40> après autorisation de la cible selon ' + PROCEDURE_DEPLOYEUR, 6); }
+export function goLivraison(cfg, nom, plan) { refuserSiLivraisonManuelle(cfg, lireCampagne(cfg, nom)); refuserSiRattacheAuDeployeur(cfg, lireCampagne(cfg, nom)); // v2.22, v3.6.2
   if (plan && !path.isAbsolute(plan)) plan = path.join(cfg.etat, plan);
   if (!fs.existsSync(plan)) refuser('PLAN ABSENT', plan, 6);
   const texte = fs.readFileSync(plan, 'utf8'); extrairePlan(texte);
@@ -631,8 +641,8 @@ export async function executerLivraison(cfg, nom, { aBlanc = false, journal = nu
   refuserSiRattacheAuDeployeur(cfg, lireCampagne(cfg, nom)); // v3.6.2
   const info = infoLivraison(cfg, nom);
   if (info.hote_livraison !== 'local') refuser('LIVRAISON NON LOCALE', nom + ' ne livre pas depuis le poste', 6);
-  if (!info.livraison?.sha256) refuser('GO ABSENT', nom + ' : aucun GO de livraison enregistré (node <pilote> livraison-go ' + nom + ' <plan-livraison.md>, sur instruction de Paul)', 6);
-  if (info.livraison.utilise && !aBlanc) refuser('GO DÉJÀ UTILISÉ', 'ce GO a servi le ' + info.livraison.utilise + ' ; un nouveau GO de Paul est requis', 6);
+  if (!info.livraison?.sha256) refuser('GO ABSENT', nom + ' : aucun GO de livraison enregistré (node <pilote> livraison-go ' + nom + ' <plan-livraison.md>, sur instruction du responsable)', 6);
+  if (info.livraison.utilise && !aBlanc) refuser('GO DÉJÀ UTILISÉ', 'ce GO a servi le ' + info.livraison.utilise + ' ; un nouveau GO du responsable est requis', 6);
   if (!info.plan_texte || sha256(info.plan_texte) !== info.livraison.sha256) refuser('PLAN MODIFIÉ DEPUIS LE GO', 'empreinte du plan ' + (info.plan_texte ? sha256(info.plan_texte).slice(0, 12) : 'absente') + ' ≠ empreinte validée ' + info.livraison.sha256.slice(0, 12) + ' : livraison refusée, nouveau GO requis', 6);
   const plan = extrairePlan(info.plan_texte);
   const racine = (cfg.projets?.[info.projet] || {}).chemin || cfg.etat;
@@ -668,7 +678,7 @@ export async function executerLivraison(cfg, nom, { aBlanc = false, journal = nu
       log('étape ' + e.id + ' · ' + (e.titre || '') + ' · cible ' + e.cible + ' · ' + e.commande);
       const r = lancerSsh(cfg, plan.cibles[e.cible].ssh, e.commande, e.delai_s || 900);
       fs.appendFileSync(path.join(dossier, 'sorties.log'), '### étape ' + e.id + ' (code ' + r.code + ')\n' + r.sortie + '\n');
-      if (r.code !== 0) return await fin(8, '⛔ Livraison arrêtée à l\'étape ' + e.id + ' (' + (e.titre || '') + ') sur ' + e.cible + ', code ' + r.code + '. Aucune correction ni nouvel essai.\nDernières lignes : ' + r.sortie.split('\n').slice(-5).join(' | ').slice(0, 400) + '\nRetour arrière correspondant (NON exécuté, à lancer par Paul s\'il le décide) : ' + e.retour + '\nProcédure : ' + plan.retour_arriere.procedure + '\nJournal : ' + dossier, true);
+      if (r.code !== 0) return await fin(8, '⛔ Livraison arrêtée à l\'étape ' + e.id + ' (' + (e.titre || '') + ') sur ' + e.cible + ', code ' + r.code + '. Aucune correction ni nouvel essai.\nDernières lignes : ' + r.sortie.split('\n').slice(-5).join(' | ').slice(0, 400) + '\nRetour arrière correspondant (NON exécuté, à lancer par le responsable s\'il le décide) : ' + e.retour + '\nProcédure : ' + plan.retour_arriere.procedure + '\nJournal : ' + dossier, true);
       log('étape ' + e.id + ' réussie');
     }
     // 3. vérification après livraison
@@ -679,14 +689,14 @@ export async function executerLivraison(cfg, nom, { aBlanc = false, journal = nu
     return await fin(vko.length ? 9 : 0, (vko.length ? '⛔ Livraison exécutée, mais la vérification signale ' + vko.length + ' écart(s) ; aucune correction tentée.' : '✅ Livraison ' + nom + ' terminée.') + '\nSanté : ' + verif.map((x) => (x.ok ? 'ok ' : 'ÉCART ') + x.cible + ' · ' + x.titre).join(' ; ') + '\nVersions en place : ' + JSON.stringify(vApres) + '\nJournal : ' + dossier, vko.length > 0);
   } catch (e) { eveil.relacher(); throw e; }
 }
-export async function livrer(cfg, nom, { aBlanc = false } = {}) { refuserSiLivreParPaul(cfg, lireCampagne(cfg, nom)); refuserSiRattacheAuDeployeur(cfg, lireCampagne(cfg, nom)); // v2.22, v3.6.2
+export async function livrer(cfg, nom, { aBlanc = false } = {}) { refuserSiLivraisonManuelle(cfg, lireCampagne(cfg, nom)); refuserSiRattacheAuDeployeur(cfg, lireCampagne(cfg, nom)); // v2.22, v3.6.2
   if (!cfg.deploiement_serveurs) refuser('LIVRAISON REFUSÉE SUR CET HÔTE', 'hôte ' + cfg.hote + ' : $dev livrer s\'exécute uniquement depuis le poste', 6);
   // v2.8.2 : l'exécuteur déterministe tourne directement, au premier plan, sans session codex exec (son outil de commande l'avait coupé au bout d'environ 10 s le 21/11).
   if (cfg.chat_local?.option !== 'b') refuser('LIVRAISON LOCALE INDISPONIBLE', 'chat_local.option doit valoir "b" dans poste.local.json (livraison autorisée depuis le poste)', 6);
   const info = infoLivraison(cfg, nom);
   if (!info.livraison?.sha256) refuser('GO ABSENT', nom + ' : aucun GO de livraison enregistré', 6);
   if (!info.plan_texte || sha256(info.plan_texte) !== info.livraison.sha256) refuser('PLAN MODIFIÉ DEPUIS LE GO', 'empreinte différente de celle validée au GO', 6);
-  if (info.livraison.utilise && !aBlanc) refuser('GO DÉJÀ UTILISÉ', 'nouveau GO de Paul requis', 6);
+  if (info.livraison.utilise && !aBlanc) refuser('GO DÉJÀ UTILISÉ', 'nouveau GO du responsable requis', 6);
   const racine = (cfg.projets?.[info.projet] || {}).chemin || cfg.etat;
   const dossier = path.join(racine, 'livrables', 'livraison', new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16) + (aBlanc ? '-a-blanc' : ''));
   const r = await executerLivraison(cfg, nom, { aBlanc, journal: dossier, echo: true });
@@ -694,12 +704,12 @@ export async function livrer(cfg, nom, { aBlanc = false } = {}) { refuserSiLivre
 }
 
 // ---------- v2.11 : exécutant de l'hôte d'atelier : traite les demandes des campagnes, même poste éteint ----------
-export const TYPES_EXECUTANT = ['livraison', 'serveur-cli', 'root-atelier', 'construction-ano'];
+export const TYPES_EXECUTANT = ['livraison', 'serveur-cli', 'root-atelier', 'construction'];
 export const CLI_EXECUTANT = ['publication', 'acces-github', 'paquets', 'catalogue', 'session'];
 const dossierExecutant = (cfg, s) => path.join(cfg.etat, 'executant', s);
-export function demanderExecutant(cfg, nom, type, o = {}) { if (type === 'livraison') refuserSiLivreParPaul(cfg, lireCampagne(cfg, nom)); // v2.22
+export function demanderExecutant(cfg, nom, type, o = {}) { if (type === 'livraison') refuserSiLivraisonManuelle(cfg, lireCampagne(cfg, nom)); // v2.22
   lireCampagne(cfg, nom);
-  if (!TYPES_EXECUTANT.includes(type)) refuser('TYPE INCONNU', String(type) + ' (liste fermée : ' + TYPES_EXECUTANT.join(', ') + ')');
+  if (type !== 'construction-ano' && !TYPES_EXECUTANT.includes(type)) refuser('TYPE INCONNU', String(type) + ' (liste fermée : ' + TYPES_EXECUTANT.join(', ') + ')');
   if (!o.issue || o.issue === true) refuser('ISSUE ABSENTE', 'usage : executant demander <campagne> ' + type + ' --issue <ID> …');
   const d = { id: 'ex-' + Date.now().toString(36) + '-' + type, campagne: nom, type, issue: o.issue, demande_le: new Date().toISOString() };
   if (type === 'livraison') { if (!o.plan || o.plan === true) refuser('PLAN ABSENT', '--plan <plan-livraison.md> requis'); d.plan = path.resolve(o.plan); if (!fs.existsSync(d.plan)) refuser('PLAN ABSENT', d.plan); const t = fs.readFileSync(d.plan, 'utf8'); extrairePlan(t); d.plan_sha256 = sha256(t); }
@@ -713,7 +723,12 @@ export function demanderExecutant(cfg, nom, type, o = {}) { if (type === 'livrai
       if (!CLI_EXECUTANT.includes(x.args[0])) refuser('COMMANDE NON AUTORISÉE', x.args[0] + ' (autorisées : ' + CLI_EXECUTANT.join(', ') + ')');
       if (x.args.join(' ').includes('lecteurs ajouter')) refuser('COMMANDE NON AUTORISÉE', 'lecteurs ajouter : le jeton créé serait à placer, hors exécutant'); }
     d.etapes = e; }
-  if (type === 'construction-ano') { const apps = String(o.applications || '').split(',').map((x) => x.trim()).filter(Boolean); if (!apps.length || apps.some((a) => !/^[a-z][a-z0-9-]{1,30}$/.test(a))) refuser('APPLICATIONS INVALIDES', '--applications <app>,<app> (identifiants du déployeur ; liste fermée vérifiée par l’exécutant)'); if (o.sha && o.sha !== true && !/^[0-9a-f]{40}$/.test(o.sha)) refuser('SHA INVALIDE', String(o.sha)); d.applications = apps; if (o.sha && o.sha !== true) d.sha = o.sha; else d.ref = o.ref && o.ref !== true ? String(o.ref) : 'main'; if (o.sortie && o.sortie !== true) d.sortie = path.resolve(o.sortie); } // v2.15 : Ano seul
+  if (type === 'construction' || type === 'construction-ano') {
+    // Le type historique désigne une cible précise dans les files existantes.
+    const environnement = type === 'construction-ano' ? 'ano' : o.environnement;
+    try { d.environnement = verifierEnvironnement(cfg, environnement); }
+    catch (e) { if (e instanceof RefusDeploiement) refuser(e.titre, e.message, e.code); throw e; }
+    const apps = String(o.applications || '').split(',').map((x) => x.trim()).filter(Boolean); if (!apps.length || apps.some((a) => !/^[a-z][a-z0-9-]{1,30}$/.test(a))) refuser('APPLICATIONS INVALIDES', '--applications <app>,<app> (identifiants du déployeur ; liste fermée vérifiée par l’exécutant)'); if (o.sha && o.sha !== true && !/^[0-9a-f]{40}$/.test(o.sha)) refuser('SHA INVALIDE', String(o.sha)); d.applications = apps; if (o.sha && o.sha !== true) d.sha = o.sha; else d.ref = o.ref && o.ref !== true ? String(o.ref) : 'main'; if (o.sortie && o.sortie !== true) d.sortie = path.resolve(o.sortie); }
   ecrireJson(path.join(dossierExecutant(cfg, 'demandes'), d.id + '.json'), d);
   decision(cfg, nom, d.issue, 'Demande à l’exécutant de l’hôte (v2.11) : ' + type + ' ' + d.id + (d.plan ? ' · plan ' + d.plan_sha256.slice(0, 12) : '') + (d.cible ? ' · ' + d.cible + ' ← ' + d.sha256.slice(0, 8) : '') + (d.etapes ? ' · ' + d.etapes.length + ' étape(s)' : '') + ' ; traitée dans les 5 min, même poste éteint.');
   return { demande: d, consigne: 'résultat : pilote.mjs executant etat ' + nom + ' (et une ligne au journal)' };
@@ -744,7 +759,7 @@ export function chatsDeuxHotes(cfg) {
 // 3.4 : campagnes vues par le tableau de bord (projet, chat, livraison) ; sur le poste, lues sur l’hôte d’exécution.
 export function campagnesTableau(cfg) {
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['tableau-campagnes']);
-  return { hote: cfg.hote, campagnes: listerCampagnes(cfg).filter((c) => c.statut !== 'close').map((c) => ({ id: c.id, projet: c.projet, statut: c.statut, mode: c.mode || null, chat: c.chat || null, hote_execution: c.hote_execution || null, hote_livraison: c.hote_livraison || null, attente_go: !!c.attente_go, livraison_par_paul: livreParPaul(cfg, c), livraison: c.livraison ? { plan: c.livraison.plan || null, sha256: c.livraison.sha256 || null, go_le: c.livraison.go_le || null, utilise: !!c.livraison.utilise } : null })) };
+  return { hote: cfg.hote, campagnes: listerCampagnes(cfg).filter((c) => c.statut !== 'close').map((c) => ({ id: c.id, projet: c.projet, statut: c.statut, mode: c.mode || null, chat: c.chat || null, hote_execution: c.hote_execution || null, hote_livraison: c.hote_livraison || null, attente_go: !!c.attente_go, livraison_manuelle: livraisonReservee(cfg, c), livraison_par_paul: livraisonReservee(cfg, c), livraison: c.livraison ? { plan: c.livraison.plan || null, sha256: c.livraison.sha256 || null, go_le: c.livraison.go_le || null, utilise: !!c.livraison.utilise } : null })) };
 }
 export function inscrireChat(cfg, e) {
   if (!e.chat_id) refuser('CHAT ABSENT', 'chat_id requis');
@@ -752,6 +767,91 @@ export function inscrireChat(cfg, e) {
   return verrou(cfg, () => { const f = path.join(cfg.etat, 'chats.json'); const reg = lireJson(f, {}); const ancien = reg[e.chat_id] || {}; const maintenant = new Date().toISOString();
     reg[e.chat_id] = { statut: 'actif', taille_contexte: 0, relances: 0, cree_le: maintenant, ...ancien, ...e, derniere_activite: e.derniere_activite || ancien.derniere_activite || maintenant, historique: [...(ancien.historique || []), ...(e.action ? [{ le: maintenant, action: e.action }] : [])] };
     delete reg[e.chat_id].action; ecrireJson(f, reg); return reg[e.chat_id]; });
+}
+const fichierClear = (cfg) => path.join(cfg.etat, 'clear', 'relais.json');
+const clearEnAttente = (cfg) => lireJson(fichierClear(cfg), null)?.statut === 'en_cours';
+function relaisSuspendu(registre, chat) {
+  const suivi = registre[chat];
+  return suivi?.clear_source || suivi?.remplace_par || (suivi?.remplace && registre[suivi.remplace]?.statut !== 'archive');
+}
+// Prépare une identité de remplacement après création et vérification du chat dans l'application.
+export function clearPreparer(cfg, ancien, nouveau) {
+  if (!ancien || !nouveau || ancien === nouveau) refuser('CHATS INVALIDES', 'deux identifiants de chat distincts sont requis');
+  return verrou(cfg, () => { if (clearEnAttente(cfg)) refuser('RELAIS INTERROMPU', 'récupérer le transfert précédent avant de continuer'); const f = path.join(cfg.etat, 'chats.json'); const reg = lireJson(f, {}); const a = reg[ancien];
+    if (!a || a.clos || ['archive', 'clos', 'a_creer'].includes(a.statut)) refuser('CHAT INDISPONIBLE', 'chat source absent ou indisponible');
+    if (reg[nouveau]) refuser('CHAT DÉJÀ ENREGISTRÉ', nouveau);
+    const le = new Date().toISOString(); reg[nouveau] = { ...a, chat_id: nouveau, statut: 'a_creer', clos: false, clear_source: ancien, cree_le: le, derniere_activite: le, taille_contexte: 0, relances: 0, historique: [{ le, action: 'reprise clear préparée depuis ' + ancien }] };
+    for (const k of ['remplace_par', 'archive_le', 'relance_demandee', 'derniere_relance', 'derniere_ligne', 'derniere_ligne_le', 'ligne_absente']) delete reg[nouveau][k];
+    ecrireJson(f, reg); return { ancien, nouveau, prepare: true };
+  });
+}
+// Sur atelier, créer le remplaçant en attente : il ne travaille pas avant le transfert.
+export async function clearCreerAtelier(cfg, ancien, fiche) {
+  if (cfg.hote !== 'atelier' || (!cfg.appServerSocket && !cfg.appServerFactice)) refuser('APP-SERVER INDISPONIBLE', 'sur le poste, créer le chat avec les outils de l’application');
+  const a = lireRegistreChats(cfg)[ancien]; if (!a || a.clos || ['archive', 'clos', 'a_creer'].includes(a.statut)) refuser('CHAT INDISPONIBLE', 'chat source absent ou indisponible');
+  if (!String(fiche || '').trim() || !a.modele || !a.titre) refuser('REPRISE INCOMPLÈTE', 'fiche, titre et modèle sont requis');
+  if (clearEnAttente(cfg)) refuser('RELAIS INTERROMPU', 'récupérer le transfert précédent avant de continuer');
+  const { connecter } = await import('./appserver.mjs'); const s = await connecter(cfg);
+  try { const e = cfg.execution || {}; const cwd = a.cwd || (cfg.projets?.[a.projet] || {}).chemin || cfg.etat;
+    const t = await s.call('thread/start', { model: a.modele, cwd, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' });
+    const nouveau = t.thread?.id; if (!nouveau) refuser('CHAT NON CRÉÉ', 'identifiant absent');
+    await s.call('thread/name/set', { threadId: nouveau, name: a.titre });
+    const texte = 'Reprise du chat précédent. Lis cette fiche, confirme sa réception et attends que le transfert soit confirmé avant toute action.\n\n' + String(fiche).trim() + '\n\n' + REGLE_LIGNE_ETAT;
+    await s.call('turn/start', { threadId: nouveau, model: a.modele, effort: a.effort || 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte }] });
+    clearPreparer(cfg, ancien, nouveau); const rg = await rangerChat(cfg, s, nouveau, a.dossier);
+    return { ancien, nouveau, titre: a.titre, hote: cfg.hote, prepare: true, range: !!rg?.range };
+  } finally { s.fermer(); }
+}
+// Le chat de reprise est vérifié dans l'application avant tout transfert.
+export function clearRattacher(cfg, ancien, nouveau) {
+  if (!ancien || !nouveau || ancien === nouveau) refuser('CHATS INVALIDES', 'deux identifiants de chat distincts sont requis');
+  return verrou(cfg, () => {
+    if (clearEnAttente(cfg)) refuser('RELAIS INTERROMPU', 'récupérer le transfert précédent avant de continuer');
+    const f = path.join(cfg.etat, 'chats.json'); const reg = lireJson(f, {}); const avantReg = structuredClone(reg); const a = reg[ancien]; const n = reg[nouveau];
+    if (!a || !n) refuser('CHAT INCONNU', 'les deux chats doivent être enregistrés sur le même hôte');
+    if (['archive', 'clos'].includes(a.statut) || ['archive', 'clos'].includes(n.statut) || (n.statut === 'a_creer' && n.clear_source !== ancien) || a.clos || n.clos) refuser('CHAT INDISPONIBLE', 'le chat source et son remplaçant doivent être disponibles');
+    for (const k of ['role', 'projet', 'objet', 'hote', 'issue', 'campagne']) if ((a[k] || null) !== (n[k] || null)) refuser('RELAIS DIFFÉRENT', 'le champ ' + k + ' ne correspond pas');
+    if (JSON.stringify(a.lien || null) !== JSON.stringify(n.lien || null)) refuser('RELAIS DIFFÉRENT', 'le lien ne correspond pas');
+    if (['ARCHI', 'AIDE'].includes(a.role) && Object.entries(reg).some(([id, x]) => id !== ancien && id !== nouveau && x.role === a.role && !x.clos && !['archive', 'clos', 'a_creer'].includes(x.statut))) refuser('CHAT EN DOUBLE', 'un autre chat ' + a.role + ' est encore actif');
+    const fichiers = []; const campagnes = listerCampagnes(cfg);
+    if (a.campagne && !campagnes.some((c) => c.id === a.campagne)) refuser('SUIVI INTROUVABLE', 'la campagne liée au chat est absente');
+    if (a.campagne && a.issue && !campagnes.some((c) => c.id === a.campagne && issues(c).some((i) => i.linear_id === a.issue))) refuser('SUIVI INTROUVABLE', 'l’issue liée au chat est absente de la campagne');
+    for (const c of campagnes) {
+      let modifie = false;
+      if (c.chat === ancien) { c.chat = nouveau; modifie = true; }
+      if (c.voie_recette?.chat === ancien) { c.voie_recette.chat = nouveau; modifie = true; }
+      for (const item of c.items || []) for (const i of item.type === 'milestone' ? item.issues || [] : [item]) {
+        if (i.cadreur?.chat === ancien) { i.cadreur.chat = nouveau; modifie = true; }
+      }
+      if (modifie) fichiers.push({ fichier: fichierCampagne(cfg, c.id), avant: lireJson(fichierCampagne(cfg, c.id)), apres: c });
+    }
+    if (['AUTO', 'SUP'].includes(a.role) && !fichiers.some((x) => x.avant.chat === ancien)) refuser('SUIVI INTROUVABLE', 'la campagne ne référence pas le chat source');
+    if (a.role === 'AIDE') { const fa = path.join(cfg.etat, 'aide.json'); const aide = lireJson(fa, null); if (!aide || aide.chat_id !== ancien) refuser('SUIVI INTROUVABLE', 'le registre AIDE ne référence pas le chat source'); fichiers.push({ fichier: fa, avant: aide, apres: { ...aide, chat_id: nouveau } }); }
+    const le = new Date().toISOString();
+    reg[ancien] = { ...a, statut: 'clos', clos: true, remplace_par: nouveau, historique: [...(a.historique || []), { le, action: 'relais clear vers ' + nouveau }] };
+    reg[nouveau] = { ...n, statut: a.statut, clos: false, remplace: ancien, historique: [...(n.historique || []), { le, action: 'reprise clear de ' + ancien }] }; delete reg[nouveau].clear_source;
+    const relais = { statut: 'en_cours', ancien, nouveau, fichiers: [...fichiers, { fichier: f, avant: avantReg, apres: reg }] };
+    ecrireJson(fichierClear(cfg), relais);
+    const termines = [];
+    try { for (const x of relais.fichiers) { ecrireJson(x.fichier, x.apres); termines.push(x); } ecrireJson(fichierClear(cfg), { ...relais, statut: 'termine' }); }
+    catch (e) { for (const x of termines.reverse()) ecrireJson(x.fichier, x.avant); ecrireJson(fichierClear(cfg), { ...relais, statut: 'restaure' }); throw e; }
+    return { ancien, nouveau, rattache: true, suivis: fichiers.map((x) => path.basename(x.fichier)), consigne: 'Vérifier le chat de reprise, puis archiver le chat précédent sans le supprimer.' };
+  });
+}
+export function clearRecuperer(cfg) {
+  return verrou(cfg, () => { const f = fichierClear(cfg); const r = lireJson(f, null); if (!r || r.statut !== 'en_cours') return { action: 'rien' };
+    const permis = (p) => p === path.join(cfg.etat, 'chats.json') || p === path.join(cfg.etat, 'aide.json') || (path.dirname(p) === dossierCampagnes(cfg) && path.extname(p) === '.json');
+    for (const x of r.fichiers || []) { if (!permis(x.fichier)) refuser('RELAIS INVALIDE', 'chemin hors registre'); const v = lireJson(x.fichier, null); const s = JSON.stringify(v); if (s !== JSON.stringify(x.avant) && s !== JSON.stringify(x.apres)) refuser('REGISTRE MODIFIÉ', 'le suivi a changé depuis le transfert ; conservation des données'); }
+    for (const x of r.fichiers || []) ecrireJson(x.fichier, x.avant);
+    ecrireJson(f, { ...r, statut: 'restaure' }); return { action: 'restaure', ancien: r.ancien, nouveau: r.nouveau };
+  });
+}
+export function clearMarquerArchive(cfg, ancien, nouveau) {
+  return verrou(cfg, () => { if (clearEnAttente(cfg)) refuser('RELAIS INTERROMPU', 'récupérer le transfert précédent avant de continuer'); const f = path.join(cfg.etat, 'chats.json'); const reg = lireJson(f, {}); const a = reg[ancien]; const n = reg[nouveau];
+    if (!a || !n || a.remplace_par !== nouveau || n.remplace !== ancien) refuser('RELAIS NON VÉRIFIÉ', 'transfert absent ou différent');
+    const le = new Date().toISOString(); reg[ancien] = { ...a, statut: 'archive', archive_le: le, historique: [...(a.historique || []), { le, action: 'archivage clear confirmé' }] };
+    ecrireJson(f, reg); return { ancien, nouveau, archive: true };
+  });
 }
 async function rangerChat(cfg, s, chat, dossier) {
   const nom = sectionDe(dossier); if (!nom) return null;
@@ -762,6 +862,7 @@ async function rangerChat(cfg, s, chat, dossier) {
 }
 // ----- lanceur -----
 export const LANCEUR = { cadrage: { role: 'CADRE', tache: 'cadrage' }, prototype: { role: 'PROTO', tache: 'prototype' }, issue: { role: 'DEV', tache: 'dev' }, iteration: { role: 'DEV', tache: 'dev' },
+  clear: { clear: true },
   milestone: { role: 'MS', tache: 'pilotage' }, test: { role: 'TEST', tache: 'recette-milestone' }, cloture: { role: 'BILAN', tache: 'finalisation' }, nettoyeur: { role: 'RELAIS', tache: 'automatisation', criticite: 'leger' },
   'cadrage-court': { inline: true, tache: 'cadrage' }, finaliser: { inline: true, tache: 'finalisation' }, projet: { inline: true, tache: 'cadrage' }, menage: { inline: true, tache: 'pilotage', criticite: 'leger' },
   archi: { role: 'ARCHI', fixe: true }, evolution: { role: 'ARCHI', fixe: true }, poste: { direct: true }, discuter: { role: 'PROJET', tache: 'discussion', nouveau: true }, discute: { role: 'PROJET', tache: 'discussion', nouveau: true }, discussion: { role: 'PROJET', tache: 'discussion', nouveau: true }, // v2.18 : toujours un nouveau chat ; v2.18.1 : alias
@@ -773,6 +874,7 @@ function registresFusionnes(cfg) {
 }
 export async function lancerCommande(cfg, { commande, args = [], depuisModele = null, depuisRole = null, fiche = '', projet = null, criticite = null, garder = null, nouveau = false }) {
   const spec = LANCEUR[commande]; if (!spec) refuser('COMMANDE INCONNUE', '$dev ' + commande);
+  if (spec.clear) return { action: 'executer_ici', commande: '$dev clear', consigne: avecProfil('Reprendre le chat courant selon references/clear.md ; ne pas déléguer, ne pas archiver tant que le relais et le registre ne sont pas vérifiés. Vérifier la confirmation de réception de la fiche avant le rattachement.') };
   if (spec.fixe) return lancerArchi(cfg, { commande, args, fiche });
   const ligneCommande = '$dev ' + [commande, ...args].join(' ');
   if (spec.direct && !['poste', 'campagne', 'livrer'].includes(commande)) { try { return { action: 'executer_ici', commande: ligneCommande, resultat: executer([commande, ...args], cfg), consigne: 'commande déterministe exécutée par le lanceur : recopie resultat (ou son champ rendu/__texte) tel quel' }; } catch (e) { if (e instanceof Refus) throw e; } } // v2.19.2
@@ -782,7 +884,7 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
   if (ici) return { action: 'executer_ici', commande: ligneCommande, modele: r.modele, consigne: 'le modèle du chat courant est celui du routeur : exécuter ici' };
   const resume = String(fiche || '').split('\n').filter((l) => l.trim()).slice(0, 15).join('\n');
   if (spec.inline) {
-    const consigne = 'Fiche de lancement (seul contexte transmis) :\n' + resume + '\n\nExécute ' + ligneCommande + ' selon le skill ' + path.join(RACINE, 'SKILL.md') + ' (pilote : ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + '). Réponds en 5 lignes au maximum : fait, preuve, suite.';
+    const consigne = lectureProfil + '\n\n' + 'Fiche de lancement (seul contexte transmis) :\n' + resume + '\n\nExécute ' + ligneCommande + ' selon le skill ' + path.join(RACINE, 'SKILL.md') + ' (pilote : ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + '). Réponds en 5 lignes au maximum : fait, preuve, suite.';
     if (!cfg.codexExecutable) return { action: 'sous_agent', modele: r.modele, catalogue: r.catalogue, execute: false, consigne };
     const sortie = path.join(os.tmpdir(), 'lanceur-' + process.pid + '.md'); const e = cfg.execution || {};
     const x = spawnSync(cfg.codexExecutable, ['exec', '--ephemeral', '--skip-git-repo-check', '-s', e.sandbox || 'workspace-write', '-c', 'approval_policy="' + (e.approvalPolicy || 'never') + '"', '-m', r.catalogue, '-C', cfg.etat, '-o', sortie], { input: consigne, encoding: 'utf8', windowsHide: true, timeout: 30 * 60000 });
@@ -812,7 +914,7 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
     if (!(e instanceof Refus) || !['APP-SERVER INDISPONIBLE', 'CHAT NON CRÉÉ'].includes(e.titre)) throw e;
     const id = 'a_creer-' + Date.now(); const premier = '▣ ' + t.titre + '\nModèle     : ' + r.modele + '\n\n' + consigne;
     inscrireChat(cfg, { chat_id: id, titre: t.titre, role: spec.role, objet, projet, dossier: t.dossier, modele: r.catalogue, hote: cfg.hote, statut: 'a_creer', lien: { type: 'sujet', id: objet }, action: 'à créer à la main (' + e.titre + ')' });
-    return { action: 'a_creer', registre: id, bloc: { dossier: sectionDe(t.dossier), titre: t.titre, modele: r.catalogue, premier_message: premier }, raison: e.message };
+    return { action: 'a_creer', registre: id, bloc: { dossier: sectionDe(t.dossier), titre: t.titre, modele: r.catalogue, premier_message: avecProfil(premier) }, raison: e.message };
   }
 }
 // v2.18 : $dev discuter <projet> [sujet] : un nouveau chat 💬 PROJET à chaque appel, jamais rouvert (contextes courts), lecture seule, relais par le lanceur.
@@ -821,7 +923,7 @@ async function lancerDiscussion(cfg, { args, projet, resume, ligneCommande, r })
   const premier = !projet && args[0] && connus.includes(args[0]) ? args[0] : null; const p = projet || premier || 'general'; // v2.18.1 : sans projet connu, discussion générale sur les projets en cours
   const sujet = (premier ? args.slice(1) : args).join(' ').trim(); const d = new Date().toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(' ', ' ').replace(':', 'h');
   const objet = sujet || 'discussion du ' + d.replace(/\s+/g, ' ');
-  const consigne = (resume ? 'Fiche de lancement (seul contexte transmis) :\n' + resume + '\n\n' : '') + 'Commande : ' + ligneCommande + '. Tu es le chat de discussion 💬 PROJET ' + (p === 'general' ? 'général (tous les projets en cours : point de toutes les campagnes en cours, sans PROJECT.md particulier)' : 'du projet ' + p) + ' : lis ' + path.join(RACINE, 'references', 'discuter.md').replace(/\\/g, '/') + ' et suis-le (lecture seule, relais par le lanceur avec --depuis-role PROJET). Charge le contexte décrit, présente-toi en 5 lignes au plus, puis attends la question de Paul.';
+  const consigne = (resume ? 'Fiche de lancement (seul contexte transmis) :\n' + resume + '\n\n' : '') + 'Commande : ' + ligneCommande + '. Tu es le chat de discussion 💬 PROJET ' + (p === 'general' ? 'général (tous les projets en cours : point de toutes les campagnes en cours, sans PROJECT.md particulier)' : 'du projet ' + p) + ' : lis ' + path.join(RACINE, 'references', 'discuter.md').replace(/\\/g, '/') + ' et suis-le (lecture seule, relais par le lanceur avec --depuis-role PROJET). Charge le contexte décrit, présente-toi en 5 lignes au plus, puis attends la question du responsable.';
   try {
     const c = await ouvrirChatTravail(cfg, { role: 'PROJET', projet: p, objet, modele: r.modele, consigne });
     return { action: 'cree', chat: c.chat, hote: c.delegue_a || cfg.hote, titre: c.titre, dossier: sectionDe(c.dossier), modele: r.modele, range: c.range ?? null, ligne: '→ ouvert : ' + c.titre + ' (' + nomCourt(r.modele) + ', ' + sectionDe(c.dossier) + ')' };
@@ -829,7 +931,7 @@ async function lancerDiscussion(cfg, { args, projet, resume, ligneCommande, r })
     if (!(e instanceof Refus) || !['APP-SERVER INDISPONIBLE', 'CHAT NON CRÉÉ'].includes(e.titre)) throw e;
     const t = titre('PROJET', p, objet); const id = 'a_creer-' + Date.now();
     inscrireChat(cfg, { chat_id: id, titre: t.titre, role: 'PROJET', objet, projet: p, dossier: t.dossier, modele: r.catalogue, hote: cfg.hote, statut: 'a_creer', lien: { type: 'sujet', id: objet }, action: 'à créer à la main (' + e.titre + ')' });
-    return { action: 'a_creer', registre: id, bloc: { dossier: sectionDe(t.dossier), titre: t.titre, modele: r.catalogue, premier_message: '▣ ' + t.titre + '\nModèle     : ' + r.modele + '\n\n' + consigne }, raison: e.message };
+    return { action: 'a_creer', registre: id, bloc: { dossier: sectionDe(t.dossier), titre: t.titre, modele: r.catalogue, premier_message: avecProfil('▣ ' + t.titre + '\nModèle     : ' + r.modele + '\n\n' + consigne) }, raison: e.message };
   }
 }
 // ----- ménage -----
@@ -838,7 +940,7 @@ export const modeleArchi = (cfg) => cfg.modeles.archi || cfg.modeles.cerveau || 
 const estTitreArchi = (t) => /^🏛\uFE0F?\sARCHI\s·\sworkflow/u.test(String(t || ''));
 export function premierMessageArchi(cfg, modele) {
   return ['▣ 🏛 ARCHI — workflow', 'Rôle    : architecte du workflow $dev v' + VERSION + ' : conçoit, outille et vérifie ; n’exécute ni campagne, ni issue, ni livraison',
-    'Modèle  : ' + modele + '  ·  Hôte : 💻 local  ·  Dossier : 00 Accueil', 'Lit     : ' + path.join(RACINE, 'references', 'archi.md') + ' et ' + path.join(RACINE, 'references', 'decisions-workflow.md') + ', puis les seuls fichiers concernés',
+    'Modèle  : ' + modele + '  ·  Hôte : 💻 local  ·  Dossier : 00 Accueil', lectureProfil, 'Lit     : ' + path.join(RACINE, 'references', 'archi.md') + ' et ' + path.join(RACINE, 'references', 'decisions-workflow.md') + ', puis les seuls fichiers concernés',
     'Badge   : ▸ 🏛 ARCHI · workflow · 💻 local · <modèle>', 'Reprise : si ce chat est recréé, repartir de la fiche de reprise dans ' + path.join(cfg.etat, 'reprises'), REGLE_LIGNE_ETAT].join('\n');
 }
 function lancerArchi(cfg, { commande, args = [], fiche = '' }) {
@@ -913,7 +1015,7 @@ export function analyserMenage(cfg, { chats = [], maintenant = new Date(), linea
       else if (!inf && !protege) ajout('hors_registre', 'rôle inconnu : proposer l’archivage', false, [{ type: 'archiver' }]); }
     if (role && !protege) { const cle = role + '|' + normaliserObjet(r?.objet || m?.[3] || t); (parCle[cle] ||= []).push({ c, maj }); }
     const taille = tailles[c.id] || r?.taille_contexte || 0;
-    if (protege) { if (archi && taille > conf.seuil) ajout('trop_lourd', 'contexte estimé ' + Math.round(taille / 1000) + 'k tokens : ARCHI écrit sa fiche de reprise, puis Paul le recrée à la main (jamais archivé par le ménage)', false, []); continue; }
+    if (protege) { if (archi && taille > conf.seuil) ajout('trop_lourd', 'contexte estimé ' + Math.round(taille / 1000) + 'k tokens : ARCHI écrit sa fiche de reprise, puis le responsable le recrée à la main (jamais archivé par le ménage)', false, []); continue; }
     if (objetClos && !estClos) ajout('a_cloturer', 'poster le bilan, puis passer en ✅', true, [{ type: 'cloturer', titre: t.replace(/\s·\s(⏸ GO|⛔ BLOQUÉ)$/u, '') + ' · ✅' }]);
     else if (estClos && age > conf.archive) ajout('a_archiver', '✅ depuis ' + (age >= 1 ? Math.round(age) + ' j' : Math.round(age * 24) + ' h') + ' : déplacer dans 99 Archives', true, [{ type: 'archiver' }]);
     else if (!estClos && age > conf.dormant) ajout('dormant', 'sans activité depuis ' + Math.round(age) + ' j : reprendre, mettre en pause ou archiver ?', false, [{ type: 'dormant' }]);
@@ -974,7 +1076,7 @@ export const ligneMenage = (cfg) => { const a = lireJson(path.join(cfg.etat, 'me
 // ---------- chats de travail sur le poste (livraisons) et tâches planifiées déclarées ----------
 export const MESSAGE_CHAT_LOCAL = 'aucun chat interactif n’est créé sur le poste ; une livraison passe uniquement par $dev livrer <campagne> (exécuteur déterministe au premier plan, plan figé au GO, répétition à blanc d’abord)';
 export function chatLocalDisponible(cfg) { return !!cfg.chat_local?.actif; }
-export function signalementsLivraison(cfg, c) { if (c.hote_livraison !== 'local') return []; if (c.livraison_echec) return ['⛔ livraison de ' + c.id + ' arrêtée : ' + String(c.livraison_echec.message || '').split('\n')[0]]; return ['livraison de ' + c.id + ' : préparer plan-livraison.md sur atelier, ⏸ GO de Paul (livraison-go), puis $dev livrer ' + c.id + ' depuis le poste ; ' + MESSAGE_CHAT_LOCAL]; }
+export function signalementsLivraison(cfg, c) { if (c.hote_livraison !== 'local') return []; if (c.livraison_echec) return ['⛔ livraison de ' + c.id + ' arrêtée : ' + String(c.livraison_echec.message || '').split('\n')[0]]; return ['livraison de ' + c.id + ' : préparer plan-livraison.md sur atelier, ⏸ GO du responsable (livraison-go), puis $dev livrer ' + c.id + ' depuis le poste ; ' + MESSAGE_CHAT_LOCAL]; }
 const fichierTache = (cfg, nom) => path.join(cfg.etat, 'taches', nom + '.json');
 export function noterTacheReussie(cfg, nom, detail = {}) { ecrireJson(fichierTache(cfg, nom), { derniere_reussite: new Date().toISOString(), ...detail }); }
 export function etatTaches(cfg) {
@@ -1001,7 +1103,7 @@ export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd,
   role = String(role).toUpperCase(); if (!['DEV', 'TEST', 'CADRE', 'PROTO', 'MS', 'RELAIS', 'BILAN', 'PROJET'].includes(role)) refuser('RÔLE INCONNU', role + ' (chats de travail : DEV, TEST, CADRE, PROTO, MS ; campagnes : pilote.mjs chat)');
   if (!modele) refuser('MODÈLE ABSENT', 'passer --modele <id issu du routeur>');
   if (!cfg.appServerSocket && !cfg.appServerFactice) {
-    if (!cfg.ssh?.atelier || !cfg.pilote_atelier) refuser('APP-SERVER INDISPONIBLE', 'aucun app-server joignable sur cet hôte : Paul doit renseigner appServerSocket, ou ssh.atelier et pilote_atelier dans poste.local.json');
+    if (!cfg.ssh?.atelier || !cfg.pilote_atelier) refuser('APP-SERVER INDISPONIBLE', 'aucun app-server joignable sur cet hôte : le responsable doit renseigner appServerSocket, ou ssh.atelier et pilote_atelier dans poste.local.json');
     const args = ['chat-travail', role, projet, objet, '--modele', modele, '--effort', effort, '--consigne-stdin'];
     if (cwd) args.push('--cwd', cwd); if (campagne) args.push('--campagne', campagne); if (issue) args.push('--issue', issue);
     const q = (x) => "'" + String(x).replace(/'/g, "'\\''") + "'";
@@ -1017,7 +1119,7 @@ export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd,
     const chat = th.thread.id;
     await s.call('thread/name/set', { threadId: chat, name: t.titre });
     const carte = ['▣ ' + t.titre, 'Chat       : ' + chat, 'Hôte       : ' + (cfg.hote === 'atelier' ? '☁ atelier' : '💻 local'), 'Modèle     : ' + modele].join('\n');
-    const texte = carte + '\n\n' + regleAcces(cfg, chat) + '\n\n' + reglePoste(cfg) + '\n\n' + (role === 'DEV' ? regleCharge((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replace(/\\/g, '/'), campagne || HORS_CAMPAGNE) + '\n\n' + 'Pour le code, applique le skill ponytail:ponytail en niveau full ; si le plugin est absent, lis ~/.agents/skills/ponytail/SKILL.md. Respecte les consignes de Paul et ne supprime rien définitivement. Pour les travaux visuels pertinents, applique aussi ~/.agents/skills/unslop/SKILL.md en respectant le Design System, le mandat et le GO unique ; évite scripts/story.mjs.\n\n' : '') + (consigne || '') + '\n\n' + REGLE_LIGNE_ETAT; // v2.19 : mains du poste
+    const texte = carte + '\n\n' + regleAcces(cfg, chat) + '\n\n' + reglePoste(cfg) + '\n\n' + (role === 'DEV' ? regleCharge((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replace(/\\/g, '/'), campagne || HORS_CAMPAGNE) + '\n\n' : '') + (consigne || '') + '\n\n' + REGLE_LIGNE_ETAT; // v2.19 : mains du poste
     const tour = await s.call('turn/start', { threadId: chat, model: id, effort, ...parametresTour(cfg), input: [{ type: 'text', text: texte }] });
     inscrireChat(cfg, { chat_id: chat, role, titre: t.titre, dossier: t.dossier, projet, objet, modele: id, effort, cwd: cwd || null, hote: cfg.hote, lien: issue ? { type: 'issue', id: issue } : campagne ? { type: 'campagne', id: campagne } : { type: 'sujet', id: objet }, campagne, issue, statut: 'actif', action: 'créé par pilote.mjs' });
     const rg = await rangerChat(cfg, s, chat, t.dossier);
@@ -1032,7 +1134,8 @@ export function accesRestreint(cfg, chat) {
 }
 export async function relancerChat(cfg, chat, { s = null, motif = 'accès restreint' } = {}) {
   const reg = lireJson(fichierChats(cfg), {}); const info = reg[chat] || {};
-  if ((info.relances || 0) >= MAX_ESSAIS) refuser('CIRCUIT-BREAKER', chat + ' : ' + MAX_ESSAIS + ' relances pour accès restreint ; Paul doit vérifier le réglage d\'exécution de l\'hôte', 4);
+  if (relaisSuspendu(reg, chat) || clearEnAttente(cfg)) refuser('RELAIS CLEAR', 'relance suspendue pour ce transfert');
+  if ((info.relances || 0) >= MAX_ESSAIS) refuser('CIRCUIT-BREAKER', chat + ' : ' + MAX_ESSAIS + ' relances pour accès restreint ; le responsable doit vérifier le réglage d\'exécution de l\'hôte', 4);
   const { connecter } = await import('./appserver.mjs'); const propre = !s; s ||= await connecter(avecMode(cfg));
   try {
     let lu = await s.call('thread/read', { threadId: chat, includeTurns: true });
@@ -1047,9 +1150,10 @@ export async function relancerChat(cfg, chat, { s = null, motif = 'accès restre
 }
 const signaleRestreint = (cfg, chat, lu, info) => !!info.relance_demandee || fs.existsSync(path.join(os.tmpdir(), 'pilote-relance', chat)) || String(((lu?.thread?.turns || []).at(-1)?.items || []).filter((i) => i.type === 'agentMessage').at(-1)?.text || '').trimStart().startsWith(MARQUE_RESTREINT) || String(((lu?.thread?.turns || []).at(-1)?.items || []).filter((i) => i.type === 'agentMessage').at(-1)?.text || '').includes(MARQUE_RESTREINT);
 export async function reveilChatsTravail(cfg, s) {
+  if (clearEnAttente(cfg)) return [{ action: 'relais clear interrompu', consigne: 'node <pilote> clear recuperer' }];
   const res = []; const reg = lireJson(fichierChats(cfg), {});
   for (const [chat, info] of Object.entries(reg)) {
-    if (info.clos) continue;
+    if (info.clos || relaisSuspendu(reg, chat)) continue;
     const lu = await s.call('thread/read', { threadId: chat, includeTurns: true }).catch(() => null);
     const etatChat = lu?.thread?.status?.type || 'inconnu';
     if (etatChat !== 'active') await suivreLigne(cfg, s, chat, info, lu).catch(() => null);
@@ -1064,7 +1168,7 @@ export function livrablesARapatrier(cfg) { return listerCampagnes(cfg).flatMap((
 export function marquerLivrables(cfg, nom, id, champ) { if (!['livrables_joints', 'livrables_sauvegardes'].includes(champ)) refuser('CHAMP INCONNU', champ); return modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); i[champ] = new Date().toISOString(); return { campagne: nom, issue: id, [champ]: i[champ] }; }); }
 export function rapatrierLivrables(cfg) {
   if (!cfg.ssh?.atelier || !cfg.pilote_atelier) refuser('RAPATRIEMENT IMPOSSIBLE', 'à lancer depuis le poste (ssh.atelier et pilote_atelier requis)');
-  const base = cfg.sauvegarde_livrables || 'D:\\backup-livrables';
+  const base = cfg.sauvegarde_livrables || path.join(cfg.etat, 'backup-livrables');
   const l = spawnSync('ssh', [cfg.ssh.atelier, 'node ' + cfg.pilote_atelier + ' livrables a-rapatrier'], { encoding: 'utf8', windowsHide: true, timeout: 60000 });
   if (l.status !== 0) refuser('RAPATRIEMENT IMPOSSIBLE', (l.stderr || '').trim().slice(0, 300));
   const res = [];
@@ -1085,7 +1189,7 @@ export async function recreerChatCampagne(cfg, c, s) {
   if (c.recreer_chat === true || !fs.existsSync(fiche)) {
     if (c.recreer_chat === 'fiche_demandee') return { campagne: c.id, action: 'attente-fiche-reprise' };
     fs.mkdirSync(path.dirname(fiche), { recursive: true });
-    await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: 'Point stable atteint : ce chat va être recréé (contexte trop lourd). Écris maintenant la fiche de reprise de la campagne, 40 lignes au plus, dans ' + fiche + ' : état par issue, décisions prises, points en attente de Paul, prochaines étapes. N’admets aucune nouvelle issue ; termine ton tour une fois la fiche écrite.' }] });
+    await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: 'Point stable atteint : ce chat va être recréé (contexte trop lourd). Écris maintenant la fiche de reprise de la campagne, 40 lignes au plus, dans ' + fiche + ' : état par issue, décisions prises, points en attente du responsable, prochaines étapes. N’admets aucune nouvelle issue ; termine ton tour une fois la fiche écrite.' }] });
     modifierCampagne(cfg, c.id, (cc) => { cc.recreer_chat = 'fiche_demandee'; });
     return { campagne: c.id, action: 'fiche-reprise-demandee', fiche };
   }
@@ -1102,22 +1206,22 @@ export const pilotageParChat = (c) => c?.chat_autonome === true;
 export function consigneCampagneAutonome(cfg, c) {
   const P = path.join(RACINE, 'scripts', 'pilote.mjs').replace(/\\/g, '/');
   return 'Tu es la campagne ' + c.id + ' (projet ' + c.projet + ') : un seul chat qui gère toute la campagne, de A à Z, en autonomie complète. '
-    + 'Le workflow $dev ne sert qu’à l’affichage, pour que Paul comprenne ce que tu fais : le titre de ce chat, ta ligne d’état finale, et l’état de chaque issue au registre (node ' + P + ' statut ' + c.id + ' <ID> en_cours|revue|recette|fusionnee|close|bloquee), pour que $dev point reste juste. Tu n’appliques pas ses procédures : ni admissions, ni limites, ni cadreurs, ni matrices imposées. ' + regleCharge(P, c.id)
-    + 'Contenu : les issues Linear de la campagne (liste : node ' + P + ' contexte ' + c.id + ')' + (c.contrat ? ', avec le contrat ' + c.contrat + ' comme référence de contenu (périmètre, règles métier), sans en reprendre les procédures' : '') + '. Linear est la source des besoins ; tu peux y corriger un critère manifestement faux ou incomplet, avec un commentaire qui explique pourquoi. '
-    + 'Pour le code, applique le skill ponytail:ponytail en niveau full ; si le plugin est absent, lis ~/.agents/skills/ponytail/SKILL.md. Transmets cette règle à tes développeurs et sous-agents ; les consignes de Paul priment, sans suppression définitive. Pour les travaux visuels pertinents, utilise ~/.agents/skills/unslop/SKILL.md et transmets-le aux agents concernés, sous mandat et sans GO supplémentaire ; respecte le Design System et évite scripts/story.mjs. Organisation libre : tu travailles toi-même, avec des sous-agents, ou en ouvrant un chat développeur par issue (un développeur = une seule issue) : node ' + P + ' chat-travail DEV <projet> <ID> <objet> --issue <ID> --campagne ' + c.id + ' --modele <modèle> --consigne-fichier <fiche>. Tu coordonnes : jamais deux agents sur la même issue ou la même branche. '
-    + 'Garde-fous de Paul : le GO unique de lancement autorise les fusions couvertes par le mandat après tests et revue adaptés, sans nouveau GO par SHA ; vérifie le candidat et la base avant fusion. Après chaque fusion, livre toi-même sur Ano avec le compte du déployeur : node ' + P + ' deployer livrer <application> ano --sha <SHA40> (identifiants du catalogue : node ' + P + ' deployer catalogue), vérifie la version servie et consigne l’opération dans Linear (décision de Paul du 30/11/2026). PP ne se livre et ne se recette qu’à la demande de Paul (par exemple si des données manquent en Ano) ; la recette automatique après livraison se fait sur Ano. Production refusée par le pilote et par le service : elle reste à la main de Paul ; rollback et resume se décident avec lui. Aucune suppression définitive (archivage ou corbeille) ; aucun gestionnaire de mots de passe ; secrets, cookies et données RH jamais dans le code, les logs, les preuves ni Linear ; ne supprime ni ne modifie les routes et contrats d’API existants (ajoute une route ou un contrat distinct si besoin). Si un accès ou un secret manque, demande-le à Paul et continue le reste. Après chaque fusion, mets à jour Linear et verse le bilan durable dans Obsidian. '
+    + 'Le workflow $dev ne sert qu’à l’affichage, pour que le responsable comprenne ce que tu fais : le titre de ce chat, ta ligne d’état finale, et l’état de chaque issue au registre (node ' + P + ' statut ' + c.id + ' <ID> en_cours|revue|recette|fusionnee|close|bloquee), pour que $dev point reste juste. Tu n’appliques pas ses procédures : ni admissions, ni limites, ni cadreurs, ni matrices imposées. ' + regleCharge(P, c.id)
+    + 'Contenu : les issues Linear de la campagne (liste : node ' + P + ' contexte ' + c.id + ')' + (c.contrat ? ', avec le contrat ' + c.contrat + ' comme référence de contenu (périmètre, règles métier), sans en reprendre les procédures' : '') + '. Vérifie la source des besoins et les droits de modification prévus au mandat. '
+    + 'Organisation libre : tu travailles toi-même, avec des sous-agents, ou en ouvrant un chat développeur par issue (un développeur = une seule issue) : node ' + P + ' chat-travail DEV <projet> <ID> <objet> --issue <ID> --campagne ' + c.id + ' --modele <modèle> --consigne-fichier <fiche>. Tu coordonnes : jamais deux agents sur la même issue ou la même branche. '
+    + consigneAutonome(cfg, c) + ' '
     + reglePoste(cfg) + ' '
-    + 'Quand il ne reste que des attentes (GO de Paul, dépendance extérieure), termine ton tour en ⏸ À TOI ou ⏳ EN ATTENTE : le réveil te relancera s’il reste du travail. Réponds en français, format compact, et termine chaque message final par une ligne d’état seule : « <icône> <ÉTAT> · <ce que tu fais ou attends> · Toi : <rien | action exacte pour Paul> ». ' + DEMANDE_A_PAUL;
+    + 'Quand il ne reste que des attentes (GO du responsable, dépendance extérieure), termine ton tour en ⏸ À TOI ou ⏳ EN ATTENTE : le réveil te relancera s’il reste du travail. Réponds en français, format compact, et termine chaque message final par une ligne d’état seule : « <icône> <ÉTAT> · <ce que tu fais ou attends> · Toi : <rien | action exacte pour le responsable> ». ' + CONSIGNE_POINT;
 }
 function consigneOrchestrateur(cfg, c, modele) {
-  if (cfg.workflow_autonome === true) return 'Campagne ' + c.id + ' ; modèle ' + modele + '. Lis ' + RACINE + '/SKILL.md et le contrat ; utilise les documents du dépôt comme contexte technique, sans leur donner valeur de procédure ; puis pilote.mjs contexte ' + c.id + '. ' + consigneAutonome(cfg, c) + '\n' + regleAcces(cfg, c.chat || '<id de ce chat>');
+  if (cfg.workflow_autonome === true) return 'Campagne ' + c.id + ' ; modèle ' + modele + '. Lis ' + RACINE + '/SKILL.md et le contrat ; utilise les règles applicables au dépôt et au mandat ; puis pilote.mjs contexte ' + c.id + '. ' + consigneAutonome(cfg, c) + '\n' + regleAcces(cfg, c.chat || '<id de ce chat>');
   const a = avancement(c); const t = titreCampagne(c);
   const carte = ['▣ ' + t.titre, 'Mandat     : ' + (c.mandat || 'voir le contrat'), 'Campagne   : ' + c.id + ' (' + (c.mode === 'supervise' ? 'SUP' : 'AUTO') + ')  ·  ' + c.items.length + ' éléments, ' + a.total + ' issues', 'Hôte       : ☁ ' + c.hote_execution + (c.hote_livraison === 'local' ? '  ·  livraison : 💻 poste local' : ''), 'Modèle     : ' + modele + ' (pilotage · standard · compact)', 'Essais     : 3 par issue'].join('\n');
   return carte + '\n\nTu es l\'orchestrateur de cette campagne (workflow $dev v2.2). Lis dans l\'ordre : ' + RACINE + '/SKILL.md, references/campagne.md, puis ' + c.contrat + ' et la carte ' + path.join(cfg.etat, 'carte') + ' du dépôt concerné. ' + (c.fiche_reprise ? 'Fiche de reprise de l\'ancien chat, à lire avant tout : ' + c.fiche_reprise + '. ' : '') + 'Ensuite : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + '.\n' +
     'Admets les issues éligibles (dépendances fusionnées dans la branche de Milestone ou closes, au plus ' + cfg.admission.dev_max + ' développements dont ' + cfg.admission.lourdes_max + ' charge lourde) et confie chacune à un sous-agent dev, avec le modèle de pilote.mjs modele dev <criticite> <volumetrie> ' + c.id + ' --sous-agent (champ catalogue). Revue : sous-agent démarré à neuf (pilote.mjs modele revue ... --sous-agent). Tests : sous-agent Haiku. CHARGE LOURDE : toute suite complète, build complet, Docker, runtime de recette ou migration SQL se lance UNIQUEMENT par node ' + RACINE + '/scripts/pilote.mjs lourde ' + c.id + ' -- <commande> (au plus ' + cfg.admission.lourdes_max + ' en parallèle pour cette campagne' + (cfg.admission.lourdes_max_hote ? ', ' + cfg.admission.lourdes_max_hote + ' sur l\'hôte' : '') + ' ; au-delà, la commande attend son tour). Les sous-agents reçoivent cette consigne mot pour mot. Statuts uniquement via pilote.mjs statut ; échecs via pilote.mjs essai. CLÔTURE : pilote.mjs statut <campagne> <ID> close <matrice.json> ; la matrice de couverture est dressée par un sous-agent démarré à neuf à partir de la fiche Linear (une ligne par critère, scénario de recette et décision, chacune jouée réellement ; voir references/test.md). Une issue sans matrice complète n\'est pas close. Une issue avec sha_reprise repart du SHA validé et examine son WIP.\n' +
-    'Termine chaque message final par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte (bloc d’état puis ligne d’état), recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), sans rien après ; sauf si Paul doit agir (applique alors la règle des trois lignes) ; au-dessus, 5 lignes au plus sous « Depuis le dernier tour ». Aucune action de Paul en dehors de la rubrique 👤 Toi du bloc (v2.10). Une recette qu’atelier ne peut pas faire (Windows) part au poste par pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f>. ' + reglePoste(cfg) + ' Chaque rapport de sous-agent commence par son badge (pilote.mjs badge <rôle> <ID|-> <projet> <atelier|local> <modèle> [essai]). Décisions prises seul : pilote.mjs decision <campagne> <ID|GLOBAL> <texte>. Un choix qui reste dans le mandat (règle de recette, règle d\'admission, conformité à une règle écrite du projet, outil de test) n\'est PAS un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue. Ne termine jamais un tour sur une question tant que du travail reste admissible. Tu ne t\'arrêtes que pour les 3 motifs (irréversible, hors mandat, circuit-breaker)' + (c.mode === 'supervise' ? ', plus un arrêt unique ⏸ GO juste avant toute actualisation de serveur, à exécuter depuis le poste' : '') + '. Réponds en français, format compact. ' + DEMANDE_A_PAUL + '\n' + regleAcces(cfg, c.chat || '<id de ce chat>');
+    'Termine chaque message final par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte (bloc d’état puis ligne d’état), recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), sans rien après ; sauf si le responsable doit agir (applique alors la règle des trois lignes) ; au-dessus, 5 lignes au plus sous « Depuis le dernier tour ». Aucune action du responsable en dehors de la rubrique 👤 Toi du bloc (v2.10). Une recette qu’atelier ne peut pas faire (Windows) part au poste par pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f>. ' + reglePoste(cfg) + ' Chaque rapport de sous-agent commence par son badge (pilote.mjs badge <rôle> <ID|-> <projet> <atelier|local> <modèle> [essai]). Décisions prises seul : pilote.mjs decision <campagne> <ID|GLOBAL> <texte>. Un choix qui reste dans le mandat (règle de recette, règle d\'admission, conformité à une règle écrite du projet, outil de test) n\'est PAS un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue. Ne termine jamais un tour sur une question tant que du travail reste admissible. Tu ne t\'arrêtes que pour les 3 motifs (irréversible, hors mandat, circuit-breaker)' + (c.mode === 'supervise' ? ', plus un arrêt unique ⏸ GO juste avant toute actualisation de serveur, à exécuter depuis le poste' : '') + '. Réponds en français, format compact. ' + CONSIGNE_POINT + '\n' + regleAcces(cfg, c.chat || '<id de ce chat>');
 }
-// v3.6.7 : campagne lancer ouvre aussi le chat d'orchestration ; une campagne lancée sans chat restait inerte (correctifs-ecarts-v3-pp, 03/12).
+// v3.6.7 : campagne lancer ouvre aussi le chat d'orchestration ; une campagne lancée sans chat restait inerte.
 export async function lancerCampagne(cfg, nom, mode) {
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['campagne', 'lancer', nom, ...(mode ? [mode] : [])]);
   const r = lancer(cfg, nom, mode); if (lireCampagne(cfg, nom).chat) return r;
@@ -1188,7 +1292,7 @@ export function nettoyageDu(cfg, maintenant = Date.now()) { const N = configNett
 export function admettreEligibles(cfg, nom, { delaiMs = cfg.ouvrir_delai_ms || 60000, commande = null, max = 2 } = {}) {
   let ctx; try { ctx = contexte(cfg, nom); } catch { return []; }
   const ids = (ctx.admissibles || []).map((x) => String(x).split(" ")[0]).filter(Boolean).slice(0, max);
-  // v3.0.1 : une issue dont un arrêt est posé (cadreur, attente de Paul ou autre dépôt) n’est jamais admise automatiquement.
+  // v3.0.1 : une issue dont un arrêt est posé (cadreur, attente du responsable ou autre dépôt) n’est jamais admise automatiquement.
   const cc = lireCampagne(cfg, nom); const libres = ids.filter((id) => { const x = issues(cc).find((y) => y.linear_id === id); return !(x && x.arret); });
   const out = [];
   for (const id of libres) {
@@ -1201,13 +1305,15 @@ export function admettreEligibles(cfg, nom, { delaiMs = cfg.ouvrir_delai_ms || 6
   return out;
 }
 export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 } = {}) {
+  if (clearEnAttente(cfg)) return { action: 'relais clear interrompu', consigne: 'node <pilote> clear recuperer' };
   const res = []; const { connecter } = await import('./appserver.mjs'); let s = null;
   try { const ab = releverAbonnement(cfg, { maintenant: maintenant.getTime() }); if (ab.action === 'releve') { const ca = compteAPrivilegier(lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (ca) res.push({ action: 'compte Anthropic qui expire le plus tôt (v2.19.4)', ...ca, bascule: basculerCompteAnthropic(cfg, ca.id) }); const fen = fenetreAConsommer(cfg, lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (fen) { for (const cp of listerCampagnes(cfg).filter((x) => x.statut === 'en_pause' && x.pause_motif === 'economie')) { try { res.push({ action: 'reprise : fenêtre à consommer (v2.20)', campagne: cp.id, compte: fen.compte, reste: fen.reste, heures: fen.heures, ...(await reprendreCampagne(cfg, cp.id, 'fenêtre à consommer : compte ' + fen.compte + ', ' + fen.reste + ' % libres, remise à zéro dans ' + fen.heures + ' h')) }); } catch (e) { res.push({ action: 'reprise : fenêtre à consommer', campagne: cp.id, erreur: e.message }); } } } } if (ab.action === 'releve') res.push({ action: 'relevé de l’abonnement (v2.17)', anthropic: ab.releve.anthropic?.pct ?? null, codex: ab.releve.codex?.pct ?? null, fable: ab.releve.fable_pct }); const mf = modeFournisseur(cfg); const ef = lireJson(fichierFournisseur(cfg), {}); if ((ef.effectif_note || 'claude') !== mf.effectif) { ecrireJson(fichierFournisseur(cfg), { ...ef, effectif_note: mf.effectif, historique: [...(ef.historique || []).slice(-30), { le: maintenant.toISOString(), mode: mf.mode, effectif: mf.effectif, raison: mf.raison }] }); res.push({ action: 'bascule de fournisseur (v2.17)', de: ef.effectif_note || 'claude', vers: mf.effectif, raison: mf.raison, roster: appliquerRosterSousAgents(cfg, mf.effectif) }); } } catch (e) { res.push({ action: 'relevé de l’abonnement', erreur: e.message }); }
   try { if (nettoyageDu(cfg, maintenant.getTime())) { const n = nettoyerDisque(cfg, { appliquer: true, maintenant: maintenant.getTime() }); res.push({ action: 'nettoyage du disque (v2.14)', resume: n.resume, erreurs: n.erreurs.length }); } } catch (e) { res.push({ action: 'nettoyage du disque', erreur: e.message }); }
   try {
     const campsR = listerCampagnes(cfg).filter((x) => x.statut === 'en_cours' && x.chat); const taillesR = taillesSessions(path.join(os.homedir(), '.codex', 'sessions'), campsR.map((x) => x.chat)); const seuilO = cfg.chats?.seuil_orchestrateur ?? 100000; // v2.17 : 100 k (150 k avant)
-    const regR = lireJson(fichierChats(cfg), {}); // v3.1 : un chat de campagne autonome qui attend Paul n'est pas relancé
+    const regR = lireJson(fichierChats(cfg), {}); // v3.1 : un chat de campagne autonome qui attend le responsable n'est pas relancé
     for (let c of campsR) {
+      if (relaisSuspendu(regR, c.chat)) continue;
       const parChat = pilotageParChat(c);
       if (!cfg.reveil_sans_admission && !parChat) { const adm = admettreEligibles(cfg, c.id, { delaiMs: cfg.ouvrir_delai_ms }); if (adm.length) { res.push({ campagne: c.id, action: 'admission par le réveil (v3.0.1)', admissions: adm }); c = lireCampagne(cfg, c.id); } }
       if (!parChat && (taillesR[c.chat] || 0) > seuilO && !c.recreer_chat) { modifierCampagne(cfg, c.id, (cc) => { cc.recreer_chat = true; }); c = lireCampagne(cfg, c.id); res.push({ campagne: c.id, action: 'recréation demandée au point stable (v2.7)', contexte_tokens: taillesR[c.chat] }); }
@@ -1226,12 +1332,12 @@ export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 
       let dr = null; // v2.6.5 : relance sur changement, sinon une fois par heure
       if (etatChat === 'idle' && restant.length && !digestDu) { dr = decisionReprise(cfg, c, { maintenant, intervalleMin }); if (dr.memoriser) modifierCampagne(cfg, c.id, (cc) => { cc.empreinte_repos = dr.empreinte; cc.repos_le = maintenant.toISOString(); }); }
       if (!parChat && etatChat === 'idle' && restant.length) { try { const ca = await cadreursAuto(cfg, lireCampagne(cfg, c.id), { maintenant }); if (ca) res.push(ca); } catch (e) { res.push({ campagne: c.id, action: 'cadreurs', erreur: e.message }); } } // v2.9
-      if (parChat) { const attendPaul = regR[c.chat]?.statut === 'attente_go'; const memB = memoireBasse(cfg); if (etatChat !== 'idle' || !restant.length || attendPaul || memB !== null || !(digestDu || dr?.relancer)) { res.push({ campagne: c.id, chat: etatChat, action: 'aucune', restant: restant.length, ...(attendPaul ? { raison: 'attend Paul (v3.1)' } : memB !== null ? { raison: 'mémoire basse : ' + memB + ' Gio disponibles (v3.6.6)' } : dr ? { raison: dr.raison } : {}) }); continue; }
+      if (parChat) { const attendResponsable = regR[c.chat]?.statut === 'attente_go'; const memB = memoireBasse(cfg); if (etatChat !== 'idle' || !restant.length || attendResponsable || memB !== null || !(digestDu || dr?.relancer)) { res.push({ campagne: c.id, chat: etatChat, action: 'aucune', restant: restant.length, ...(attendResponsable ? { raison: 'attend le responsable (v3.1)' } : memB !== null ? { raison: 'mémoire basse : ' + memB + ' Gio disponibles (v3.6.6)' } : dr ? { raison: dr.raison } : {}) }); continue; }
         const tA = await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: c.chat_effort || 'high', ...parametresTour(cfg), input: [{ type: 'text', text: 'Reprise automatique de la campagne ' + c.id + ' par le réveil : poursuis ta mission. ' + consigneCampagneAutonome(cfg, c) }] });
         modifierCampagne(cfg, c.id, (cc) => { cc.dernier_reveil = maintenant.toISOString(); if (digestDu) cc.dernier_digest = jour; cc.empreinte_repos = null; delete cc.repos_le; });
         res.push({ campagne: c.id, action: 'reprise (campagne autonome, v3.1)', tour: tA.turn?.id, restant: restant.length, ...(dr ? { raison: dr.raison } : {}) }); continue; }
       if (etatChat !== 'idle' || (!restant.length && !digestDu) || (!digestDu && !dr?.relancer)) { res.push({ campagne: c.id, chat: etatChat, action: 'aucune', restant: restant.length, ...(dr ? { raison: dr.raison } : {}) }); continue; }
-      const texte = cfg.workflow_autonome === true ? ('Reprise de la campagne ' + c.id + '. ' + consigneAutonome(cfg, c)) : digestDu ? 'Digest quotidien : produis le digest des dernières 24 h (node ' + RACINE + '/scripts/pilote.mjs digest ' + c.id + ', 15 lignes maximum, rubrique « À confirmer » comprise), puis reprends la campagne. ' + limitesTexte(cfg) + ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>) (v2.10).' : 'Reprise automatique : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + ', puis admets les issues éligibles et poursuis. Rappel : charges lourdes uniquement via pilote.mjs lourde ' + c.id + ' -- <commande>. Aucun agent concurrent : relance seulement les issues listées dans a_relancer. Les issues de a_relancer sont déjà admises et gardent leur place : relance chacune tout de suite (sous-agent dev, revue ou recette selon son statut), sans attendre de place libre ; des places toutes occupées n’empêchent que les nouvelles admissions. Une passe qui ne relance rien alors que a_relancer n’est pas vide est une erreur. Les issues de a_recetter reçoivent chacune leur recette propre, puis passent à close. Un choix dans le mandat n\'est pas un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue ; ne termine jamais un tour sur une question tant que du travail reste admissible. ' + limitesTexte(cfg) + ' Une recette qu’atelier ne peut pas faire part au poste Windows : node ' + RACINE + '/scripts/pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f> (l’issue sort du quota) ; les retours arrivent dans retours_poste. Avant de passer une issue en bloquee (hors action irréversible), cherche une solution ou une décision avec un cadreur : node ' + RACINE + '/scripts/pilote.mjs lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin (fiche de 15 lignes : blocage, essais, options ; le cadreur conclut par pilote.mjs decision <campagne> <ID> "Conclusion du cadreur : … ; réservé à Paul : oui|non") ; mandat de Paul : le cadreur décide par défaut (« à confirmer »), publie au besoin une issue corrective (pilote.mjs campagne ajouter) et écrit sa conclusion au journal ; l’issue reste en_attente (pilote.mjs arret … --attend agents --quoi "cadrage de déblocage") et ne passe bloquee --attend paul que si le cadreur conclut à un motif réservé à Paul, avec sa réponse proposée. v2.9 : --attend paul est refusé sans cette conclusion (CADREUR REQUIS) ; motif réservé à Paul d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>". Ne demande jamais une décision à Paul dans ton texte : seule la ligne d’état lui parle. Une issue qui attend Paul, le poste ou l’environnement ne compte plus dans tes places : continue d’admettre tant que dev_max et ouvertes_max le permettent. Si la campagne ne bouge plus pendant 2 h, le réveil lance lui-même les cadreurs. v2.11 : une action réservée à Paul que conclut un cadreur (root dans atelier : root-atelier ; CLI du déployeur sur le serveur : serveur-cli ; livraison sous GO ou mandat anticipé : livraison) se demande par pilote.mjs executant demander <campagne> <type> --issue <ID> (…) ; l’exécutant de l’hôte la traite en 5 min, même poste éteint, et inscrit le résultat au journal (pilote.mjs executant etat <campagne>). Ne la mets pas --attend paul : dépose toujours la demande d’abord (v2.14.1) ; seul un refus « aucun mandat » de l’exécutant justifie --attend paul. Termine ton tour par la ligne rendue par node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' (champ ligne), seule en dernière ligne.';
+      const texte = cfg.workflow_autonome === true ? ('Reprise de la campagne ' + c.id + '. ' + consigneAutonome(cfg, c)) : digestDu ? 'Digest quotidien : produis le digest des dernières 24 h (node ' + RACINE + '/scripts/pilote.mjs digest ' + c.id + ', 15 lignes maximum, rubrique « À confirmer » comprise), puis reprends la campagne. ' + limitesTexte(cfg) + ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>) (v2.10).' : 'Reprise automatique : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + ', puis admets les issues éligibles et poursuis. Rappel : charges lourdes uniquement via pilote.mjs lourde ' + c.id + ' -- <commande>. Aucun agent concurrent : relance seulement les issues listées dans a_relancer. Les issues de a_relancer sont déjà admises et gardent leur place : relance chacune tout de suite (sous-agent dev, revue ou recette selon son statut), sans attendre de place libre ; des places toutes occupées n’empêchent que les nouvelles admissions. Une passe qui ne relance rien alors que a_relancer n’est pas vide est une erreur. Les issues de a_recetter reçoivent chacune leur recette propre, puis passent à close. Un choix dans le mandat n\'est pas un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue ; ne termine jamais un tour sur une question tant que du travail reste admissible. ' + limitesTexte(cfg) + ' Une recette qu’atelier ne peut pas faire part au poste Windows : node ' + RACINE + '/scripts/pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f> (l’issue sort du quota) ; les retours arrivent dans retours_poste. Avant de passer une issue en bloquee (hors action irréversible), cherche une solution ou une décision avec un cadreur : node ' + RACINE + '/scripts/pilote.mjs lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin (fiche de 15 lignes : blocage, essais, options ; le cadreur conclut par pilote.mjs decision <campagne> <ID> "Conclusion du cadreur : … ; réservé au responsable : oui|non") ; dans les limites du mandat validé, le cadreur propose une décision et, si autorisé, publie une issue corrective (pilote.mjs campagne ajouter) et écrit sa conclusion au journal ; l’issue reste en_attente (pilote.mjs arret … --attend agents --quoi "cadrage de déblocage") et ne passe bloquee --attend responsable que si le cadreur conclut à un motif réservé au responsable, avec sa réponse proposée. v2.9 : --attend responsable est refusé sans cette conclusion (CADREUR REQUIS) ; motif réservé au responsable d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>". Ne demande jamais une décision au responsable dans ton texte : seule la ligne d’état lui parle. Une issue qui attend le responsable, le poste ou l’environnement ne compte plus dans tes places : continue d’admettre tant que dev_max et ouvertes_max le permettent. Si la campagne ne bouge plus pendant 2 h, le réveil lance lui-même les cadreurs. v2.11 : une action réservée au responsable que conclut un cadreur (root dans atelier : root-atelier ; CLI du déployeur sur le serveur : serveur-cli ; livraison sous GO ou mandat anticipé : livraison) se demande par pilote.mjs executant demander <campagne> <type> --issue <ID> (…) ; l’exécutant de l’hôte la traite en 5 min, même poste éteint, et inscrit le résultat au journal (pilote.mjs executant etat <campagne>). Ne la mets pas --attend responsable : dépose toujours la demande d’abord (v2.14.1) ; seul un refus « aucun mandat » de l’exécutant justifie --attend responsable. Termine ton tour par la ligne rendue par node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' (champ ligne), seule en dernière ligne.';
       const t = await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte + (digestDu ? '' : ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), avec au plus 5 lignes « Depuis le dernier tour » au-dessus (v2.10).') }] });
       modifierCampagne(cfg, c.id, (cc) => { cc.dernier_reveil = maintenant.toISOString(); if (digestDu) cc.dernier_digest = jour; cc.empreinte_repos = null; delete cc.repos_le; });
       res.push({ campagne: c.id, action: digestDu ? 'digest' : 'reprise', tour: t.turn?.id, restant: restant.length, ...(dr ? { raison: dr.raison } : {}) });
@@ -1259,7 +1365,7 @@ export function chatsAArchiver(cfg, maintenant = new Date()) {
     const c = camps.find((k) => k.chat === id || k.voie_recette?.chat === id) || (x.orchestrateur || x.voie_recette ? camps.find((k) => k.id === x.campagne) : null);
     if (c || ['AUTO', 'SUP'].includes(x.role)) { // chat de campagne : campagne close et bilan terminé
       if (!c || c.statut !== 'close') continue;
-      if (x.statut === 'attente_go' || /⏸/.test(String(x.ligne_etat || ''))) continue; // v3.6.3 (D78) : un chat de campagne qui attend Paul (⏸) n’est jamais archivé, même campagne close
+      if (x.statut === 'attente_go' || /⏸/.test(String(x.ligne_etat || ''))) continue; // v3.6.3 (D78) : un chat de campagne qui attend le responsable (⏸) n’est jamais archivé, même campagne close
       const bilan = Object.values(reg).some((b) => b.role === 'BILAN' && [b.campagne, b.lien?.id, b.objet].includes(c.id) && ['clos', 'archive'].includes(b.statut));
       const closeDepuis = depuisH(c.cloture_le || c.maj); const closeH = cfg.chats?.campagne_close_archive_heures ?? 24; // v2.15.3 : bilan versé hors chat 📘 BILAN : campagne close depuis chats.campagne_close_archive_heures (24 h par défaut, v3.5.1)
       if (c.cloture_le) { out.push({ chat: id, titre: t, motif: 'campagne ' + c.id + ' close (clôture explicite, archivage immédiat)' }); continue; } // v3.6.1 : campagne cloturer range le chat sans délai
@@ -1267,7 +1373,7 @@ export function chatsAArchiver(cfg, maintenant = new Date()) {
       continue;
     }
     // v2.15.3 : un chat est terminé par sa ligne ✅, par la clôture de son issue (aussi lue dans le sujet d'un cadreur : deblocage-DEV-1050),
-    // ou par 48 h d'inactivité (chats.inactif_archive_heures), sauf attente du GO de Paul et chat DEV d'une issue ouverte.
+    // ou par 48 h d'inactivité (chats.inactif_archive_heures), sauf attente du GO du responsable et chat DEV d'une issue ouverte.
     const issue = x.lien?.type === 'issue' ? x.lien.id : x.issue || (RE_ID_ISSUE.test(x.objet || '') ? x.objet : (String(x.objet || '').match(/\b[A-Z][A-Z0-9]*-\d+\b/) || [])[0] || null);
     const fini = x.statut === 'clos' || /✅\s*$/.test(t); const issueClose = !!issue && etatIssue[issue] === 'close'; const issueOuverte = !!issue && !!etatIssue[issue] && !issueClose;
     const age = depuisH(x.derniere_ligne_le || x.derniere_activite || x.cree_le); const inactifH = x.role === 'PROJET' ? (cfg.chats?.discussion_archive_heures ?? 24) : (cfg.chats?.inactif_archive_heures ?? 48); // v2.18 : discussions rangées après 24 h
@@ -1296,7 +1402,7 @@ export function chatsArchives24h(cfg, maintenant = Date.now()) { return Object.v
 // ---------- v2.6.2 : ajouter une issue à une campagne en cours ----------
 export function ajouterIssues(cfg, nom, ids = [], { projet = null, criticite = 'standard', bloqueePar = [], milestone = null, motif = '' } = {}) {
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['campagne', 'ajouter', nom, ...ids, '--motif', String(motif || ''), '--criticite', criticite, ...(projet ? ['--projet', projet] : []), ...(bloqueePar.length ? ['--bloquee-par', bloqueePar.join(',')] : []), ...(milestone ? ['--milestone', milestone] : [])]);
-  const usage = 'usage : pilote.mjs campagne ajouter <campagne> <ID…> --motif "<décision de Paul ou clause du contrat>" [--projet p] [--criticite c] [--bloquee-par ID,ID] [--milestone slug]';
+  const usage = 'usage : pilote.mjs campagne ajouter <campagne> <ID…> --motif "<décision du responsable ou clause du contrat>" [--projet p] [--criticite c] [--bloquee-par ID,ID] [--milestone slug]';
   if (!ids.length) refuser('ISSUE ABSENTE', usage);
   if (motif === true || !net(motif)) refuser('MOTIF ABSENT', 'une issue ajoutée en cours de campagne doit être couverte par une décision ou le contrat. ' + usage);
   if (!CRITICITES.includes(criticite)) refuser('CRITICITÉ INCONNUE', criticite);
@@ -1410,7 +1516,7 @@ export function deplacerIssues(cfg, nom, ids, { vers = null, mode = null } = {})
 function consigneVoie(cfg, c) {
   if (cfg.workflow_autonome === true) return 'Mode autonome : aide la campagne ' + c.id + ' à vérifier les issues avec les contrôles adaptés ; réutilise les preuves pertinentes, sans matrice ni revue imposée. ' + consigneAutonome(cfg, c);
   const P = RACINE + '/scripts/pilote.mjs';
-  return 'Tu ne développes rien. Pour chaque issue de a_recetter, dans l’ordre (les premières débloquent le plus d’issues), confie sa recette à un sous-agent (modèle : node ' + P + ' modele tests <criticite> compact ' + c.id + ' --sous-agent --issue <ID>, champ catalogue ; CADREUR REQUIS au 3ᵉ à neuf en 12 h : cadreur de déblocage) : matrice de couverture dressée à neuf depuis la fiche Linear, une ligne par critère, scénario et décision, chacune jouée réellement (dispositif /srv/recette, données synthétiques) ; charges lourdes uniquement par node ' + P + ' lourde ' + c.id + ' -- <commande> ; ce qu’atelier ne peut pas jouer part au poste Windows par node ' + P + ' poste deposer ' + c.id + ' <ID> --fiche <f>. Réutilise les preuves valides. Au plus 6 sous-agents. Matrice complète : node ' + P + ' statut ' + c.id + ' <ID> close <matrice.json>. Échec dû au code : node ' + P + ' statut ' + c.id + ' <ID> en_cours puis node ' + P + ' decision ' + c.id + ' <ID> "<lignes ko, cause, preuve>" (l’orchestrateur corrige). Ligne injouable : cadreur de déblocage (node ' + P + ' lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin), jamais de blocage direct. Ne rends pas la main tant qu’une issue de a_recetter n’a pas d’agent. Interdits : gestionnaire de mots de passe, données réelles, base partagée, déploiement, fusion vers une branche qui déploie. Termine chaque message final par la ligne rendue par node ' + P + ' recettes ' + c.id + ' (champ ligne), seule en dernière ligne. Réponds en français, format compact.';
+  return lectureProfil + ' Tu ne développes rien. Pour chaque issue de a_recetter, dans l’ordre (les premières débloquent le plus d’issues), confie sa recette à un sous-agent (modèle : node ' + P + ' modele tests <criticite> compact ' + c.id + ' --sous-agent --issue <ID>, champ catalogue ; CADREUR REQUIS au 3ᵉ à neuf en 12 h : cadreur de déblocage) : matrice de couverture dressée à neuf depuis la fiche Linear, une ligne par critère, scénario et décision, chacune jouée réellement (dispositif de recette du projet, données synthétiques) ; charges lourdes uniquement par node ' + P + ' lourde ' + c.id + ' -- <commande> ; ce qu’atelier ne peut pas jouer part au poste Windows par node ' + P + ' poste deposer ' + c.id + ' <ID> --fiche <f>. Réutilise les preuves valides. Au plus 6 sous-agents. Matrice complète : node ' + P + ' statut ' + c.id + ' <ID> close <matrice.json>. Échec dû au code : node ' + P + ' statut ' + c.id + ' <ID> en_cours puis node ' + P + ' decision ' + c.id + ' <ID> "<lignes ko, cause, preuve>" (l’orchestrateur corrige). Ligne injouable : cadreur de déblocage (node ' + P + ' lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin), jamais de blocage direct. Ne rends pas la main tant qu’une issue de a_recetter n’a pas d’agent. Interdits : gestionnaire de mots de passe, données réelles, base partagée, déploiement, fusion vers une branche qui déploie. Termine chaque message final par la ligne rendue par node ' + P + ' recettes ' + c.id + ' (champ ligne), seule en dernière ligne. Réponds en français, format compact.';
 }
 export function recettesVoie(cfg, nom) {
   const c = lireCampagne(cfg, nom); const l = issues(c); const ret = retenues(cfg, c); const stR = statutsAvecSoeurs(cfg, c);
@@ -1503,7 +1609,7 @@ export function prochainLourd(tickets, libre) { const e = tickets.filter((t) => 
 export function decisionVeille(enAttente, sauvegarde) { if (enAttente > 0 && !sauvegarde) return 'desactiver'; if (enAttente === 0 && sauvegarde) return 'restaurer'; return 'rien'; }
 // Sur secteur seulement (valeurs AC) : veille et veille prolongée coupées tant que la file du poste n'est pas vide, puis restaurées.
 export function garderEveilSecteur(cfg, enAttente) {
-  if (process.platform !== 'win32' || cfg.passerelle?.eveil_secteur === false || cfg.atelier_simule || cfg.passerelle?.commande_test) return { action: 'rien', raison: 'non applicable' };
+  if (process.platform !== 'win32' || cfg.passerelle?.eveil_secteur !== true || cfg.atelier_simule || cfg.passerelle?.commande_test) return { action: 'rien', raison: 'non applicable' };
   const f = path.join(cfg.etat, 'poste-veille.json'); const sauv = lireJson(f, null); const a = decisionVeille(enAttente, sauv);
   const lire = (sub) => { const r = spawnSync('powercfg', ['/query', 'SCHEME_CURRENT', 'SUB_SLEEP', sub], { encoding: 'utf8', windowsHide: true }); const m = (r.stdout || '').match(/(?:courant alternatif|AC Power Setting Index)[^:\n]*:\s*(0x[0-9a-f]+)/i); return m ? parseInt(m[1], 16) : null; };
   const regler = (sub, v) => spawnSync('powercfg', ['/setacvalueindex', 'SCHEME_CURRENT', 'SUB_SLEEP', sub, String(v)], { windowsHide: true }).status === 0;
@@ -1603,7 +1709,7 @@ export function empreinteSkill(cfg) { return createHash('sha256').update(fs.read
 const dateParis = (d) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(d);
 export function premierMessageAide(cfg, modele) {
   return ['▣ ❓ AIDE — workflow', 'Rôle    : aiguilleur et lanceur du workflow $dev v' + VERSION, 'Modèle  : ' + modele + '  ·  Hôte : 💻 local',
-    'Lit     : ' + cheminSkill(cfg) + ' et ' + path.join(RACINE, 'references', 'modeles.md') + ', uniquement', '', 'Règles :',
+    lectureProfil, 'Autres lectures : ' + cheminSkill(cfg) + ' et ' + path.join(RACINE, 'references', 'modeles.md') + '.', '', 'Règles :',
     'Rôles  : aiguilleur et lanceur (porte d\'entrée du workflow $dev v' + VERSION + ').',
     '- Je ne fais aucun travail moi-même : ni cadrage, ni code, ni écriture dans Linear, ni modification de fichier.',
     '- Commande $dev tapée ici : je rédige une fiche de lancement de 15 lignes au plus (la demande mot pour mot, l\'essentiel de ce qui précède, les issues, fichiers et liens cités), puis j\'exécute uniquement :',
@@ -1615,8 +1721,8 @@ export function premierMessageAide(cfg, modele) {
     '- « Où en sont mes chats ? » : je lis le dernier message des chats locaux (read_thread), puis je passe [{ id, titre, dernier_message }] sur l\'entrée standard de node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' etat chats --chats-stdin (aucun fichier écrit) ; je recopie le tableau.',
     '- $dev discuter [projet] [sujet] (ou $dev discute, ou « je veux discuter d\'un projet ») : je le lance par le lanceur comme toute commande ; il ouvre à chaque fois un nouveau chat 💬 PROJET sur atelier (sans projet : discussion générale sur les projets en cours) ; je réponds par sa ligne « → ouvert : … ».',
     '- $dev point [campagne…], ou « où en sont les campagnes, qu\'est-ce qui bloque, combien de temps reste-t-il ? » : commande que j\'exécute moi-même, car elle n\'écrit rien : node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' point [campagne…] --texte ; je recopie sa sortie telle quelle, sans rien ajouter ni retirer, puis je rappelle en une ligne que le tableau de bord existe ($dev tableau).',
-    '- $dev tableau, ou « tableau de bord » (3.3) : seule autre commande que j\'exécute moi-même, en lecture seule : node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' tableau servir (idempotent : démarre le serveur local s\'il ne tourne pas, rend son url) ; puis j\'ouvre cette url dans le navigateur intégré de ce chat avec l\'outil open_in_codex (target { type: "browser", url }) ; s\'il manque, cua.createBrowserTab("iab", url, { visible: true }) ; sinon je rends l\'url à cliquer. Jamais Edge ni Chrome. Je ne clique sur rien dans la page : elle est à Paul.', '- ' + REGLE_LIGNE_ETAT,
-    '- Si la réponse n\'est pas dans SKILL.md, je le dis au lieu d\'inventer.'].join('\n');
+    '- $dev tableau, ou « tableau de bord » (3.3) : seule autre commande que j\'exécute moi-même, en lecture seule : node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' tableau servir (idempotent : démarre le serveur local s\'il ne tourne pas, rend son url) ; puis j\'ouvre cette url dans le navigateur intégré de ce chat avec l\'outil open_in_codex (target { type: "browser", url }) ; s\'il manque, cua.createBrowserTab("iab", url, { visible: true }) ; sinon je rends l\'url à cliquer. Jamais Edge ni Chrome. Je ne clique sur rien dans la page : elle est au responsable.', '- ' + REGLE_LIGNE_ETAT,
+    '- Si la réponse n\'est pas dans les documents autorisés, je le dis au lieu d\'inventer.'].join('\n');
 }
 function modeleAide(cfg, indisponibles = []) {
   const voulu = cfg.modeles.aide || 'gpt-6-luna'; const secours = 'claude-haiku-5-5';
@@ -1638,7 +1744,7 @@ export function aide(cfg, { chats = [], recreer = false, indisponibles = [] } = 
   else if (reg.skill_hash !== empreinte) { action = 'maj'; raison = 'SKILL.md modifié'; }
   else { action = 'ouvrir'; raison = 'à jour'; }
   const sortie = { action, raison, chat_id: action === 'creer' ? null : garde.id, archiver, archiver_dans: '99 Archives', signalements, registre: fichierAide(cfg), skill_hash: empreinte };
-  if (action === 'maj') sortie.message = 'ℹ SKILL.md mis à jour le ' + dateParis(fs.statSync(cheminSkill(cfg)).mtime) + ' : relis-le avant de répondre';
+  if (action === 'maj') sortie.message = 'ℹ SKILL.md mis à jour le ' + dateParis(fs.statSync(cheminSkill(cfg)).mtime) + ' : relis-le avant de répondre. ' + lectureProfil;
   if (action === 'creer') {
     const m = modeleAide(cfg, indisponibles); if (m.signalement) signalements.push(m.signalement);
     sortie.creation = { titre: TITRE_AIDE, dossier: DOSSIER_AIDE, avant_dossier: '01 Campagnes', position: 'en tête du dossier', modele: m.modele, modele_catalogue: m.catalogue, hote: 'local', premier_message: premierMessageAide(cfg, m.modele) };
@@ -1667,8 +1773,8 @@ export function candidatsNettoyeur(cfg, chats, { maintenant = new Date(), jours 
 export const ETATS_LIGNE = { '▶': 'EN COURS', '⏳': 'EN ATTENTE', '⏸': 'À TOI', '⛔': 'BLOQUÉ', '✅': 'TERMINÉ' };
 const STATUT_PAR_LIGNE = { 'EN COURS': 'actif', 'EN ATTENTE': 'actif', 'À TOI': 'attente_go', 'BLOQUÉ': 'bloque', 'TERMINÉ': 'clos' };
 const SUFFIXE_PAR_LIGNE = { 'À TOI': '⏸ GO', 'BLOQUÉ': '⛔ BLOQUÉ', 'TERMINÉ': '✅' };
-const DEMANDE_A_PAUL = "Pour $dev point, même ciblé ou terminé par ⏸ À TOI, restitue intégralement le rapport du pilote avec toutes ses rubriques et sa ligne d’état. Un blocage se décrit en langage courant : ce qui empêche d’avancer, la solution proposée et qui peut agir. Réserve les trois lignes aux demandes d’intervention isolées et aux questions ciblées de Paul sur un souci : « Problème — », « Solution proposée — », puis la ligne d’état avec le geste précis après « Toi : » (ou « rien » si un agent s’en charge).";
-export const REGLE_LIGNE_ETAT = 'Ligne d’état : termine CHAQUE message final par une ligne seule, la dernière, au format exact « <icône> <ÉTAT> · <ce que tu fais ou attends, en une phrase> · Toi : <rien | action exacte pour Paul> », avec un seul de ces états : ▶ EN COURS (tu travailles, ou tes sous-agents, avec reprise automatique prévue), ⏳ EN ATTENTE (poste, créneau, dépendance, réveil), ⏸ À TOI (un des 3 motifs d’interruption), ⛔ BLOQUÉ, ✅ TERMINÉ. ' + DEMANDE_A_PAUL;
+const CONSIGNE_POINT = 'Pour $dev point, recopie intégralement le rapport du pilote avec toutes ses rubriques et sa ligne d’état. Précise la décision attendue en cas de blocage.';
+export const REGLE_LIGNE_ETAT = 'Ligne d’état : termine CHAQUE message final par une ligne seule, la dernière, au format exact « <icône> <ÉTAT> · <ce que tu fais ou attends, en une phrase> · Toi : <rien | action exacte pour le responsable> », avec un seul de ces états : ▶ EN COURS (tu travailles, ou tes sous-agents, avec reprise automatique prévue), ⏳ EN ATTENTE (poste, créneau, dépendance, réveil), ⏸ À TOI (un des 3 motifs d’interruption), ⛔ BLOQUÉ, ✅ TERMINÉ. ' + CONSIGNE_POINT;
 const net = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export function formatLigne(icone, quoi, toi = 'rien') { if (!ETATS_LIGNE[icone]) refuser('ÉTAT INCONNU', icone); return icone + ' ' + ETATS_LIGNE[icone] + ' · ' + net(quoi) + ' · Toi : ' + net(toi || 'rien'); }
 const RE_LIGNE = /^(▶|⏳|⏸|⛔|✅)\uFE0F?\s+(EN COURS|EN ATTENTE|À TOI|BLOQUÉ|TERMINÉ)\s+·\s+(.+?)\s+·\s+Toi\s*:\s*(.+)$/u;
@@ -1683,19 +1789,19 @@ export const auPoste = (i) => ['en_file', 'en_cours'].includes(i.poste);
 export const ouvertesAdmission = (l, sauf = null, voie = false) => l.filter((x) => ACTIFS_ISSUE.includes(x.statut) && !auPoste(x) && x.linear_id !== sauf && !(voie && x.statut === 'recette')); // v2.7 : la voie de recette porte ses issues
 export const ATTENTES_EXTERIEURES = ['paul', 'poste', 'env'];
 export const attendDehors = (i) => ATTENTES_EXTERIEURES.includes(i.arret?.attend); // v2.9
-// v2.9 : une issue qui attend Paul, le poste ou l'environnement libère sa place ; ouvertes_max (2 × dev_max) borne le total ouvert.
+// v2.9 : une issue qui attend le responsable, le poste ou l'environnement libère sa place ; ouvertes_max (2 × dev_max) borne le total ouvert.
 export const actifsAdmission = (l, sauf = null, voie = false) => ouvertesAdmission(l, sauf, voie).filter((x) => !attendDehors(x));
 export const ouvertesMax = (cfg) => cfg.admission?.ouvertes_max || 2 * (cfg.admission?.dev_max || 4);
 export function ligneEtat(cfg, nom) {
   const c = lireCampagne(cfg, nom); const l = issues(c); const st = statutsAvecSoeurs(cfg, c);
   const liste = (x, f = (i) => i.linear_id) => x.slice(0, 4).map(f).join(', ') + (x.length > 4 ? '…' : '');
-  const exclus = l.filter((i) => i.poste_exclu && i.statut !== 'close'); const travail = actifsAdmission(l).filter((i) => i.poste !== 'retour' && !i.poste_exclu); const dehors = ouvertesAdmission(l).filter((i) => attendDehors(i) && i.poste !== 'retour' && !i.poste_exclu); const pourPaul = l.filter((i) => i.statut !== 'close' && i.arret?.attend === 'paul'); /* v2.9 */ const poste = l.filter(auPoste); const retours = l.filter((i) => i.poste === 'retour');
+  const exclus = l.filter((i) => i.poste_exclu && i.statut !== 'close'); const travail = actifsAdmission(l).filter((i) => i.poste !== 'retour' && !i.poste_exclu); const dehors = ouvertesAdmission(l).filter((i) => attendDehors(i) && i.poste !== 'retour' && !i.poste_exclu); const pourResponsable = l.filter((i) => i.statut !== 'close' && i.arret?.attend === 'paul'); /* v2.9 */ const poste = l.filter(auPoste); const retours = l.filter((i) => i.poste === 'retour');
   const bloquees = l.filter((i) => i.statut === 'bloquee'); const attente = l.filter((i) => i.statut === 'en_attente' && !i.poste_exclu);
   const stE = new Proxy(st, { get: (o, k) => o[k] ?? 'close' }); const gelees = attente.filter((i) => i.arret); const eligibles = attente.filter((i) => !i.arret && admissibilite(cfg, c, i, stE).ok); // v2.8 : admission empilée comprise ; v2.21.1 : une issue arrêtée n’est pas affichée admissible
   const noteBloq = bloquees.length ? ' ; ⛔ ' + bloquees.length + ' bloquée(s) : ' + liste(bloquees) : '';
   const debloquer = l.filter((i) => aDebloquerPoste(cfg, i) && !i.arret); // v2.12.1 : un arrêt posé (cadreur, agents) prime, comme dans $dev point
-  const toiParts = [...(exclus.length ? ['à faire par toi : ' + exclus.slice(0, 2).map((i) => i.linear_id + ' (' + i.poste_exclu + ')').join(', ')] : []), ...(debloquer.length ? ['débloquer le poste pour ' + debloquer.slice(0, 2).map((i) => i.linear_id + ' (' + (i.poste_env_cause || 'voir le retour') + ')').join(', ')] : []), ...(pourPaul.length ? ['décider pour ' + pourPaul.slice(0, 3).map((i) => i.linear_id + ' (' + net(i.arret.quoi).slice(0, 90) + ')').join(', ') + (pourPaul.length > 3 ? '…' : '')] : [])]; // v2.9 : ligne d'état honnête
-  const toiPaul = toiParts.length ? toiParts.join(' ; ') : 'rien';
+  const toiParts = [...(exclus.length ? ['à faire par toi : ' + exclus.slice(0, 2).map((i) => i.linear_id + ' (' + i.poste_exclu + ')').join(', ')] : []), ...(debloquer.length ? ['débloquer le poste pour ' + debloquer.slice(0, 2).map((i) => i.linear_id + ' (' + (i.poste_env_cause || 'voir le retour') + ')').join(', ')] : []), ...(pourResponsable.length ? ['décider pour ' + pourResponsable.slice(0, 3).map((i) => i.linear_id + ' (' + net(i.arret.quoi).slice(0, 90) + ')').join(', ') + (pourResponsable.length > 3 ? '…' : '')] : [])]; // v2.9 : ligne d'état honnête
+  const actionResponsable = toiParts.length ? toiParts.join(' ; ') : 'rien';
   const vu = lireJson(path.join(cfg.etat, 'poste', 'vu.json'), null); const posteOccupe = lireTaches(cfg).some((t) => t.statut === 'en_cours'); const posteAbsent = !posteOccupe && (!vu || Date.now() - Date.parse(vu.le) > 3600000);
   let ligne;
   if (c.statut === 'close') ligne = formatLigne('✅', 'campagne close (' + avancement(c).closes + '/' + l.length + ' issues closes)');
@@ -1703,25 +1809,25 @@ export function ligneEtat(cfg, nom) {
   else if (c.statut === 'en_pause') ligne = formatLigne('⏳', 'campagne en pause', '$dev reprendre ' + nom + ' quand tu veux');
   else if (c.livraison_echec) ligne = formatLigne('⛔', 'livraison arrêtée : ' + String(c.livraison_echec.message || '').split('\n')[0], 'lire le journal de livraison, puis décider');
   else if (c.attente_go) ligne = formatLigne('⏸', 'GO attendu avant la livraison', c.hote_livraison === 'local' ? 'donner ton GO, puis $dev livrer ' + nom + ' depuis le poste' : 'donner ton GO dans ce chat');
-  else if (l.length && bloquees.length && l.every((i) => ['close', 'bloquee'].includes(i.statut))) ligne = formatLigne(pourPaul.length ? '⏸' : '⛔', 'toutes les issues restantes sont bloquées : ' + liste(bloquees), toiParts.length ? toiPaul : 'reprendre une issue dans son chat 🔵 DEV'); // v2.9.1
+  else if (l.length && bloquees.length && l.every((i) => ['close', 'bloquee'].includes(i.statut))) ligne = formatLigne(pourResponsable.length ? '⏸' : '⛔', 'toutes les issues restantes sont bloquées : ' + liste(bloquees), toiParts.length ? actionResponsable : 'reprendre une issue dans son chat 🔵 DEV'); // v2.9.1
   else if (travail.length || retours.length || dehors.length) {
     const parts = []; if (travail.length) parts.push(travail.length + ' issue(s) en travail (' + liste(travail, (i) => i.linear_id + ' ' + i.statut) + ')');
     if (dehors.length) parts.push(dehors.length + ' en attente hors agents (' + liste(dehors, (i) => i.linear_id + ' : ' + ATTENTES[i.arret.attend]) + ')');
     if (retours.length) parts.push('retours du poste à vérifier : ' + liste(retours)); if (poste.length) parts.push(poste.length + ' au poste Windows (' + liste(poste) + ')');
-    ligne = formatLigne(travail.length || retours.length ? '▶' : pourPaul.length ? '⏸' : '⏳', parts.join(' ; ') + noteBloq + ' ; reprise automatique au prochain réveil', toiPaul);
-  } else if (poste.length) ligne = formatLigne('⏳', 'retour du poste Windows attendu pour ' + liste(poste) + noteBloq, posteAbsent ? 'ouvrir ta session sur le poste pour que la passerelle relève la file' : toiPaul);
-  else if (eligibles.length) ligne = formatLigne('▶', 'admission de ' + liste(eligibles) + ' au prochain réveil' + noteBloq, toiPaul);
-  else if (attente.length) ligne = formatLigne(pourPaul.length ? '⏸' : '⏳', attente.length + ' issue(s) attendent leurs dépendances' + noteBloq, toiParts.length ? toiPaul : bloquees.length ? 'reprendre les issues bloquées pour débloquer la suite' : toiPaul); // v2.9.1 : ce que Paul doit faire prime
-  else if (exclus.length) ligne = formatLigne('⏸', 'il ne reste que ta part : ' + liste(exclus) + noteBloq, toiPaul);
+    ligne = formatLigne(travail.length || retours.length ? '▶' : pourResponsable.length ? '⏸' : '⏳', parts.join(' ; ') + noteBloq + ' ; reprise automatique au prochain réveil', actionResponsable);
+  } else if (poste.length) ligne = formatLigne('⏳', 'retour du poste Windows attendu pour ' + liste(poste) + noteBloq, posteAbsent ? 'ouvrir ta session sur le poste pour que la passerelle relève la file' : actionResponsable);
+  else if (eligibles.length) ligne = formatLigne('▶', 'admission de ' + liste(eligibles) + ' au prochain réveil' + noteBloq, actionResponsable);
+  else if (attente.length) ligne = formatLigne(pourResponsable.length ? '⏸' : '⏳', attente.length + ' issue(s) attendent leurs dépendances' + noteBloq, toiParts.length ? actionResponsable : bloquees.length ? 'reprendre les issues bloquées pour débloquer la suite' : actionResponsable); // v2.9.1 : ce que le responsable doit faire prime
+  else if (exclus.length) ligne = formatLigne('⏸', 'il ne reste que ta part : ' + liste(exclus) + noteBloq, actionResponsable);
   else ligne = formatLigne('✅', 'toutes les issues sont closes', '$dev cloture ' + nom);
   // v2.10 : bloc d'état (Toi en premier) et dernière ligne courte ; l'ancienne ligne reste dans « detail ».
   const MOTS = { preflight: 'démarrage', en_cours: 'dev', revue: 'revue', recette: 'recette', fusionnee: 'à recetter' };
   const six = (x, f) => x.slice(0, 6).map(f).join(' · ') + (x.length > 6 ? ' · +' + (x.length - 6) : '');
   const ret = retenues(cfg, c); const deb = (id) => (ret[id] ? ' → débloque ' + ret[id] + ' issue(s)' : '');
-  const ex = etatExecutant(cfg, nom).filter((x) => x.statut === 'en_attente' || (x.le && Date.now() - Date.parse(x.le) < 86400000)); const exKo = ex.filter((x) => x.statut === 'refus' && /aucun mandat/i.test(x.message || '') && !ex.some((y) => y.issue === x.issue && y.type === x.type && y.statut === 'fait' && String(y.le) > String(x.le))); // v2.15.2 : seul un mandat manquant revient à Paul ; les autres échecs restent dans 🛠 Exécutant
+  const ex = etatExecutant(cfg, nom).filter((x) => x.statut === 'en_attente' || (x.le && Date.now() - Date.parse(x.le) < 86400000)); const exKo = ex.filter((x) => x.statut === 'refus' && /aucun mandat/i.test(x.message || '') && !ex.some((y) => y.issue === x.issue && y.type === x.type && y.statut === 'fait' && String(y.le) > String(x.le))); // v2.15.2 : seul un mandat manquant revient au responsable ; les autres échecs restent dans 🛠 Exécutant
   const court = (s, n = 110) => { s = net(s).replace(/\.$/, ''); if (s.length <= n) return s; const t = s.slice(0, n); return t.slice(0, Math.max(40, t.lastIndexOf(' '))) + '…'; };
   const toi = [...(c.statut === 'brouillon' ? ['valider le contrat, puis $dev campagne lancer ' + nom] : []), ...(c.attente_go ? [c.hote_livraison === 'local' ? 'donner ton GO, puis $dev livrer ' + nom + ' depuis le poste' : 'donner ton GO dans ce chat'] : []), ...(c.livraison_echec ? ['lire le journal de livraison, puis décider'] : []),
-    ...pourPaul.map((i) => i.linear_id + ' · ' + court(i.arret.quoi, 160) + deb(i.linear_id)),
+    ...pourResponsable.map((i) => i.linear_id + ' · ' + court(i.arret.quoi, 160) + deb(i.linear_id)),
     ...exclus.map((i) => i.linear_id + ' · ' + court(i.poste_exclu, 160) + deb(i.linear_id)),
     ...debloquer.map((i) => i.linear_id + ' · débloquer le poste Windows : ' + court(i.poste_env_cause || 'voir le retour du poste', 80) + deb(i.linear_id)),
     ...(poste.length && posteAbsent && !travail.length ? ['ouvrir ta session sur le poste pour que la passerelle relève la file (' + liste(poste) + ')'] : []),
@@ -1747,17 +1853,18 @@ export const ATTENTES = { paul: 'Toi', agents: 'agents', poste: 'poste', env: 'e
 const STATUTS_ARRET = ['bloquee', 'revue', 'recette', 'en_attente', 'fusionnee', 'preflight', 'en_cours'];
 function verifierArret(statut, attend, quoi) {
   if (!ATTENTES[attend]) refuser('ATTENTE INCONNUE', String(attend) + ' (liste fermée : ' + Object.keys(ATTENTES).join(', ') + ')');
-  if (!net(quoi) || quoi === true) refuser('CAUSE ABSENTE', 'usage : --attend ' + attend + ' --quoi "<cause courte ; pour Paul, l\'action exacte et la réponse proposée>"');
+  if (!net(quoi) || quoi === true) refuser('CAUSE ABSENTE', 'usage : --attend ' + attend + ' --quoi "<cause courte ; pour le responsable, l\'action exacte et la réponse proposée>"');
   if (statut && !STATUTS_ARRET.includes(statut)) refuser('STATUT SANS ARRÊT', statut + ' : --attend s\'emploie avec ' + STATUTS_ARRET.join(', '));
 }
 // Qualifie un arrêt sans changer le statut (ni solder un retour du poste).
 export function qualifierArret(cfg, nom, id, { attend, quoi, lever = false, irreversible = null } = {}) {
+  if (attend === 'responsable') attend = 'paul';
   return modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id);
     if (lever) { delete i.arret; return { campagne: nom, issue: id, statut: i.statut, arret: null }; }
     verifierArret(i.statut, attend, quoi); if (attend === 'paul') verifierCadreur(cfg, nom, id, irreversible); i.arret = { attend, quoi: net(quoi).slice(0, 240), le: new Date().toISOString(), ...(attend === 'paul' && irreversible && irreversible !== true ? { irreversible: net(irreversible).slice(0, 160) } : {}) };
     return { campagne: nom, issue: id, statut: i.statut, arret: i.arret }; });
 }
-// v2.9 : pas d'attente de Paul sans conclusion d'un cadreur de déblocage au journal (sauf action irréversible ou root)
+// v2.9 : pas d'attente du responsable sans conclusion d'un cadreur de déblocage au journal (sauf action irréversible ou root)
 export function conclusionCadreur(cfg, nom, id) {
   const f = path.join(dossierCampagnes(cfg), nom + '.decisions.md'); if (!fs.existsSync(f)) return null;
   const textes = fs.readFileSync(f, 'utf8').split('\n').filter((x) => x.includes(' · ' + id + ' · ')).map((x) => x.slice(2).replace(/^\S+ · \S+ · /, ''));
@@ -1766,7 +1873,7 @@ export function conclusionCadreur(cfg, nom, id) {
 function verifierCadreur(cfg, nom, id, irreversible) {
   if (cfg.workflow_autonome === true) return;
   if (irreversible && irreversible !== true && net(irreversible)) return;
-  if (!conclusionCadreur(cfg, nom, id)) refuser('CADREUR REQUIS', id + ' : avant d’attendre Paul, ouvre un cadreur de déblocage (pilote.mjs lancer cadrage deblocage-' + id + ' --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin) et attends sa conclusion au journal (« Conclusion du cadreur : … ») ; l’issue reste en_attente --attend agents pendant le cadrage. Motif réservé à Paul d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>".');
+  if (!conclusionCadreur(cfg, nom, id)) refuser('CADREUR REQUIS', id + ' : avant d’attendre le responsable, ouvre un cadreur de déblocage (pilote.mjs lancer cadrage deblocage-' + id + ' --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin) et attends sa conclusion au journal (« Conclusion du cadreur : … ») ; l’issue reste en_attente --attend agents pendant le cadrage. Motif réservé au responsable d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>".');
 }
 // v2.9 : le réveil lance lui-même les cadreurs quand la campagne n'a pas bougé depuis reveil.cadreur_apres_min (120 min).
 export async function cadreursAuto(cfg, c, { maintenant = new Date(), lanceur = lancerCommande } = {}) {
@@ -1777,13 +1884,13 @@ export async function cadreursAuto(cfg, c, { maintenant = new Date(), lanceur = 
   const enCours = l.filter((i) => i.statut !== 'close' && i.cadreur && maintenant - Date.parse(i.cadreur.le) < 6 * 3600000 && !conclusionCadreur(cfg, c.id, i.linear_id)).length;
   const cible = (i) => { if (i.statut === 'close' || auPoste(i) || i.poste_exclu || i.arret?.irreversible || ['poste', 'agents'].includes(i.arret?.attend)) return false;
     if (i.cadreur && Date.parse(i.cadreur.le) >= Date.parse(c.immobile.depuis)) return false;
-    if (i.arret?.attend === 'paul' && conclu(i)) return false; // attend vraiment Paul, après cadrage
+    if (i.arret?.attend === 'paul' && conclu(i)) return false; // attend vraiment le responsable, après cadrage
     return ACTIFS_ISSUE.includes(i.statut) || i.statut === 'bloquee' || ['paul', 'env'].includes(i.arret?.attend); };
   const choix = l.filter(cible).sort((a, b) => (ret[b.linear_id] || 0) - (ret[a.linear_id] || 0)).slice(0, Math.max(0, max - enCours));
   if (!choix.length) return null;
   const lances = [];
   for (const i of choix) { const id = i.linear_id;
-    const fiche = ['Cadreur de déblocage lancé par le réveil (v2.9) : la campagne ' + c.id + ' n’a pas bougé depuis ' + Math.round(immobileMin) + ' min.', 'Issue : ' + id + ' (' + (i.titre || '') + '), statut ' + i.statut + (i.arret ? ', arrêt ' + i.arret.attend + ' : ' + i.arret.quoi : '') + '.', 'Dernière ligne au journal : ' + (derniereDecision(cfg, c.id, id) || 'aucune') + '.', 'Contexte : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + ' ; journal ' + path.join(dossierCampagnes(cfg), c.id + '.decisions.md') + '.', 'Mandat de Paul (20/11) : tu décides par défaut (« à confirmer »), tu publies au besoin une issue corrective (pilote.mjs campagne ajouter).', 'Conclusion obligatoire : node ' + RACINE + '/scripts/pilote.mjs decision ' + c.id + ' ' + id + ' "Conclusion du cadreur : <décision et suite> ; réservé à Paul : oui|non".', 'Réservé à Paul seulement pour une action irréversible, root ou hors mandat, avec la réponse proposée.'].join('\n');
+    const fiche = ['Cadreur de déblocage lancé par le réveil (v2.9) : la campagne ' + c.id + ' n’a pas bougé depuis ' + Math.round(immobileMin) + ' min.', 'Issue : ' + id + ' (' + (i.titre || '') + '), statut ' + i.statut + (i.arret ? ', arrêt ' + i.arret.attend + ' : ' + i.arret.quoi : '') + '.', 'Dernière ligne au journal : ' + (derniereDecision(cfg, c.id, id) || 'aucune') + '.', 'Contexte : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + ' ; journal ' + path.join(dossierCampagnes(cfg), c.id + '.decisions.md') + '.', 'Dans les limites du mandat validé : tu décides et publies, si le mandat le permet, une issue corrective (pilote.mjs campagne ajouter).', 'Conclusion obligatoire : node ' + RACINE + '/scripts/pilote.mjs decision ' + c.id + ' ' + id + ' "Conclusion du cadreur : <décision et suite> ; réservé au responsable : oui|non".', 'Réservé au responsable seulement pour une action irréversible, root ou hors mandat, avec la réponse proposée.'].join('\n');
     try { const r = await lanceur(cfg, { commande: 'cadrage', args: ['deblocage-' + id], depuisRole: 'AUTO', projet: i.projet || c.projet, nouveau: true, fiche });
       const chat = r.chat || r.registre || null; modifierCampagne(cfg, c.id, (cc) => { trouverIssue(cc, id).cadreur = { le: maintenant.toISOString(), chat, action: r.action }; });
       decision(cfg, c.id, id, 'Cadreur de déblocage lancé par le réveil (v2.9) : campagne immobile depuis ' + Math.round(immobileMin) + ' min ; ' + (r.action === 'ouvrir' ? 'cadreur déjà ouvert ' : 'chat ') + (chat || r.action) + '.'); lances.push({ issue: id, action: r.action, chat });
@@ -1797,7 +1904,7 @@ function derniereDecision(cfg, nom, id) {
 }
 const mediane = (v) => { const s = [...v].sort((a, b) => a - b); const n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
 const demiHeure = (h) => Math.max(0.5, Math.round(h * 2) / 2);
-export function estimerReste(cfg, c, l, attentePaul, maintenant = Date.now()) {
+export function estimerReste(cfg, c, l, attenteResponsable, maintenant = Date.now()) {
   // v2.13.1 : débit réel des 24 dernières heures, sinon médiane divisée par le parallélisme mesuré (plus les places occupées à l'instant du point), avec un plancher de chaîne de dépendances
   const mesurees = l.filter((i) => i.admise_le && i.close_le && Date.parse(i.close_le) > Date.parse(i.admise_le));
   const durees = mesurees.map((i) => (Date.parse(i.close_le) - Date.parse(i.admise_le)) / 3600000);
@@ -1815,7 +1922,7 @@ export function estimerReste(cfg, c, l, attentePaul, maintenant = Date.now()) {
   else base = 'aucune clôture mesurée';
   const mesures = Math.max(durees.length, closes);
   const auPosteI = (i) => !!(i.poste_requis || i.poste || i.arret?.attend === 'poste'); // v2.20.1 : livraison ou recette au poste, hors temps d’agents
-  const tout = l.filter((i) => i.statut !== 'close'); const au_poste = tout.filter(auPosteI).map((i) => i.linear_id); const reste = tout.filter((i) => !auPosteI(i)); const sansToi = reste.filter((i) => !attentePaul.has(i.linear_id));
+  const tout = l.filter((i) => i.statut !== 'close'); const au_poste = tout.filter(auPosteI).map((i) => i.linear_id); const reste = tout.filter((i) => !auPosteI(i)); const sansToi = reste.filter((i) => !attenteResponsable.has(i.linear_id));
   const profondeur = (ens) => { const ids = new Set(ens.map((i) => i.linear_id)); const par_id = new Map(ens.map((i) => [i.linear_id, i])); const memo = new Map(); const pile = new Set();
     const p = (id) => { if (memo.has(id)) return memo.get(id); if (pile.has(id)) return 0; pile.add(id); const d = 1 + Math.max(0, ...((par_id.get(id)?.blocked_by) || []).filter((b) => ids.has(b)).map(p)); pile.delete(id); memo.set(id, d); return d; };
     return Math.max(0, ...ens.map((i) => p(i.linear_id))); };
@@ -1838,7 +1945,8 @@ export function rendrePoint(p) {
     L.push('', '🤖 **Les agents s’en chargent seuls** (' + seuls.length + ')');
     if (seuls.length) { L.push('', '| Issue | Campagne | Attend | Cause |', '|---|---|---|---|'); for (const a of seuls) L.push('| ' + a.issue + ' | ' + a.campagne + ' | ' + ({ poste: 'poste Windows', a_qualifier: 'à qualifier', agents: 'agents' }[a.attend] || a.qui) + ' | ' + court(a.quoi, 110) + ' |'); }
   }
-  L.push('', '**Ce que tu dois faire**', ''); if (!p.actions_paul.length) L.push('Rien.'); else p.actions_paul.forEach((a, k) => L.push((k + 1) + '. ' + a.action + ' — débloque ' + a.debloque + ' issue(s) (' + a.issues.join(', ') + ')'));
+  const actionsHumaines = p.actions_humaines ?? p.actions_paul ?? [];
+  L.push('', '**Ce que tu dois faire**', ''); if (!actionsHumaines.length) L.push('Rien.'); else actionsHumaines.forEach((a, k) => L.push((k + 1) + '. ' + a.action + ' — débloque ' + a.debloque + ' issue(s) (' + a.issues.join(', ') + ')'));
   const ab = p.abonnement; if (ab) { const d = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '?'); const v = ab.vitesse_pt_h; L.push('', '**Abonnement** : ' + [ab.anthropic ? 'Anthropic ' + ab.anthropic.pct + ' % de la semaine' + (v !== null && v !== undefined ? ' (+' + String(v).replace('.', ',') + ' pt/h)' : '') + ', remise à zéro ' + d(ab.anthropic.remise) : null, ab.fable_pct !== null && ab.fable_pct !== undefined ? 'Fable ' + ab.fable_pct + ' %' : null, ab.codex ? 'Codex ' + ab.codex.pct + ' %, remise à zéro ' + d(ab.codex.remise) : null, 'fournisseur : ' + (ab.mode === 'auto' ? 'auto → ' + ab.effectif : ab.effectif)].filter(Boolean).join(' · ')); if ((ab.comptes || []).length > 1) L.push('Comptes Anthropic : ' + ab.comptes.map((c) => c.compte + ' ' + c.pct + ' %' + (c.actif ? ' (actif)' : '') + ', remise à zéro ' + d(c.remise)).join(' · ') + (ab.consommer ? ' 🔥 à consommer : compte ' + ab.consommer.compte + ', ' + ab.consommer.reste + ' % libres avant sa remise à zéro dans ' + ab.consommer.heures + ' h' : '') + (ab.conseil ? ' ⚠ le compte ' + ab.conseil.compte + ' se réinitialise dans ' + ab.conseil.heures + ' h avec ' + (100 - ab.conseil.pct) + ' % libres : bascule au prochain relevé (ou pilote.mjs abonnement compte ' + ab.conseil.id + ')' : '')); } // v2.17, v2.19.4
   const r = p.ressources; L.push('', '**Ressources** (' + r.hote + ') : RAM libre ' + r.ram_libre_gio + ' Gio' + (r.disque_libre_gio !== null && r.disque_libre_gio !== undefined ? ' · disque libre ' + r.disque_libre_gio + ' Gio' + (r.disque_seuil_gio && r.disque_libre_gio < r.disque_seuil_gio ? ' ⚠' : '') : '') + (r.volume?.non_alloue_gio !== undefined ? ' (volume : ' + r.volume.non_alloue_gio + ' Gio non alloués' + (r.volume.non_alloue_gio < 15 ? ' ⚠' : '') + (r.volume.sauvegarde && !['success', 'inconnu'].includes(r.volume.sauvegarde.resultat) ? ' ; sauvegarde en échec (' + r.volume.sauvegarde.resultat + ') ⚠' : '') + ')' : '') + ' · charge ' + r.charge_1min + ' pour ' + r.coeurs + ' cœurs' + (r.pression_cpu_60s !== null ? ' · attente CPU ' + r.pression_cpu_60s + ' % sur 60 s' : '') + ' · places : ' + p.campagnes.map((c) => c.campagne + ' ' + c.places.occupees + '/' + c.places.max).join(', '));
   const ar = p.chats_archives_24h || []; if (ar.length) L.push('', '**Chats archivés (24 h)** : ' + ar.length + ' — ' + ar.slice(0, 6).join(' ; ') + (ar.length > 6 ? ' ; …' : ''));
@@ -1860,21 +1968,21 @@ export function point(cfg, noms = [], { maintenant = Date.now() } = {}) {
       else if (auPoste(i)) { attend = 'poste'; quoi = 'recette Windows ' + (i.poste === 'en_cours' ? 'en cours' : 'en file') + ' à la passerelle'; }
       else if (i.statut === 'bloquee') { attend = 'a_qualifier'; quoi = derniereDecision(cfg, c.id, i.linear_id) || 'aucune ligne au journal'; }
       if (attend) arrets.push({ issue: i.linear_id, statut: i.statut, attend, qui: ATTENTES[attend] || 'à qualifier', quoi, retient: dependants(i.linear_id) }); }
-    const attentePaul = new Set();
-    for (const a of arrets.filter((x) => x.attend === 'paul')) { attentePaul.add(a.issue); a.retient.forEach((d) => attentePaul.add(d));
+    const attenteResponsable = new Set();
+    for (const a of arrets.filter((x) => x.attend === 'paul')) { attenteResponsable.add(a.issue); a.retient.forEach((d) => attenteResponsable.add(d));
       const cle = net(a.quoi).toLowerCase(); const ex = actions.get(cle) || { action: net(a.quoi), issues: [], retenues: new Set(), campagnes: new Set() };
       ex.issues.push(a.issue); ex.retenues.add(a.issue); a.retient.forEach((d) => ex.retenues.add(d)); ex.campagnes.add(c.id); actions.set(cle, ex); }
     const closes24 = l.filter((i) => i.close_le && maintenant - Date.parse(i.close_le) < 86400000).length;
     campagnes.push({ campagne: c.id, mode: c.mode, statut: c.statut, ...avancement(c), reste: l.filter((i) => i.statut !== 'close').length, par_statut: par, closes_24h: closes24,
-      places: { occupees: actifsAdmission(l, null, !!c.voie_recette?.chat).length, max: cfg.admission?.dev_max || 4, ouvertes: ouvertesAdmission(l, null, !!c.voie_recette?.chat).length, ouvertes_max: ouvertesMax(cfg) }, arrets, estimation: estimerReste(cfg, c, l, attentePaul, maintenant), ...(({ ligne, bloc }) => ({ ligne_etat: ligne, bloc }))(ligneEtat(cfg, c.id)) }); // v2.10
+      places: { occupees: actifsAdmission(l, null, !!c.voie_recette?.chat).length, max: cfg.admission?.dev_max || 4, ouvertes: ouvertesAdmission(l, null, !!c.voie_recette?.chat).length, ouvertes_max: ouvertesMax(cfg) }, arrets, estimation: estimerReste(cfg, c, l, attenteResponsable, maintenant), ...(({ ligne, bloc }) => ({ ligne_etat: ligne, bloc }))(ligneEtat(cfg, c.id)) }); // v2.10
   }
-  const actions_paul = [...actions.values()].map((x) => ({ action: x.action, issues: x.issues, debloque: x.retenues.size, campagnes: [...x.campagnes] })).sort((a, b) => b.debloque - a.debloque);
+  const actionsHumaines = [...actions.values()].map((x) => ({ action: x.action, issues: x.issues, debloque: x.retenues.size, campagnes: [...x.campagnes] })).sort((a, b) => b.debloque - a.debloque);
   const ressources = { hote: cfg.hote, disque_libre_gio: libreGio(os.homedir()), disque_seuil_gio: configNettoyage(cfg).seuil_libre_gio, volume: cfg.etat ? lireJson(path.join(cfg.etat, 'executant', 'btrfs.json'), null) : null, ram_libre_gio: Math.round(os.freemem() / 2 ** 30 * 10) / 10, charge_1min: Math.round(os.loadavg()[0] * 10) / 10, coeurs: os.cpus().length, pression_cpu_60s: pressionCpu(cfg) };
   const n = campagnes.length; const qualifier = campagnes.flatMap((c) => c.arrets.filter((a) => a.attend === 'a_qualifier').map((a) => a.issue));
-  const toi = actions_paul.slice(0, 2).map((a) => a.action + ' (' + a.issues.join(', ') + ')').join(' ; ') + (actions_paul.length > 2 ? ' ; et ' + (actions_paul.length - 2) + ' autre(s) action(s)' : '');
-  const ligne_etat = actions_paul.length ? formatLigne('⏸', 'point de ' + n + ' campagne(s) fait' + (qualifier.length ? ', ' + qualifier.length + ' blocage(s) à qualifier' : ''), toi) : formatLigne('✅', 'point de ' + n + ' campagne(s) fait, rien ne t’attend' + (qualifier.length ? ' ; ' + qualifier.length + ' blocage(s) à qualifier par les orchestrateurs' : ''), 'rien');
+  const toi = actionsHumaines.slice(0, 2).map((a) => a.action + ' (' + a.issues.join(', ') + ')').join(' ; ') + (actionsHumaines.length > 2 ? ' ; et ' + (actionsHumaines.length - 2) + ' autre(s) action(s)' : '');
+  const ligne_etat = actionsHumaines.length ? formatLigne('⏸', 'point de ' + n + ' campagne(s) fait' + (qualifier.length ? ', ' + qualifier.length + ' blocage(s) à qualifier' : ''), toi) : formatLigne('✅', 'point de ' + n + ' campagne(s) fait, rien ne t’attend' + (qualifier.length ? ' ; ' + qualifier.length + ' blocage(s) à qualifier par les orchestrateurs' : ''), 'rien');
   try { releverAbonnement(cfg, { maintenant }); } catch {}
-  const p = { genere_le: new Date(maintenant).toISOString(), campagnes, actions_paul, ressources, abonnement: resumeAbonnement(cfg, maintenant), chats_archives_24h: chatsArchives24h(cfg, maintenant), ligne_etat, consigne: 'Recopie intégralement le champ rendu, y compris quand il finit par ⏸ À TOI. Toutes les rubriques du point restent visibles.' };
+  const p = { genere_le: new Date(maintenant).toISOString(), campagnes, actions_humaines: actionsHumaines, actions_paul: actionsHumaines, ressources, abonnement: resumeAbonnement(cfg, maintenant), chats_archives_24h: chatsArchives24h(cfg, maintenant), ligne_etat, consigne: 'Recopie intégralement le champ rendu, y compris quand il finit par ⏸ À TOI. Toutes les rubriques du point restent visibles.' };
   return { ...p, rendu: rendrePoint(p) };
 }
 
@@ -1895,8 +2003,8 @@ export function posteDeposer(cfg, nom, id, { fiche = '', criticite = null, prior
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['poste', 'deposer', nom, id, '--fiche-stdin', '--priorite', String(priorite), ...(criticite ? ['--criticite', criticite] : []), ...(reglages.length ? ['--reglages', reglages.join(';')] : []), ...(forcer ? ['--forcer'] : []), ...(changement ? ['--changement', changement] : [])], fiche);
   if (!String(fiche).trim()) refuser('FICHE ABSENTE', 'la fiche de délégation est obligatoire (--fiche <f> ou --fiche-stdin) : SHA, étapes, attendu, critères');
   const c = lireCampagne(cfg, nom); const i = trouverIssue(c, id);
-  if (cfg.workflow_autonome !== true && !forcer && (i.poste_env_echecs || 0) >= maxEchecsEnv(cfg)) refuser('POSTE À DÉBLOQUER', id + ' : ' + i.poste_env_echecs + ' échecs d’environnement au poste (dernière cause : ' + (i.poste_env_cause || 'voir le retour') + ') ; redépôt seulement après l’action de Paul, avec --forcer');
-  if (i.poste_exclu && !forcer) refuser('POSTE EXCLU', id + ' a été retirée de la passerelle : ' + i.poste_exclu + ' (nouveau dépôt seulement sur instruction de Paul : --forcer)');
+  if (cfg.workflow_autonome !== true && !forcer && (i.poste_env_echecs || 0) >= maxEchecsEnv(cfg)) refuser('POSTE À DÉBLOQUER', id + ' : ' + i.poste_env_echecs + ' échecs d’environnement au poste (dernière cause : ' + (i.poste_env_cause || 'voir le retour') + ') ; redépôt seulement après l’action du responsable, avec --forcer');
+  if (i.poste_exclu && !forcer) refuser('POSTE EXCLU', id + ' a été retirée de la passerelle : ' + i.poste_exclu + ' (nouveau dépôt seulement sur instruction du responsable : --forcer)');
   if (lireTaches(cfg).some((t) => t.campagne === nom && t.issue === id && ['en_file', 'en_cours'].includes(t.statut))) refuser('TÂCHE DÉJÀ EN FILE', id + ' attend déjà le poste');
   if (cfg.workflow_autonome !== true && i.poste_env_diagnostic_requis && net(changement).length < 20) refuser('DIAGNOSTIC REQUIS', id + ' : préciser avec --changement le diagnostic et le changement vérifié avant redépôt (20 caractères au moins).');
   const maintenant = new Date().toISOString();
@@ -1956,8 +2064,8 @@ export function posteRetirer(cfg, cible, { motif = '', campagne = null } = {}) {
   verrou(cfg, () => { t = lireJson(dossierPoste(cfg, 'file', t.id + '.json'), t); if (t.statut !== 'en_file') refuser('TÂCHE NON RETIRABLE', t.id + ' est ' + t.statut); Object.assign(t, { statut: 'retiree', retiree_le: le, motif: net(motif) }); t.historique.push({ le, action: 'retirée : ' + net(motif) }); ecrireTache(cfg, t); });
   marquerIssuePoste(cfg, t, null);
   modifierCampagne(cfg, t.campagne, (c) => { trouverIssue(c, t.issue).poste_exclu = net(motif); });
-  decision(cfg, t.campagne, t.issue, 'Retirée de la passerelle poste par Paul (via 🏛 ARCHI) : ' + net(motif) + '. Ne pas la redéposer au poste ni l’admettre : elle attend Paul.');
-  return { tache: t.id, issue: t.issue, campagne: t.campagne, statut: 'retiree', motif: net(motif), regle: 'issue exclue de la passerelle et de l’admission ; nouveau dépôt seulement avec --forcer, sur instruction de Paul' };
+  decision(cfg, t.campagne, t.issue, 'Retirée de la passerelle poste par le responsable (via 🏛 ARCHI) : ' + net(motif) + '. Ne pas la redéposer au poste ni l’admettre : elle attend le responsable.');
+  return { tache: t.id, issue: t.issue, campagne: t.campagne, statut: 'retiree', motif: net(motif), regle: 'issue exclue de la passerelle et de l’admission ; nouveau dépôt seulement avec --forcer, sur instruction du responsable' };
 }
 // ---------- v2.19 : mains du poste : commandes à la demande depuis atelier (poste demander, écoute permanente du poste) ----------
 const GARDES_COMMANDE = [[/\b(1password|bitwarden|keepass(xc)?|lastpass|lpass|dashlane|keeper|cmdkey|vaultcmd)\b|\bop\s+(read|item|signin|run|inject)\b|\bbw\s+(get|unlock|login|list|sync)\b|Get-StoredCredential|CredentialManager/i, 'gestionnaire de mots de passe : interdit (AGENTS.md du poste)']];
@@ -1967,7 +2075,7 @@ export function posteConnecte(cfg, maintenant = Date.now()) { const e = lireJson
 function verifierCommande(shell, texte) { for (const [re, m] of [...GARDES_COMMANDE, ...(shell === 'powershell' ? GARDES_POWERSHELL : [])]) if (re.test(texte)) refuser('COMMANDE REFUSÉE', m); }
 export function reglePoste(cfg) {
   const p = cfg.pilote_atelier || cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs');
-  return 'Mains du poste (v2.19) : une commande à jouer hors atelier (sur le poste Windows de Paul, ou sur un serveur que seul le poste joint par ses alias SSH, comme deployeur-web) ne se demande JAMAIS à Paul : node ' + p + ' poste demander --shell ssh:<alias>|powershell --objet "<quoi>" --attendre 300 --script-stdin (script complet sur l’entrée standard, sudo -n permis ; réponse : code, sortie, erreurs), ou --agent --fiche-stdin pour une tâche qui demande du jugement (session de développement sur le poste). Poste non connecté : la demande attend sa connexion ; relis-la par poste resultat <tâche> et termine ton tour en ⏳ EN ATTENTE, sans rien demander à Paul. Restent à Paul : une action irréversible sans son GO, un secret à saisir, un geste physique.';
+  return 'Mains du poste (v2.19) : une commande à jouer hors atelier (sur le poste Windows configuré, ou sur un serveur autorisé accessible par les alias SSH du poste) ne se demande JAMAIS au responsable : node ' + p + ' poste demander --shell ssh:<alias>|powershell --objet "<quoi>" --attendre 300 --script-stdin (script complet sur l’entrée standard, dans les limites des droits accordés ; réponse : code, sortie, erreurs), ou --agent --fiche-stdin pour une tâche qui demande du jugement (session de développement sur le poste). Poste non connecté : la demande attend sa connexion ; relis-la par poste resultat <tâche> et termine ton tour en ⏳ EN ATTENTE, sans rien demander au responsable. Restent au responsable : une action irréversible sans son GO, un secret à saisir, un geste physique.';
 }
 export function posteDemander(cfg, { script = '', shell = 'powershell', agent = false, objet = '', demandeur = null, attendreS = 0, delaiS = 300, maintenant = new Date() } = {}) {
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['poste', 'demander', ...(agent ? ['--agent'] : ['--shell', shell]), '--objet', objet || 'commande', '--attendre', String(attendreS), '--delai', String(delaiS), ...(demandeur ? ['--demandeur', demandeur] : []), '--script-stdin'], script, (Number(attendreS) + 60) * 1000);
@@ -1982,7 +2090,7 @@ export function posteDemander(cfg, { script = '', shell = 'powershell', agent = 
 export function posteResultat(cfg, tid) {
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['poste', 'resultat', tid]);
   const t = lireJson(dossierPoste(cfg, 'file', tid + '.json'), null); if (!t || t.type !== 'commande') refuser('TÂCHE INCONNUE', String(tid)); const base = { tache: tid, objet: t.objet, statut: t.statut };
-  if (t.statut !== 'rendu') { const p = posteConnecte(cfg); return { ...base, ...p, message: t.statut === 'en_cours' ? 'en cours sur ' + t.poste + ' depuis ' + t.pris_le : p.connecte ? 'le poste écoute : prise imminente' : 'poste non connecté : la demande attend sa connexion (ne pas la confier à Paul)', suite: 'pilote.mjs poste resultat ' + tid }; }
+  if (t.statut !== 'rendu') { const p = posteConnecte(cfg); return { ...base, ...p, message: t.statut === 'en_cours' ? 'en cours sur ' + t.poste + ' depuis ' + t.pris_le : p.connecte ? 'le poste écoute : prise imminente' : 'poste non connecté : la demande attend sa connexion (ne pas la confier au responsable)', suite: 'pilote.mjs poste resultat ' + tid }; }
   const r = lireJson(path.join(dossierPoste(cfg, 'retours', tid), 'resultat.json'), {}); return { ...base, resultat: t.resultat, code: r.code ?? null, duree_s: r.duree_s ?? null, sortie: r.sortie ?? '', erreurs: r.erreurs ?? '', retour: dossierPoste(cfg, 'retours', tid) };
 }
 export function posteAttendreCommande(cfg, { poste = 'poste', dureeS = 80 } = {}) {
@@ -2004,12 +2112,20 @@ export function posteRendreCommande(cfg, tid, r = {}) {
   const depot = dossierPoste(cfg, 'retours', tid); fs.mkdirSync(depot, { recursive: true }); ecrireJson(path.join(depot, 'resultat.json'), { resultat, code: r.code ?? null, duree_s: r.duree_s ?? null, sortie: coupe(r.sortie), erreurs: coupe(r.erreurs) });
   return { tache: tid, resultat };
 }
+function consignePosteLocal(cfg) {
+  return [
+    'Respecte le profil local et le mandat de la tâche pour les répertoires, les périphériques et les réglages Windows.',
+    cfg.worktrees && 'Répertoire de worktrees configuré : ' + cfg.worktrees + '.',
+    cfg.garde_disque_gio && 'Espace libre minimal sur le volume de ' + cfg.etat + ' : ' + cfg.garde_disque_gio + ' Gio.',
+    'Une impression exige une cible autorisée et disponible. À défaut, suspends le test d’impression. Restaure les réglages modifiés, même en cas d’échec.',
+  ].filter(Boolean).join(' ');
+}
 function consigneCommandeAgent(cfg, t, travail) {
-  return ['Tu es le développeur local du poste Windows de Paul (workflow $dev v' + VERSION + ', mains du poste). Demande ' + t.id + (t.demandeur ? ' du chat ' + t.demandeur : '') + ' : ' + t.objet + '.', '', 'Règles absolues :',
+  return ['Tu es le développeur local du poste Windows configuré (workflow $dev v' + VERSION + ', mains du poste). Demande ' + t.id + (t.demandeur ? ' du chat ' + t.demandeur : '') + ' : ' + t.objet + '.', '', lectureProfil, 'Règles absolues :',
     '- N’ouvre, ne consulte ni n’utilise aucun gestionnaire de mots de passe ; aucun secret, jeton ni mot de passe dans le retour.',
-    '- Suppression : Corbeille uniquement (Microsoft.VisualBasic.FileIO.FileSystem, SendToRecycleBin) ; worktrees et caches sur D:, jamais sur C:.',
-    '- Imprimante : uniquement « Microsoft Print to PDF ». Réglage Windows modifié : restauré à la fin, même après échec.',
-    '- Serveurs (alias SSH du poste) : lecture et actions demandées par la fiche ; une action irréversible (suppression de données, migration, déploiement) seulement si la fiche cite le GO de Paul, sinon arrête-toi et dis-le.',
+    consignePosteLocal(cfg),
+    '- Préserve les fichiers existants. Si un retrait est autorisé, utilise la Corbeille.',
+    '- Serveurs (alias SSH du poste) : lecture et actions demandées par la fiche ; une action irréversible (suppression de données, migration, déploiement) seulement si la fiche cite le GO du responsable, sinon arrête-toi et dis-le.',
     '- Pour chaque étape : commande exacte, code de sortie, sortie utile.', '', 'Fiche :', t.script, '', 'Livrables, dans ' + travail + ' :',
     '1. retour.md : 40 lignes au plus : commandes, codes de sortie, sorties utiles, conclusion.', '2. resultat.json : {"resultat":"ok"} si la demande est remplie, {"resultat":"echec"} sinon, {"resultat":"environnement"} si c’est le poste ou un outil.', '', REGLE_LIGNE_ETAT].join('\n');
 }
@@ -2017,7 +2133,7 @@ export function executerCommandePoste(cfg, t) {
   const p = cfg.passerelle || {}; const travail = path.join(p.dossier_travail || path.join(cfg.etat, 'passerelle'), t.id); fs.mkdirSync(travail, { recursive: true }); const debut = Date.now(); const delai = (t.delai_s || 300) * 1000; const duree = () => Math.round((Date.now() - debut) / 1000);
   if (t.mode === 'agent') {
     const r = router(cfg, { tache: 'dev', criticite: 'standard' }); const e = cfg.execution || {}; const sortie = path.join(travail, 'dernier-message.md');
-    const [exe, ...args] = p.commande_test || [cfg.codexExecutable, 'exec', '--skip-git-repo-check', '-s', e.sandbox || 'danger-full-access', '-c', 'approval_policy="' + (e.approvalPolicy || 'never') + '"', '-m', r.catalogue, '-C', travail, '-o', sortie];
+    const [exe, ...args] = p.commande_test || [cfg.codexExecutable, 'exec', '--skip-git-repo-check', '-s', e.sandbox || 'workspace-write', '-c', 'approval_policy="' + (e.approvalPolicy || 'never') + '"', '-m', r.catalogue, '-C', travail, '-o', sortie];
     if (!exe) refuser('CODEX INTROUVABLE', 'codexExecutable manquant dans poste.local.json');
     const x = spawnSync(exe, args, { input: consigneCommandeAgent(cfg, t, travail), encoding: 'utf8', windowsHide: true, cwd: travail, timeout: delai });
     const dernier = fs.existsSync(sortie) ? fs.readFileSync(sortie, 'utf8') : (x.stdout || ''); const ret = fs.existsSync(path.join(travail, 'retour.md')) ? fs.readFileSync(path.join(travail, 'retour.md'), 'utf8') : dernier;
@@ -2053,12 +2169,13 @@ export function posteFile(cfg) {
   return { commandes, en_file: n('en_file').map((t) => t.issue + ' (' + t.campagne + ')'), en_cours: n('en_cours').map((t) => t.issue + ' depuis ' + t.pris_le), bloquees: n('bloque').map((t) => t.issue), retirees: n('retiree').map((t) => t.issue + ' : ' + t.motif), rendues_24h: l.filter((t) => t.statut === 'rendu' && Date.now() - Date.parse(t.rendu_le) < 86400000).map((t) => t.issue + ' : ' + t.resultat), poste_vu_le: vu?.le || null };
 }
 function consignePoste(cfg, t, travail, imprimantePdf = false) {
-  return ['Tu es la session de la passerelle poste du workflow $dev v' + VERSION + ', sur le poste Windows de Paul. Tâche ' + t.id + ' : ' + t.issue + ' (campagne ' + t.campagne + ', projet ' + t.projet + ').', '', 'Règles absolues :',
-    '- N’ouvre, ne consulte ni n’utilise aucun gestionnaire de mots de passe. Aucun secret, jeton, DSN, mot de passe ni donnée RH dans les journaux, le retour ou les preuves : uniquement les données synthétiques des dispositifs.',
+  return ['Tu es la session de la passerelle poste du workflow $dev v' + VERSION + ', sur le poste Windows configuré. Tâche ' + t.id + ' : ' + t.issue + ' (campagne ' + t.campagne + ', projet ' + t.projet + ').', '', lectureProfil, 'Règles absolues :',
+    '- N’ouvre, ne consulte ni n’utilise aucun gestionnaire de mots de passe. Aucun secret, jeton, DSN, mot de passe ni donnée personnelle dans les journaux, le retour ou les preuves : uniquement les données synthétiques des dispositifs.',
     '- Aucune base partagée, aucun serveur cible, aucun déploiement, aucune fusion, aucune clôture d’issue, aucune écriture dans Linear.',
-    '- Worktrees et caches sur D: (' + (cfg.worktrees || 'D:\\worktrees') + '), jamais sur C: ; arrête-toi si C: passe sous ' + (cfg.garde_disque_gio || 2) + ' Gio.',
-    '- Suppression : Corbeille uniquement (Microsoft.VisualBasic.FileIO.FileSystem, SendToRecycleBin).',
-    '- Réglages Windows permis pour cette tâche, toujours restaurés à la fin même en cas d’échec (try/finally), valeur d’origine notée dans le retour : ' + (t.reglages?.length ? t.reglages.join(' ; ') : 'aucun') + '. Imprimante : ' + (imprimantePdf === 'voie' ? 'désigne toujours explicitement « Microsoft Print to PDF » au moment d’imprimer, car l’imprimante par défaut appartient à la relève principale et peut changer pendant ta tâche' : imprimantePdf ? 'la passerelle a déjà mis « Microsoft Print to PDF » par défaut et la restaurera après toi ; ne change pas l’imprimante' : 'uniquement « Microsoft Print to PDF »') + ', jamais une imprimante physique.',
+    consignePosteLocal(cfg),
+    '- Préserve les fichiers existants. Si un retrait est autorisé, utilise la Corbeille.',
+    '- Réglages Windows permis pour cette tâche, toujours restaurés à la fin même en cas d’échec (try/finally), valeur d’origine notée dans le retour : ' + (t.reglages?.length ? t.reglages.join(' ; ') : 'aucun') + '.',
+    cfg.passerelle?.imprimante_pdf === true ? (imprimantePdf === 'voie' ? 'Le réglage par défaut appartient à la relève principale. Pour un test autorisé, désigne explicitement « ' + IMPRIMANTE_PDF + ' ».' : imprimantePdf ? 'Pour le test autorisé, la passerelle a déjà mis « ' + IMPRIMANTE_PDF + ' » par défaut et la restaurera.' : 'La cible PDF configurée est indisponible. Suspends le test d’impression.') : '',
     '- Pour chaque étape : commande exacte, code de sortie, chemin du journal. Une étape en échec : arrête-toi, ne contourne pas le dispositif.', '', 'Fiche de la tâche :', t.fiche, '', 'Livrables, dans ' + travail + ' :',
     '1. preuves\\ : journaux, matrice (JSON, une ligne par critère : ok, non_applicable justifié ou echec), commandes.jsonl.',
     '2. retour.md : 15 lignes au plus : issue, SHA testé, versions des outils, codes de sortie, chemin des preuves, anomalies, verdict proposé (prêt pour clôture, ou bloqué avec la cause), réglages modifiés et restaurés.',
@@ -2067,7 +2184,7 @@ function consignePoste(cfg, t, travail, imprimantePdf = false) {
 }
 function executerTachePoste(cfg, t, travail, imprimantePdf = false) {
   const r = router(cfg, { tache: 'tests', criticite: t.criticite || 'standard' }); const sortie = path.join(travail, 'dernier-message.md'); const e = cfg.execution || {}; const test = cfg.passerelle?.commande_test;
-  const [exe, ...args] = test || [cfg.codexExecutable, 'exec', '--skip-git-repo-check', '-s', e.sandbox || 'danger-full-access', '-c', 'approval_policy="' + (e.approvalPolicy || 'never') + '"', '-m', r.catalogue, '-C', travail, '-o', sortie];
+  const [exe, ...args] = test || [cfg.codexExecutable, 'exec', '--skip-git-repo-check', '-s', e.sandbox || 'workspace-write', '-c', 'approval_policy="' + (e.approvalPolicy || 'never') + '"', '-m', r.catalogue, '-C', travail, '-o', sortie];
   if (!exe) refuser('CODEX INTROUVABLE', 'codexExecutable manquant dans poste.local.json');
   const x = spawnSync(exe, args, { input: consignePoste(cfg, t, travail, imprimantePdf), encoding: 'utf8', stdio: ['pipe', 'ignore', 'ignore'], windowsHide: true, cwd: travail, timeout: (cfg.passerelle?.delai_max_min || 180) * 60000, env: { ...process.env, PASSERELLE_TRAVAIL: travail } });
   return { code: x.status, modele: r.modele, dernier: fs.existsSync(sortie) ? fs.readFileSync(sortie, 'utf8') : (x.stdout || '') };
@@ -2101,7 +2218,7 @@ export async function archiverChatsPoste(cfg, { client = null, maintenant = Date
     let cur = null; const fils = [];
     for (let k = 0; k < 10; k++) { const r = await c.call('thread/list', { limit: 50, ...(cur ? { cursor: cur } : {}) }); fils.push(...(r?.data || [])); cur = r?.nextCursor; if (!cur) break; }
     for (const t of fils) {
-      const titre = String(t.name || ''); if (!ROLE_TRAVAIL.test(titre) || t.status?.type === 'active') continue; // chats libres de Paul, AIDE et ARCHI : jamais
+      const titre = String(t.name || ''); if (!ROLE_TRAVAIL.test(titre) || t.status?.type === 'active') continue; // chats libres du responsable, AIDE et ARCHI : jamais
       const age = (maintenant - Number(t.updatedAt || 0) * 1000) / 3600000;
       const motif = /✅\s*$/u.test(titre) && age >= h ? 'terminé depuis ' + Math.floor(age) + ' h' : (!/⏸/u.test(titre) && age >= inactif ? 'inactif depuis ' + Math.floor(age) + ' h' : null);
       if (!motif) continue;
@@ -2124,7 +2241,7 @@ export async function archiverChatsPosteSiDu(cfg, maintenant = Date.now()) {
 export function posteRelever(cfg) {
   if (cfg.hote !== 'local') refuser('PASSERELLE SUR LE POSTE', 'pilote.mjs poste relever s’exécute sur le poste Windows', 6);
   const p = cfg.passerelle || {}; if (!p.actif) return { action: 'aucune', raison: 'passerelle inactive (poste.local.json : passerelle.actif)' };
-  if (cfg.garde_disque_gio) { try { const s = fs.statfsSync(cfg.etat); if (s.bavail * s.bsize / 2 ** 30 < cfg.garde_disque_gio) return { action: 'aucune', raison: 'C: sous la garde de ' + cfg.garde_disque_gio + ' Gio' }; } catch {} }
+  if (cfg.garde_disque_gio) { try { const s = fs.statfsSync(cfg.etat); if (s.bavail * s.bsize / 2 ** 30 < cfg.garde_disque_gio) return { action: 'aucune', raison: 'volume de ' + cfg.etat + ' sous la garde de ' + cfg.garde_disque_gio + ' Gio' }; } catch {} }
   fs.mkdirSync(cfg.etat, { recursive: true }); const fv = (n) => path.join(cfg.etat, n === 1 ? 'poste-releve.verrou' : 'poste-releve-' + n + '.verrou');
   const V = voiesPoste(cfg); let voie = 1; const occupee = tenirVerrouVoie(fv(1));
   if (occupee) {
@@ -2193,7 +2310,7 @@ async function suivreLigne(cfg, s, chat, info, lu) {
 export function signalementsPoste(cfg, c) {
   const l = issues(c); const out = []; const vu = lireJson(path.join(cfg.etat, 'poste', 'vu.json'), null); const enFile = l.filter((i) => i.poste === 'en_file');
   if (enFile.length && !lireTaches(cfg).some((t) => t.statut === 'en_cours') && (!vu || Date.now() - Date.parse(vu.le) > 86400000)) out.push('poste Windows non vu depuis ' + (vu ? Math.round((Date.now() - Date.parse(vu.le)) / 3600000) + ' h' : 'sa mise en service') + ' : ' + enFile.length + ' tâche(s) en file (' + enFile.map((i) => i.linear_id).join(', ') + ')');
-  for (const i of l.filter((x) => aDebloquerPoste(cfg, x))) out.push('poste à débloquer par Paul : ' + i.linear_id + ' (' + i.poste_env_echecs + ' échecs d’environnement : ' + (i.poste_env_cause || 'voir le retour') + ')');
+  for (const i of l.filter((x) => aDebloquerPoste(cfg, x))) out.push('poste à débloquer par le responsable : ' + i.linear_id + ' (' + i.poste_env_echecs + ' échecs d’environnement : ' + (i.poste_env_cause || 'voir le retour') + ')');
   for (const i of l.filter((x) => x.poste === 'retour' && x.poste_resultat === 'environnement')) out.push('poste : ' + i.linear_id + ' en échec d’environnement (non compté comme essai)');
   return out;
 }
@@ -2213,9 +2330,10 @@ function imprimanteOps(cfg) {
 // Bascule l'imprimante par défaut sur « Microsoft Print to PDF » le temps d'une tâche de la passerelle (AGENTS.md : tests d'impression), puis la restaure.
 export function basculerImprimante(cfg) {
   const etat = { note: null, restauree: null, active: false, restaurer: () => null };
-  if (cfg.passerelle?.imprimante_pdf === false) return etat;
+  if (cfg.passerelle?.imprimante_pdf !== true) return etat;
   const ops = imprimanteOps(cfg); if (!ops) return etat;
   let avant = null; try { avant = ops.lire(); } catch {}
+  if (!avant) { etat.note = 'Imprimante par défaut inconnue, bascule impossible à restaurer.'; return etat; }
   if (!ops.existe(IMPRIMANTE_PDF)) { etat.note = 'Imprimante : « ' + IMPRIMANTE_PDF + ' » absente du poste, défaut inchangé (prérequis manquant).'; return etat; }
   if (avant === IMPRIMANTE_PDF) { etat.note = 'Imprimante : « ' + IMPRIMANTE_PDF + ' » était déjà l’imprimante par défaut.'; etat.active = true; return etat; }
   if (!ops.definir(IMPRIMANTE_PDF)) { etat.note = 'Imprimante : bascule vers « ' + IMPRIMANTE_PDF + ' » refusée par Windows, défaut inchangé.'; return etat; }
@@ -2286,7 +2404,7 @@ function executerBrut(argv, cfg = null) {
       refuser('COMMANDE INCONNUE', 'campagne ' + sous);
     }
     case 'pause': return mettreEnPause(C(), a[0], { economie: !!o.economie }); // v2.20
-    case 'reprendre': return reprendreCampagne(C(), a[0], o.motif && o.motif !== true ? o.motif : 'reprise décidée par Paul'); // v2.20 : l’orchestrateur est relancé aussitôt
+    case 'reprendre': return reprendreCampagne(C(), a[0], o.motif && o.motif !== true ? o.motif : 'reprise décidée par le responsable'); // v2.20 : l’orchestrateur est relancé aussitôt
     case 'statut': return statutIssue(C(), a[0], a[1], a[2], a[3], { attend: o.attend && o.attend !== true ? o.attend : (o.attend === true ? 'inconnue' : null), quoi: o.quoi, sansFusion: o['sans-fusion'] ?? null, irreversible: o.reserve ?? o.irreversible ?? null });
     case 'revue': return revueIssue(C(), a[0], a[1], a[2], { sha: o.sha }); // v2.21
     case 'arret': return qualifierArret(C(), a[0], a[1], { attend: o.attend, quoi: o.quoi, lever: !!o.lever, irreversible: o.reserve ?? o.irreversible ?? null });
@@ -2349,6 +2467,7 @@ function executerBrut(argv, cfg = null) {
     case 'poster': return posterSup(C(), a[0], o['texte-stdin'] ? fs.readFileSync(0, 'utf8') : String(o.texte || ''));
     case 'lancer': return lancerCommande(C(), { commande: a[0], args: a.slice(1), depuisModele: o['depuis-modele'] || null, depuisRole: o['depuis-role'] && o['depuis-role'] !== true ? o['depuis-role'] : null, fiche: o['fiche-stdin'] ? fs.readFileSync(0, 'utf8') : o['fiche-fichier'] ? fs.readFileSync(o['fiche-fichier'], 'utf8') : String(o.fiche || ''), projet: o.projet || null, criticite: o.criticite || null, garder: o.garder || null, nouveau: !!o.nouveau });
     case 'menage': { const rel = (f) => path.isAbsolute(f) ? f : path.join(C().etat, f); const ch = o['chats-fichier'] ? lireJson(rel(o['chats-fichier']), []) : o.chats ? JSON.parse(o.chats) : null; const lin = o['linear-fichier'] ? lireJson(rel(o['linear-fichier']), {}) : {}; if (o['archive-apres-jours'] !== undefined) { C().chats = { ...(C().chats || {}), archive_apres_jours: Number(o['archive-apres-jours']) }; delete C().chats.archive_apres_heures; } if (o['archive-apres-heures'] !== undefined) C().chats = { ...(C().chats || {}), archive_apres_heures: Number(o['archive-apres-heures']) }; if (a[0] === 'appliquer') return appliquerMenage(C(), a[1] || 'surs', { chats: ch, linear: lin }); return analyserMenage(C(), { chats: ch || [], linear: lin }); }
+    case 'clear': { if (a[0] === 'creer') return clearCreerAtelier(C(), a[1], o['fiche-stdin'] ? fs.readFileSync(0, 'utf8') : ''); if (a[0] === 'preparer') return clearPreparer(C(), a[1], a[2]); if (a[0] === 'rattacher') return clearRattacher(C(), a[1], a[2]); if (a[0] === 'archiver') return clearMarquerArchive(C(), a[1], a[2]); if (a[0] === 'recuperer') return clearRecuperer(C()); refuser('COMMANDE INCONNUE', 'usage : pilote.mjs clear creer <ancien> --fiche-stdin ; preparer|rattacher|archiver <ancien> <nouveau> ; recuperer'); }
     case 'chats': return o['deux-hotes'] ? chatsDeuxHotes(C()) : lireRegistreChats(C());
     case 'tableau-campagnes': return campagnesTableau(C()); // 3.4
     case 'tableau': { const r = spawnSync(process.execPath, [path.join(RACINE, 'scripts', 'tableau.mjs'), a[0] || 'servir'], { encoding: 'utf8', windowsHide: true, timeout: 60000 }); if (r.status !== 0) { const m = String(r.stderr || r.stdout || '').trim().split('\n')[0]; const i = m.indexOf(' — '); refuser(i > 0 ? m.slice(0, i) : 'TABLEAU INACTIF', i > 0 ? m.slice(i + 3) : m || 'échec sans message', r.status || 6); } return JSON.parse(r.stdout); } // 3.3 : tableau de bord lecture seule ; sans argument = servir (idempotent) ; processus séparé car tableau.mjs importe le pilote

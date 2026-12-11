@@ -28,7 +28,7 @@ traçable après recette et merge autorisé, ou validation explicite sans diff.
 
 La revue porte sur le diff éventuel de cette issue indépendante ; ne pas
 rejouer les revues des issues déjà fusionnées ni créer une PR globale de milestone.
-Sans changement à livrer, conserver les preuves dans Linear et déclarer
+Sans changement à livrer, conserver les preuves dans le suivi du projet et déclarer
 `PR SANS OBJET — revue sans diff`, sans commit vide ni PR artificielle.
 
 - Gate finale : appliquer les identifiants `final:*` de `PROJECT.md`.
@@ -59,9 +59,9 @@ uniquement les contrôles affectés, selon le verrou de revue de
 
 ## Phase 4 — Clôture validée
 
-Après recette de Paul ou de l’orchestrateur de campagne (recette de Milestone), appliquer `$dev finaliser <ID>` à
+Après la recette prévue par le contrat, appliquer `$dev finaliser <ID>` à
 cette seule issue. Après son merge, ou sa validation explicite sans diff,
-publier le bilan et notifier le cadreur. L’orchestrateur ingère les résultats
+transmettre le bilan par le circuit autorisé. L’orchestrateur ingère les résultats
 globaux et termine le milestone si toutes ses issues et ses critères sont
 validés, sans modifier les bilans des issues précédentes.
 
@@ -75,7 +75,7 @@ validés, sans modifier les bilans des issues précédentes.
 - [ ] La recette dispose de l’environnement et des preuves prévus, ou rend un
       verdict bloqué conforme au cadrage.
 - [ ] Le merge n’est jamais effectué sans autorisation explicite.
-- [ ] `$dev finaliser <ID>` prépare le bilan ; l’ingestion Obsidian suit la fusion vers `main`.
+- [ ] `$dev finaliser <ID>` prépare le bilan ; la capitalisation suit les règles d’`ORGANISATION.md`.
 
 ## Règle de blocage
 

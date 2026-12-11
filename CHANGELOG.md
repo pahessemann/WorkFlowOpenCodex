@@ -1,12 +1,18 @@
 # Changelog du socle public
 
+## 3.7.0 — socle commun et politique d’organisation — 11/12/2026
+
+`WORKFLOW.md` décrit le mandat, la recette et la reprise. Le README guide la rédaction ou la reprise d’une politique privée. Le skill charge le socle et le profil de l’hôte à chaque ouverture et reprise. Une réinstallation préserve le fichier existant.
+
+Le [journal des choix de conception](references/decisions-workflow.md) conserve les repères P1 à P20. Les entrées antérieures retracent les comportements de chaque version. Les règles en vigueur dans une installation figurent dans son `ORGANISATION.md`.
+
 ## 3.6.7 — le lancement d’une campagne ouvre son chat d’orchestration — 03/12/2026
 
 `pilote.mjs campagne lancer` passe la campagne en cours puis ouvre aussitôt son chat d’orchestration s’il n’existe pas, sans jamais en créer un second. Depuis le poste, la commande est jouée sur l’hôte d’exécution. Si l’ouverture échoue, la réponse donne la commande `chat` à relancer.
 
 ## 3.6.6 — garde mémoire et file lourde obligatoire — 03/12/2026
 
-Sous `admission.garde_ram_admission_gio`, le pilote diffère toute admission et le réveil ne relance plus les orchestrateurs. Même en mode autonome et hors campagne, chaque commande lourde (compilation ou tests .NET, build, test ou typecheck d’un dépôt entier, Storybook, navigateur de recette) passe par `pilote.mjs lourde`, qui attend une place libre et assez de mémoire. La compilation .NET se fait sans serveur de compilation (`-p:UseSharedCompilation=false`).
+Sous `admission.garde_ram_admission_gio`, le pilote diffère toute admission et le réveil ne relance plus les orchestrateurs. Même en mode autonome et hors campagne, chaque commande lourde (compilation ou tests .NET, build, test ou typecheck d’un dépôt entier, Storybook, navigateur de recette) passe par `pilote.mjs lourde`, qui attend une place libre et assez de mémoire.
 
 ## 3.6.5 — chats développeur de l’humain et des campagnes — 03/12/2026
 
@@ -26,11 +32,11 @@ Boutons du tableau de bord sous jeton de session : pause et reprise d'une campag
 
 ## 3.2.0-test — GO unique et fusions autonomes — 26/11/2026
 
-L'humain valide une fois au lancement ; les agents fusionnent les travaux couverts par le mandat après tests et revue, y compris dans les campagnes en cours, sans GO par SHA. Le déploiement reste à la main de l'humain, y compris quand une fusion le déclencherait automatiquement.
+Le mandat peut couvrir à la fois le lancement et les fusions après vérification. Le pilote distingue fusion ordinaire et fusion qui déclenche un déploiement.
 
 ## 3.1.0-test — une campagne, un chat autonome — 25/11/2026
 
-En mode autonome, une campagne est un seul chat (modèle le plus capable, effort élevé) qui gère toute la campagne ; un chat développeur ne traite qu'une issue. Le workflow ne sert qu'à l'affichage : le réveil n'admet plus d'issues et ne lance plus de cadreurs pour ces campagnes, et il ne relance pas un chat qui attend l'humain. Version locale et GO explicite sur le SHA avant fusion conservés.
+En mode autonome, une campagne est un seul chat qui gère toute la campagne ; un chat développeur ne traite qu'une issue. Le workflow ne sert qu'à l'affichage : le réveil n'admet plus d'issues et ne lance plus de cadreurs pour ces campagnes, et il ne relance pas un chat qui attend l'humain.
 
 ## 3.0.2-test — déplacer des issues entre campagnes — 25/11/2026
 
@@ -42,15 +48,15 @@ Le réveil admet les issues éligibles dans un processus borné dans le temps ; 
 
 ## Essai autonome — reprises cohérentes — 24/11/2026
 
-Le réveil et la reprise après pause utilisent la même consigne autonome : méthodes libres, API existantes préservées et validation locale de Paul avant fusion.
+Le réveil et la reprise après pause transmettent désormais la même consigne d’exécution.
 
 ## Essai autonome — clarification API — 24/11/2026
 
-Les procédures propres aux dépôts ne sont pas imposées par le workflow. Les API existantes restent inchangées ; les besoins incompatibles passent par un ajout distinct.
+La fiche de travail distingue les contraintes d’API du projet et le mandat de la campagne.
 
 ## Essai — branche workflow-autonome — 24/11/2026
 
-Routage proportionné et suivi des campagnes ; méthodes laissées aux agents. Version locale et GO explicite sur le SHA avant fusion dans la branche principale ; Linear et Obsidian conservés.
+Premiers essais du routage proportionné et du suivi des campagnes autonomes avec les intégrations Linear et Obsidian.
 
 ## 2.23 — 24/11/2026
 
@@ -58,7 +64,7 @@ Passerelle : sortie sans tampon, preuves partielles conservées et diagnostic av
 
 ## 2.22 — 23/11/2026
 
-Projets livrés par l'humain lui-même (`livraison_par_paul` dans `poste.local.json`) : les agents s'arrêtent à la fusion ; livraison, GO et exécutant de livraison sont refusés pour ces projets. 104 évaluations, 93 tests.
+Projets livrés par l'humain lui-même : les agents s'arrêtent à la fusion ; livraison, GO et exécutant de livraison sont refusés pour ces projets. 104 évaluations, 93 tests.
 
 ## 2.21.2 — 23/11/2026
 
@@ -134,7 +140,7 @@ Nouvelle demande possible à l'exécutant de l'hôte : construction de contrôle
 
 ## 2.14.1 — 22/11/2026
 
-Consigne des orchestrateurs : une livraison se demande d'abord à l'exécutant de l'hôte ; seule l'absence de mandat justifie d'attendre l'humain. 97 évaluations, 76 tests.
+La consigne de livraison tient compte du mandat de l’exécutant configuré. 97 évaluations, 76 tests.
 
 ## 2.14 — 22/11/2026
 
@@ -170,15 +176,15 @@ Correctif : la règle de clôture après fusion vérifie la tête réelle du tra
 
 ## 2.10 — 21/11/2026
 
-État de campagne lisible d’un coup d’œil : le script rend un bloc d’une ligne par rubrique (ce que Paul doit faire en premier, puis agents, poste Windows, attentes, issues à venir, bloquées) et une ligne d’état courte ; les orchestrateurs les recopient à l’identique, et `$dev point` affiche le même bloc. 97 évaluations, 70 tests.
+État de campagne lisible d’un coup d’œil : le script rend un bloc d’une ligne par rubrique (l’action attendue en premier, puis agents, poste Windows, attentes, issues à venir, bloquées) et une ligne d’état courte ; les orchestrateurs les recopient à l’identique, et `$dev point` affiche le même bloc. 97 évaluations, 70 tests.
 
 ## 2.9.1 — 21/11/2026
 
-Correctif : quand le reste d’une campagne attend ses dépendances, la ligne d’état affiche l’action attendue de Paul (⏸) au lieu d’un message générique. 97 évaluations, 69 tests.
+Correctif : quand le reste d’une campagne attend ses dépendances, la ligne d’état affiche l’action attendue (⏸) au lieu d’un message générique. 97 évaluations, 69 tests.
 
 ## 2.9 — 21/11/2026
 
-Plus d’attente sans travail. Une issue qui attend Paul, le poste ou l’environnement libère sa place d’admission (le total ouvert reste borné). Une issue ne peut attendre Paul qu’après la conclusion d’un cadreur de déblocage, sauf motif réservé déclaré (`--reserve`). Le réveil lance lui-même les cadreurs quand une campagne n’a pas bougé depuis deux heures. La ligne d’état nomme ce que Paul doit décider. 97 évaluations, 69 tests.
+Plus d’attente sans travail. Une issue qui attend une décision, le poste ou l’environnement libère sa place d’admission (le total ouvert reste borné). Une issue ne peut attendre une décision qu’après la conclusion d’un cadreur de déblocage, sauf motif réservé déclaré (`--reserve`). Le réveil lance lui-même les cadreurs quand une campagne n’a pas bougé depuis deux heures. La ligne d’état nomme la décision attendue. 97 évaluations, 69 tests.
 
 ## 2.8.5 — 21/11/2026
 

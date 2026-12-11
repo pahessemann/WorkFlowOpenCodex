@@ -1,12 +1,56 @@
-<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><title>Workflow autonome — fiche d'essai</title><style>
-@page{size:A4;margin:17mm}body{font:11pt/1.48 'Segoe UI',sans-serif;color:#172335}h1{font-size:24pt;line-height:1.1}h2{font-size:15pt;border-bottom:2px solid #234568;padding-bottom:4px;margin-top:22px}code{background:#eef3f8;padding:2px 4px;border-radius:3px}.box{background:#eef6fa;border-left:4px solid #20799d;padding:10px 14px;margin:14px 0}.page{break-before:page}li{margin:8px 0}small{color:#516273}
-</style></head><body><h1>Workflow autonome<br>Fiche d'essai</h1><p>Des agents libres de travailler, des modèles adaptés et un objectif suivi.</p>
-<h2>1. Un objectif, des issues</h2><p>La campagne relie l'objectif final aux issues et à leur progression dans Linear. L'orchestrateur suit les dépendances et coordonne les agents. Les campagnes existantes gardent leurs travaux et leurs preuves.</p>
-<h2>2. Travail autonome</h2><p>Le workflow aide à choisir un modèle proportionné : une modification simple ne nécessite pas un modèle très puissant. Les agents choisissent leurs méthodes, leurs outils, les tests et revues adaptés. Ils limitent les transferts de contexte inutiles.</p>
-<div class="box"><b>Bonne conduite :</b> ne supprimer ni modifier les routes et contrats d'API existants ; ajouter une route ou un contrat distinct si nécessaire ; préserver les données et la sécurité. Signaler les limites et ne pas déclarer un contrôle non effectué comme réussi.</div>
-<h2>3. Un seul GO</h2><p>Paul valide le périmètre au lancement. Les agents préparent les versions et choisissent les tests et revues adaptés.</p>
-<div class="box"><b>Les agents fusionnent les travaux couverts sans nouveau GO par SHA.</b> Ils vérifient le candidat et sa base ; une fusion qui déclenche un déploiement attend l'autorisation de Paul.</div>
-<section class="page"><h1>Fusion et suivi</h1><h2>4. Livraison du travail</h2><p>L'agent vérifie la version et la base, puis fusionne dans le mandat. Il met à jour les issues Linear et consigne les acquis et décisions utiles dans Obsidian. Paul garde le déploiement à sa main.</p>
-<h2>Ce qui reste garanti</h2><ul><li>Paul est l'unique autorité humaine ; les secrets ne figurent pas dans les preuves.</li><li>Aucun gestionnaire de mots de passe ; les suppressions passent par la Corbeille.</li><li>Le workflow n'impose ni matrice, ni double recette, ni revue à neuf systématique. Les critères explicitement demandés par Paul restent applicables.</li><li>Le déploiement et les actions hors mandat attendent Paul.</li></ul>
-<h2>5. Tableau de bord</h2><p>Une page locale servie sur <code>127.0.0.1</code> par <code>pilote.mjs tableau servir</code> et toujours ouverte dans le navigateur intégré du chat <code>❓ AIDE</code> (<code>$dev tableau</code>) : ce que tu dois faire, l'état de chaque campagne, les blocages, les ressources, l'abonnement et la dernière ligne d'état de chaque chat ouvert, rafraîchis toutes les 60 s. Ses boutons (pause, reprise, relance, lancement avec fiche, GO de livraison, décision globale, compte, ménage) jouent des commandes existantes du pilote sous jeton de session et rendent leurs refus tels quels ; ni statut d'issue, ni fusion, ni déploiement.</p>
-<h2>Commandes de suivi</h2><p><code>pilote.mjs contexte &lt;campagne&gt;</code> : état et consignes.<br><code>pilote.mjs modele &lt;tâche&gt; &lt;criticité&gt; &lt;volumétrie&gt;</code> : choix du modèle.<br><code>pilote.mjs tableau servir|url|arret</code> : tableau de bord local.</p><p><small>Branche d'essai workflow-autonome · v3.5.0-test · Le profil existant peut être rétabli sans supprimer les campagnes.</small></p></section></body></html>
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <title>WorkFlowOpenCodex · Installer et conduire un travail</title>
+  <style>
+    @page { size: A4; margin: 18mm 20mm; }
+    body { font: 11pt/1.45 "Segoe UI", sans-serif; color: #172335; }
+    h1 { font-size: 23pt; line-height: 1.15; margin: 0 0 5mm; }
+    h2 { font-size: 14pt; margin: 7mm 0 2mm; color: #214663; }
+    p { margin: 2mm 0; }
+    li { margin: 2mm 0; }
+    code { font-size: .92em; overflow-wrap: anywhere; }
+    .page { break-before: page; }
+    small { color: #465769; }
+  </style>
+</head>
+<body>
+  <main>
+    <section>
+      <p><small>WorkFlowOpenCodex · 3.7.0</small></p>
+      <h1>Installer le workflow dans son équipe</h1>
+      <p>Le socle décrit comment passer d’un besoin à un résultat vérifié. Chaque équipe choisit qui peut décider, quels hôtes elle utilise et où les agents peuvent intervenir.</p>
+      <h2>Où écrire chaque règle ?</h2>
+      <ul>
+        <li><code>WORKFLOW.md</code> décrit le cadrage, le mandat, les dépendances, la recette et la reprise d’un chat.</li>
+        <li><code>ORGANISATION.md</code> contient la politique privée validée. Il vit à la racine du skill installé sur chaque hôte.</li>
+        <li><code>PROJECT.md</code> précise les particularités de l’application. <code>poste.local.json</code> configure les chemins et les outils de la machine.</li>
+      </ul>
+      <h2>Installer ou réinstaller</h2>
+      <ol>
+        <li>Donner à l’agent la consigne du README. Il cherche d’abord le profil dans le dossier du skill et le conserve s’il existe.</li>
+        <li>Sur un poste neuf, reprendre un profil de l’équipe avec l’accord de l’installateur ou rédiger ensemble les règles. Préciser les décideurs, outils, hôtes, environnements, validations et actions réservées.</li>
+        <li>Valider le texte avant la création du fichier privé. Une réponse « à préciser » laisse l’action en attente. Le document peut désigner une source de configuration et ne contient aucun secret.</li>
+        <li>Depuis l’installation, suivre <code>SKILL.md</code>. L’agent lit les deux documents et reformule une règle locale choisie par l’équipe. Refaire ce contrôle après une réinstallation.</li>
+      </ol>
+    </section>
+    <section class="page">
+      <p><small>WorkFlowOpenCodex · 3.7.0</small></p>
+      <h1>Du mandat à la recette</h1>
+      <h2>Cadrer le résultat</h2>
+      <p>Pour un export CSV, décider si le fichier doit reprendre les filtres à l’écran. Inscrire le scénario de vérification, la cible et les actes couverts par le GO. Une fusion qui déclenche une livraison engage aussi la cible de livraison.</p>
+      <h2>Suivre les dépendances</h2>
+      <p>Composer la campagne en brouillon. Une fois le mandat validé, le chat responsable suit les issues et avance sur celles qui sont prêtes. Si une décision manque, indiquer qui peut agir, ce qui attend et ce qui peut continuer.</p>
+      <h2>Vérifier et livrer</h2>
+      <p>Ouvrir le CSV et comparer son contenu aux lignes attendues. Relever la révision, l’environnement et le résultat. Appliquer la politique de l’équipe pour la fusion, la livraison et le contrôle de la version servie.</p>
+      <h2>Retrouver le travail</h2>
+      <ul>
+        <li><code>$dev point</code> donne l’avancement, les blocages et l’action attendue. <code>$dev tableau</code> ouvre la vue locale.</li>
+        <li><code>pilote.mjs contexte &lt;campagne&gt;</code> retrouve le mandat et l’état de la campagne.</li>
+        <li><code>$dev clear</code> prépare une fiche de reprise. Vérifier le remplaçant, transférer le suivi, puis archiver le chat précédent. Un seul chat poursuit le travail.</li>
+      </ul>
+    </section>
+  </main>
+</body>
+</html>

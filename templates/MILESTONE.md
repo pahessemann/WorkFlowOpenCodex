@@ -29,11 +29,7 @@ Ne référencer que les sources nécessaires. Ne pas recopier leur historique.
 |---|---|---|---|---|---|
 | {{DONNEE}} | {{SOURCE}} | {{ACCES}} | {{TRANSFORMATION}} | {{DESTINATION}} | {{PREUVE}} |
 
-Pour une donnée legacy, la colonne `Accès` distingue obligatoirement l’accès
-runtime de l’application par l’API centrale ou le service officiel et l’éventuelle
-investigation en lecture seule autorisée au développeur. Si l’API ne couvre pas
-la donnée, préciser l’évolution attendue, son propriétaire et son effet sur le
-milestone ; ne jamais prévoir une connexion directe depuis l’application.
+Pour chaque source, préciser le chemin d’accès autorisé au runtime, les éventuels droits d’investigation et les dépendances qui bloquent le milestone.
 
 ### Technique
 

@@ -32,8 +32,7 @@ Poursuivre les zones indépendantes.
 Le socle maintenu est `assets/prototype/` dans ce skill. La version initiale est
 0.2.0. L’espace local est donné par PROTOTYPES_ROOT ou par l’option `--root` du
 script ; ne jamais inscrire le chemin personnel dans les fichiers partagés.
-Le lanceur local `socle/prototype.mjs` lit `socle/config.local.json` ; la commande
-`node socle/prototype.mjs index` actualise le catalogue après la revue.
+La commande `node scripts/prototype.mjs index --root <racine>` actualise le catalogue après la revue.
 Organisation : `projets/<projet>/<page>/`, sources, spec.json, lockfile et
 `revisions/<identifiant>/`. Un index.html central est régénérable par le script.
 
@@ -41,7 +40,7 @@ Préparer un JSON selon le contrat ci-dessous puis exécuter :
 `node scripts/prototype.mjs init --root <racine> --spec <json>`.
 Le script refuse un dossier existant et n’installe rien. Dans le dossier créé,
 installer les dépendances avec les accès déjà provisionnés, conserver le lockfile,
-puis `pnpm dev`. Pas de secret dans les sources, aucun accès à 1Password.
+puis `pnpm dev`. Pas de secret dans les sources, utiliser le registre de paquets configuré par l’installation.
 `pnpm build` vérifie l’assemblage ; le serveur de revue est local uniquement.
 Les réouvertures emploient le lockfile et le cache du gestionnaire de paquets.
 
@@ -112,10 +111,10 @@ Retourner null si aucun aperçu n’est disponible : son encart est alors masqu�
 le socle fournit déjà les variantes résolues dans `spec`.
 Regrouper les variantes par famille via `family` et afficher leur libellé court
 via `choiceLabel`. Les libellés existants « Famille · Choix » sont également
-regroupés. Exemple : Multi-univers et Liste simple, chacune avec/sans descriptions.
+regroupés. Exemple : navigation groupée ou liste simple, chacune avec ou sans description.
 Conserver la sélection exacte et les props, le regroupement est uniquement visuel.
 Les variantes sont des configurations déclarées du composant existant, par exemple
-KpiCard contextual/compact/default ou Sidebar avec/sans univers, groupes et descriptions
+un bouton avec ou sans libellé et une barre de navigation avec ou sans groupes
 si pris en charge par cette version. Ne pas inventer un prop générique « variant »
 si l’API utilise des données de configuration. Les props de variante remplacent
 les clés de premier niveau, sans fusion profonde implicite. Conserver les choix

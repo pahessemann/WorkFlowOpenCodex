@@ -19,7 +19,7 @@ async function index(){
    rows.push(`<tr><td>${esc(s.project)}</td><td>${esc(s.title)}</td><td>${esc(s.library.package)}@${esc(s.library.version)}</td><td>Brouillon r${s.revision} · ${revisions.length} révision(s) validée(s)</td><td><code>${esc(dir)}</code><br>Ouvrir un terminal ici : <code>pnpm dev</code></td></tr>`);
  }
  await mkdir(root,{recursive:true});
- await writeFile(join(root,'index.html'),`<!doctype html><html lang="fr"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototypes</title><style>body{font:16px system-ui;max-width:1200px;margin:40px auto;padding:20px;color:#172033}td,th{padding:14px;text-align:left;border-bottom:1px solid #ddd}table{width:100%}code{overflow-wrap:anywhere}</style><h1>Prototypes le Design System</h1><p>Les serveurs de revue sont lancés à la demande. Aucun démarrage automatique de toutes les applications.</p><table><tr><th>Projet</th><th>Page</th><th>Bibliothèque</th><th>État</th><th>Accès local</th></tr>${rows.join('')}</table>${rows.length?'':'<p>Aucun prototype métier créé. Le socle est prêt pour le premier cadrage.</p>'}</html>`);
+ await writeFile(join(root,'index.html'),`<!doctype html><html lang="fr"><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Prototypes</title><style>body{font:16px system-ui;max-width:1200px;margin:40px auto;padding:20px;color:#172033}td,th{padding:14px;text-align:left;border-bottom:1px solid #ddd}table{width:100%}code{overflow-wrap:anywhere}</style><h1>Prototypes</h1><p>Les serveurs de revue sont lancés à la demande. Aucun démarrage automatique de toutes les applications.</p><table><tr><th>Projet</th><th>Page</th><th>Bibliothèque</th><th>État</th><th>Accès local</th></tr>${rows.join('')}</table>${rows.length?'':'<p>Aucun prototype métier créé. Le socle est prêt pour le premier cadrage.</p>'}</html>`);
  console.log(join(root,'index.html'));
 }
 if(command==='check') {
@@ -47,7 +47,6 @@ if(command==='check') {
  spec.revision=0;spec.coreVersion=coreVersion;
  await writeFile(join(dest,'spec.json'),JSON.stringify(spec,null,2)+'\n');
  await writeFile(join(dest,'package.json'),JSON.stringify({name:`prototype-${spec.project}-${spec.page}`,private:true,type:'module',version:coreVersion,engines:{node:'>=22.12.0'},packageManager:'pnpm@11.0.8',scripts:{dev:'vite',build:'vite build'},dependencies:{react:'19.2.3','react-dom':'19.2.3',[spec.library.package]:spec.library.version},devDependencies:{vite:'8.2.1'}},null,2)+'\n');
- if(spec.library.package.startsWith('@exemple/')) await writeFile(join(dest,'.npmrc'),'@exemple:registry=https://npm.pkg.github.com\n');
  await writeFile(join(dest,'.gitignore'),'node_modules/\ndist/\n.env*\n*.tmp\nprototype.local.json\n');
  console.log(`Créé : ${dest}\nComposition à réaliser puis pnpm install et pnpm dev. Aucun accès privé installé automatiquement.`);
  await index();

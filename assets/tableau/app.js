@@ -62,8 +62,8 @@
     const info = campagnesInfo.find((x) => x.id === c.campagne) || {}; const div = el('<div class="boutons"></div>');
     if (c.statut === 'en_cours') div.append(bouton('⏸ Pause', { action: 'pause', campagne: c.campagne }, { question: 'Mettre ' + c.campagne + ' en pause ? Son chat ne sera plus relancé par le réveil.' }));
     if (c.statut === 'en_pause') div.append(bouton('▶ Reprendre', { action: 'reprendre', campagne: c.campagne }, { question: 'Reprendre ' + c.campagne + ' ? Son chat est relancé aussitôt.' }));
-    if (c.statut === 'en_cours' && !info.chat) div.append(bouton('💬 Créer le chat', { action: 'chat', campagne: c.campagne }, { question: 'Créer le chat autonome de ' + c.campagne + ' sur atelier ?' }));
-    if (info.hote_livraison === 'local' && !info.livraison_par_paul) { const b = el('<button type="button" class="danger">🚚 GO de livraison</button>'); b.addEventListener('click', () => panneauLivraison(c.campagne, div)); div.append(b); }
+    if (c.statut === 'en_cours' && !info.chat) div.append(bouton('💬 Créer le chat', { action: 'chat', campagne: c.campagne }, { question: 'Créer le chat autonome de ' + c.campagne + ' sur l’hôte d’exécution ?' }));
+    if (info.hote_livraison === 'local' && !info.livraison_manuelle && !info.livraison_par_paul) { const b = el('<button type="button" class="danger">🚚 GO de livraison</button>'); b.addEventListener('click', () => panneauLivraison(c.campagne, div)); div.append(b); }
     return div;
   }
   async function panneauLivraison(campagne, apres) {
@@ -80,8 +80,8 @@
   // ---------- rendu ----------
   function afficherPoint(r) {
     const p = r.point; if (!p) return; releveLe = r.releve_le;
-    const actions = p.actions_paul || []; const toi = $('#toi'); toi.classList.toggle('urgent', actions.length > 0); toi.classList.toggle('calme', actions.length === 0);
-    $('#actions-paul').innerHTML = actions.length ? actions.map((a) => '<li>' + esc(a.action) + ' <span class="issues">' + esc((a.issues || []).join(', ')) + (a.campagne ? ' · ' + esc(a.campagne) : '') + '</span></li>').join('') : '<li class="vide">Rien ne t’attend.</li>';
+    const actions = p.actions_humaines ?? p.actions_paul ?? []; const toi = $('#toi'); toi.classList.toggle('urgent', actions.length > 0); toi.classList.toggle('calme', actions.length === 0);
+    $('#actions-humaines').innerHTML = actions.length ? actions.map((a) => '<li>' + esc(a.action) + ' <span class="issues">' + esc((a.issues || []).join(', ')) + (a.campagne ? ' · ' + esc(a.campagne) : '') + '</span></li>').join('') : '<li class="vide">Rien ne t’attend.</li>';
     $('#ligne-point').textContent = actions.length ? '' : p.ligne_etat || '';
     const eg = $('#etat-global'); eg.textContent = p.ligne_etat || ''; eg.className = 'etat-global ' + classeEtat(p.ligne_etat);
     $('#c-toi').textContent = actions.length; $('#c-toi').parentElement.classList.toggle('alerte', actions.length > 0);
@@ -98,7 +98,7 @@
     }
     if (!camps.length) conteneur.innerHTML = '<p class="vide">Aucune campagne en cours.</p>';
     const arrets = camps.flatMap((c) => (c.arrets || []).map((a) => ({ ...a, campagne: c.campagne })));
-    const qui = { paul: '👤 Toi', agents: '🤖 agents', poste: '🪟 poste', env: '🌐 environnement' };
+    const qui = { humain: '👤 Toi', paul: '👤 Toi', agents: '🤖 agents', poste: '🪟 poste', env: '🌐 environnement' };
     $('#nb-blocages').textContent = arrets.length || ''; $('#liste-blocages').innerHTML = arrets.length ? arrets.map((a) => '<li><span class="qui">' + (qui[a.attend] || esc(a.attend || 'à qualifier')) + '</span><span><strong>' + esc(a.issue || a.linear_id || '') + '</strong> · ' + esc(a.campagne) + ' — ' + esc(a.quoi || a.cause || '') + '</span></li>').join('') : '<li class="vide">Aucun.</li>';
     const R = p.ressources || {}; const dl = (o) => Object.entries(o).filter(([, v]) => v !== undefined && v !== null && v !== '').map(([k, v]) => '<dt>' + esc(k) + '</dt><dd>' + esc(v) + '</dd>').join('');
     $('#ressources').innerHTML = dl({ 'hôte': R.hote, 'RAM libre': R.ram_libre_gio !== undefined ? R.ram_libre_gio + ' Gio' : null, 'disque libre': R.disque_libre_gio !== undefined ? R.disque_libre_gio + ' Gio' + (R.disque_seuil_gio ? ' (seuil ' + R.disque_seuil_gio + ')' : '') : null, 'charge 1 min': R.charge_1min !== undefined ? R.charge_1min + (R.coeurs ? ' pour ' + R.coeurs + ' cœurs' : '') : null, 'attente CPU 60 s': R.pression_cpu_60s !== undefined ? R.pression_cpu_60s + ' %' : null, 'sauvegarde': R.volume?.sauvegarde ? R.volume.sauvegarde.resultat + ' (' + R.volume.sauvegarde.le + ')' : null }) || '<dt class="vide">non relevées</dt><dd></dd>';
@@ -127,7 +127,7 @@
     const rendreChat = (c) => { const d = el('<div class="chat' + (/^⏸/.test(c.ligne_etat || '') ? ' attend' : '') + '"></div>'); const pastille = (c.titre.match(/^(\S+)/) || ['', '·'])[1];
       d.innerHTML = '<div class="role" title="' + esc(c.role || '') + '">' + esc(pastille) + '</div><div class="titre-chat">' + esc(c.titre.replace(/^\S+\s*/, '')) + (c.statut !== 'actif' ? '<small>' + esc(c.statut) + '</small>' : '') + '</div><div class="ligne-chat ' + classeEtat(c.ligne_etat) + '" title="cliquer pour déplier">' + (c.ligne_etat ? esc(c.ligne_etat) : '<span class="nr">non relevée</span>') + '</div><div class="relevee">' + (c.ligne_etat_le ? 'relevée ' + relatif(c.ligne_etat_le) + ' · ' + dateCourte(c.ligne_etat_le) : '') + '</div>';
       d.querySelector('.ligne-chat').addEventListener('click', (e) => e.currentTarget.classList.toggle('ouverte'));
-      if (c.hote === 'atelier') { const bs = el('<div class="boutons"></div>'); bs.append(bouton('↻ Relancer', { action: 'relancer-chat', chat: c.chat_id }, { question: 'Relancer ce chat sur atelier ?' })); d.append(bs); }
+      if (c.hote === 'atelier') { const bs = el('<div class="boutons"></div>'); bs.append(bouton('↻ Relancer', { action: 'relancer-chat', chat: c.chat_id }, { question: 'Relancer ce chat sur l’hôte d’exécution ?' })); d.append(bs); }
       return d; };
     for (const [cle, lot] of groupes) {
       if (/sans ligne/.test(cle)) { const det = el('<details class="repli"><summary>' + esc(cle.split(' · ')[0]) + ' (' + lot.length + ') · sans ligne d’état relevée</summary></details>'); for (const c of lot) det.append(rendreChat(c)); liste.append(det); continue; }

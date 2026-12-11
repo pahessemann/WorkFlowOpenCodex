@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-// Synchronisation du vault Obsidian, partagé par tous les postes et modifié
-// directement sur sa branche principale, sans branche ni pull request :
+// Intégration optionnelle pour un vault Git dont la branche courante suit un distant.
+// Le profil local détermine si la synchronisation directe est autorisée.
 //   lire     — récupère la dernière version, en replaçant d'éventuels commits
 //              locaux par-dessus ; à lancer avant de lire et avant d'écrire ;
 //   envoyer  — enregistre seulement les fichiers indiqués, puis envoie. Si

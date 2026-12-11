@@ -30,11 +30,7 @@ Ne reprendre que les décisions et lignes de matrices propres à cette issue.
 |---|---|---|---|---|
 | {{DONNEE}} | {{SOURCE_ET_ACCES}} | {{REGLE}} | {{DESTINATION}} | {{PREUVE}} |
 
-Pour une donnée legacy, `Source et accès` précise l’API ou le service utilisé
-par l’application et, séparément, l’éventuelle inspection de base autorisée en
-lecture seule. Si une donnée manque dans l’API, indiquer la preuve attendue,
-l’évolution à proposer et si cette dépendance bloque l’issue. Une connexion
-directe de l’application à la base legacy n’est jamais une solution.
+Distinguer les accès runtime et les accès d’investigation autorisés. Documenter les données manquantes, leur propriétaire et l’effet sur l’issue.
 
 ### Technique
 
@@ -56,7 +52,7 @@ UI de `PROJECT.md`, sans recopier ses valeurs stables ni le catalogue.
 - Parcours : {{COMPOSITION_MIGRATION_MONTEE_DE_VERSION_OU_MAQUETTE}}
 - Surface et résultat visuel attendus : {{RESULTAT_UI}}
 - Agencement : {{REFERENCE_VALIDEE_OU_VALIDATION_ATTENDUE_OU_NON_NECESSAIRE}}
-- Demande au Design System (cadreur du projet Design System, accord de l’utilisateur) : {{REFERENCE_OU_AUCUNE}}
+- Demande au projet responsable de la bibliothèque (selon le mandat) : {{REFERENCE_OU_AUCUNE}}
 - Delta de version et comportements à préserver : {{DELTA_OU_SANS_OBJET}}
 
 Intégrer les preuves UI utiles aux critères et validations déjà présents.

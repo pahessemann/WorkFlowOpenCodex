@@ -1,11 +1,23 @@
 // Client minimal de l'app-server Codex de l'hôte (socket unix, protocole JSON-RPC sur WebSocket).
 // Utilisé pour ouvrir et relancer les chats d'orchestration sur atelier, poste éteint.
 import fs from 'node:fs';
+import { avecProfil } from './profil.mjs';
 import { pathToFileURL } from 'node:url';
 
 const MODELES_APPELS = ['thread/start', 'thread/resume', 'turn/start'];
 // v2.17 : le mode de fournisseur (pilote.mjs fournisseur) s’applique à chaque appel qui porte un modèle.
-function avecModele(cfg, call) { const f = typeof cfg.transformerModele === 'function' ? cfg.transformerModele : null; return f ? (m, p = {}, d) => call(m, p && p.model && MODELES_APPELS.includes(m) ? { ...p, model: f(p.model) } : p, d) : call; }
+function appelDuChat(cfg, call) {
+  return (method, params = {}, delai) => {
+    if (params.model && MODELES_APPELS.includes(method) && typeof cfg.transformerModele === 'function') {
+      params = { ...params, model: cfg.transformerModele(params.model) };
+    }
+    if ((method === 'turn/start' || method === 'turn/steer') && params.input?.[0]?.type === 'text') {
+      const [premier, ...suite] = params.input;
+      params = { ...params, input: [{ ...premier, text: avecProfil(premier.text) }, ...suite] };
+    }
+    return call(method, params, delai);
+  };
+}
 export async function connecter(cfg) {
   if (cfg.appServerFactice) return connecterFactice(cfg);
   if (!cfg.appServerSocket || !fs.existsSync(cfg.appServerSocket)) throw new Error('socket app-server absent : ' + cfg.appServerSocket);
@@ -19,7 +31,7 @@ export async function connecter(cfg) {
   const call = (method, params = {}, delai = 30000) => new Promise((ok, ko) => { const id = ++seq; const t = setTimeout(() => { attente.delete(id); ko(new Error('délai app-server : ' + method)); }, delai); attente.set(id, { ok, ko, t }); ws.send(JSON.stringify({ id, method, params })); });
   await call('initialize', { clientInfo: { name: 'pilote-dev', version: '2.2' }, capabilities: { experimentalApi: true } });
   ws.send(JSON.stringify({ method: 'initialized' }));
-  return { call: avecModele(cfg, call), fermer: () => ws.close() };
+  return { call: appelDuChat(cfg, call), fermer: () => ws.close() };
 }
 
 
@@ -33,6 +45,6 @@ export function connecterFactice(cfg) {
     if (method === 'thread/read') return { thread: { id: params.threadId, name: 'factice', status: { type: 'idle' }, turns: [{ id: 't0', status: 'completed', items: [{ type: 'agentMessage', text: cfg.appServerFacticeMessage || 'ok' }] }] } };
     return {};
   };
-  return { call: avecModele(cfg, call), fermer: () => {} };
+  return { call: appelDuChat(cfg, call), fermer: () => {} };
 }
 

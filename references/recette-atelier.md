@@ -1,8 +1,7 @@
 # Dispositif de recette d'atelier (contrat attendu)
 
-Un service système du VPS, indépendant du workflow, prépare et lance les environnements de recette à
-la demande des agents, qui n'ont pas les droits système. Le socle n'en fournit pas l'implémentation :
-chaque installation écrit la sienne et la déclare dans le `poste.local.json` du VPS
+Une installation peut raccorder un service système indépendant pour préparer les environnements de recette à la demande. Le socle n'en fournit pas l'implémentation :
+si cette intégration est retenue, fournir le service et le déclarer dans le `poste.local.json` de l’hôte
 (`recette.dispositif`). Voici le contrat que les agents attendent.
 
 - **Échange** : `<dispositif>/echange/<application>/{demandes,resultats}`. Une demande est un fichier

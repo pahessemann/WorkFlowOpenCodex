@@ -1,15 +1,7 @@
-# Comptes de recette
+# Réserver un compte de recette
 
-- **Source** : réserve numérotée `<COMPTE>_1`, `<COMPTE>_2`… dans le `.env.local` du
-  checkout principal du projet, sur chaque hôte qui exécute des recettes. Pour un
-  projet sans réserve (ex. une nouvelle application), Paul fournit les comptes et les place lui-même.
-- **Registre** : `.pilote/comptes.json`, numéros seulement, jamais d'identifiant ni de
-  mot de passe.
-- **Réserver** : `pilote.mjs ouvrir <campagne> <ID> --compte <COMPTE>` choisit un numéro
-  libre, l'inscrit au registre et copie le couple sous les noms sans numéro dans le
-  `.env.local` du worktree (mode 600), sans afficher les valeurs.
-- **Rendre** : `pilote.mjs rendre <campagne> <ID>` à la clôture ; le passage de relais
-  est tracé (date, issue).
-- **Exclusivité** : deux agents n'utilisent jamais le même compte en même temps.
-- **Réserve vide ou absente** : l'issue n'est pas admise ; le cadrage le signale en amont.
+Si le scénario nécessite une authentification, consulter le rôle, la cible et la source d’accès autorisés dans `ORGANISATION.md` et `PROJECT.md`. Une référence d’accès ne contient aucun secret.
 
+L’intégration de réserve du pilote lit les entrées numérotées du `.env.local` du checkout principal sur l’hôte d’exécution. `ouvrir <campagne> <ID> --compte <COMPTE>` réserve un numéro libre et fournit le couple au worktree dans son fichier privé. Le registre conserve seulement le numéro. Une réserve vide bloque cette admission.
+
+Déconnecter la session puis utiliser `rendre <campagne> <ID>` à la clôture. Ne pas partager un compte déjà réservé ni exposer ses valeurs dans les preuves.

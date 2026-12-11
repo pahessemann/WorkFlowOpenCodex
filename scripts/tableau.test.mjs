@@ -106,7 +106,7 @@ fs.appendFileSync(process.env.FAUX_JOURNAL, [cmd, ...rest].join(' ') + hote + (s
 if (process.env.FAUX_ECHEC === '1') { console.error('CADREUR REQUIS — DEV-1 : aucune conclusion de cadreur au journal'); process.exit(6); }
 const plan = '# plan de livraison\\n- étape 1 : copier\\n';
 const rep = { point: { genere_le: new Date().toISOString(), campagnes: [{ campagne: 'demo', mode: 'auto', statut: 'en_cours', closes: 1, total: 3, ligne_etat: '▶ EN COURS · Toi : rien', arrets: [] }], actions_paul: [], ressources: { hote: 'atelier' }, abonnement: { comptes: [{ id: 'abc123', compte: 'abc123', pct: 40, actif: true }] }, ligne_etat: '✅ TERMINÉ · point fait · Toi : rien', rendu: '**Campagnes**' },
-  chats: { hote: 'local', chats: [] }, 'tableau-campagnes': { campagnes: [{ id: 'demo', projet: 'p', statut: 'en_cours', chat: null, hote_livraison: 'local', livraison_par_paul: false, livraison: { plan: '/etat/plans/demo.md', sha256: null } }, { id: 'livree-par-paul', projet: 'q', statut: 'en_cours', hote_livraison: 'local', livraison_par_paul: true, livraison: null }] },
+  chats: { hote: 'local', chats: [] }, 'tableau-campagnes': { campagnes: [{ id: 'demo', projet: 'p', statut: 'en_cours', chat: null, hote_livraison: 'local', livraison_par_paul: false, livraison: { plan: '/etat/plans/demo.md', sha256: null } }, { id: 'livraison-manuelle', projet: 'q', statut: 'en_cours', hote_livraison: 'local', livraison_par_paul: true, livraison: null }] },
   pause: { campagne: rest[0], statut: 'en_pause' }, reprendre: { campagne: rest[0], statut: 'en_cours' }, 'relancer-chat': { chat: rest[0], action: 'relance-acces' }, chat: { campagne: rest[0], chat: 'nouveau-chat' },
   lancer: { action: 'ouvrir', chat: 'x', titre: '🟣 CADRE · p · ' + rest.slice(1).join(' ') }, 'decision-globale': { inscrit: ['demo'] }, abonnement: { action: 'basculé', id: rest[1] }, menage: rest[0] === 'appliquer' ? { appliquees: 2 } : { lignes: 3 },
   'livraison-info': rest[0] === 'demo' ? { campagne: 'demo', projet: 'p', hote_livraison: 'local', livraison: { plan: '/etat/plans/demo.md' }, plan_texte: plan } : { campagne: rest[0], projet: 'q', livraison: null, plan_texte: plan }, 'livraison-go': { campagne: rest[0], go: { plan: rest[1] } } };
@@ -116,7 +116,7 @@ function cfgV2(extra = {}) {
   const etat = fs.mkdtempSync(path.join(os.tmpdir(), 'tableau-v2-')); const faux = path.join(etat, 'faux-pilote.mjs'); fs.writeFileSync(faux, FAUX2);
   const atelier = path.join(etat, 'atelier.json'); fs.writeFileSync(atelier, JSON.stringify({ hote: 'atelier', etat: path.join(etat, 'atelier'), modeles: {} }));
   process.env.FAUX_JOURNAL = path.join(etat, 'journal.txt'); fs.writeFileSync(process.env.FAUX_JOURNAL, ''); delete process.env.FAUX_ECHEC;
-  return { hote: 'local', etat, pilote: faux, modeles: { aide: 'gpt-6-luna' }, projets: { p: {}, q: {} }, livraison_par_paul: ['q'], atelier_simule: atelier, tableau: { cache_s: 60 }, ...extra };
+  return { hote: 'local', etat, pilote: faux, modeles: { aide: 'gpt-6-luna' }, projets: { p: {}, q: {} }, livraison_manuelle: ['q'], atelier_simule: atelier, tableau: { cache_s: 60 }, ...extra };
 }
 const poster = (s, corps, { jeton = s.jeton, origine = 'http://127.0.0.1:' + s.port, headers = {} } = {}) => new Promise((ok, ko) => { const d = JSON.stringify(corps); const q = http.request({ host: '127.0.0.1', port: s.port, path: '/api/action', method: 'POST', headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(d), ...(jeton ? { 'X-Jeton': jeton } : {}), ...(origine ? { Origin: origine } : {}), ...headers } }, (r) => { let b = ''; r.on('data', (x) => { b += x; }); r.on('end', () => ok({ code: r.statusCode, corps: JSON.parse(b) })); }); q.on('error', ko); q.end(d); });
 
@@ -124,7 +124,7 @@ test('tableau 3.4 : actions refusées sans jeton, avec un mauvais jeton, depuis 
   const cfg = cfgV2(); const s = await T.servir(cfg, { port: 0 });
   try {
     assert.match(s.url, /\?jeton=[0-9a-f]{24}$/); assert.equal(JSON.parse(fs.readFileSync(T.fichierEtat(cfg), 'utf8')).jeton, s.jeton);
-    const v = await json(base(s) + 'api/version'); assert.deepEqual(v.corps.livraison_par_paul, ['q']); assert.deepEqual(v.corps.projets, ['p', 'q']); assert.ok(v.corps.actions.includes('livraison-go'));
+    const v = await json(base(s) + 'api/version'); assert.deepEqual(v.corps.livraison_manuelle, ['q']); assert.deepEqual(v.corps.livraison_par_paul, ['q']); assert.deepEqual(v.corps.projets, ['p', 'q']); assert.ok(v.corps.actions.includes('livraison-go'));
     assert.equal((await poster(s, { action: 'pause', campagne: 'demo' }, { jeton: null })).corps.refus, 'JETON ABSENT');
     assert.equal((await poster(s, { action: 'pause', campagne: 'demo' }, { jeton: 'faux' })).corps.refus, 'JETON INVALIDE');
     assert.equal((await poster(s, { action: 'pause', campagne: 'demo' }, { origine: 'http://evil.example' })).corps.refus, 'ORIGINE REFUSÉE');
@@ -150,9 +150,9 @@ test('tableau 3.4 : chaque action joue la commande du pilote attendue, sur le bo
     await poster(s, { action: 'decision-globale', texte: 'Limite d’admission à 3.' }); await poster(s, { action: 'abonnement-compte', compte: 'abc123' }); await poster(s, { action: 'menage' }); await poster(s, { action: 'menage', appliquer: true });
     await json(base(s) + 'api/point');
     const j = journal();
-    assert.deepEqual(j.slice(0, 5), ['point', 'pause demo', 'reprendre demo --motif Paul, via le tableau de bord', 'relancer-chat 01a2-0000-1111-2222 --motif relance demandée par Paul, via le tableau de bord @atelier', 'chat demo @atelier']);
+    assert.deepEqual(j.slice(0, 5), ['point', 'pause demo', 'reprendre demo --motif demande depuis le tableau de bord', 'relancer-chat 01a2-0000-1111-2222 --motif demande depuis le tableau de bord @atelier', 'chat demo @atelier']);
     assert.equal(j[5], 'lancer cadrage espace client --depuis-role AIDE --depuis-modele gpt-6-luna --fiche-stdin --projet p --nouveau <<Demande : cadrer l’espace client.⏎Contexte : rien.>>');
-    assert.match(j[6], /^decision-globale --texte-stdin @atelier <<Paul \(\d{4}-\d{2}-\d{2} \d{2}:\d{2}, via le tableau de bord\) : Limite d’admission à 3\.>>$/);
+    assert.match(j[6], /^decision-globale --texte-stdin @atelier <<Tableau de bord \(\d{4}-\d{2}-\d{2} \d{2}:\d{2}\) : Limite d’admission à 3\.>>$/);
     assert.deepEqual(j.slice(7), ['abonnement compte abc123 @atelier', 'menage', 'menage appliquer surs', 'point'], 'le cache du point est vidé après une action');
     const jl = T.lireJournal(cfg); assert.equal(jl.length, 9); assert.ok(jl.every((l) => l.ok)); assert.equal(jl[0].action, 'menage'); assert.equal((await json(base(s) + 'api/journal')).corps.journal.length, 9);
     assert.match(jl.find((l) => l.action === 'lancer').params.fiche, /…$/, 'la fiche n’est pas journalisée en entier');
@@ -168,18 +168,28 @@ test('tableau 3.4 : un refus du pilote est rendu tel quel et journalisé', async
   } finally { delete process.env.FAUX_ECHEC; await s.fermer(); }
 });
 
-test('tableau 3.4 : GO de livraison seulement sur l’empreinte du plan présenté, jamais pour un projet livré par Paul', async () => {
+test('tableau : une ancienne réservation de livraison reste effective avec le nouveau réglage', async () => {
+  const cfg = cfgV2({ livraison_manuelle: [], livraison_par_paul: ['q'] });
+  const s = await T.servir(cfg, { port: 0 });
+  try {
+    const refus = await poster(s, { action: 'livraison-go', campagne: 'livraison-manuelle', empreinte: 'deadbeef' });
+    assert.equal(refus.code, 403);
+    assert.equal(refus.corps.refus, 'LIVRAISON RÉSERVÉE');
+  } finally { await s.fermer(); }
+});
+
+test('tableau 3.4 : GO de livraison seulement sur l’empreinte du plan présenté, jamais pour un projet à livraison manuelle', async () => {
   const cfg = cfgV2(); const s = await T.servir(cfg, { port: 0 });
   try {
-    const k = await json(base(s) + 'api/campagnes'); assert.equal(k.corps.campagnes.find((c) => c.id === 'livree-par-paul').livraison_par_paul, true);
-    assert.equal((await poster(s, { action: 'livraison-go', campagne: 'livree-par-paul', empreinte: 'deadbeef', plan: 'x' })).corps.refus, 'LIVRAISON PAR PAUL');
+    const k = await json(base(s) + 'api/campagnes'); assert.equal(k.corps.campagnes.find((c) => c.id === 'livraison-manuelle').livraison_par_paul, true);
+    assert.equal((await poster(s, { action: 'livraison-go', campagne: 'livraison-manuelle', empreinte: 'deadbeef', plan: 'x' })).corps.refus, 'LIVRAISON RÉSERVÉE');
     const info = await poster(s, { action: 'livraison-info', campagne: 'demo' }); assert.match(info.corps.resultat.plan_texte, /plan de livraison/);
     const emp = (await import('node:crypto')).createHash('sha256').update(info.corps.resultat.plan_texte).digest('hex');
     assert.equal((await poster(s, { action: 'livraison-go', campagne: 'demo', empreinte: 'zz' })).corps.refus, 'PARAMÈTRE INVALIDE');
     assert.equal((await poster(s, { action: 'livraison-go', campagne: 'demo', empreinte: '0123456789ab' })).corps.refus, 'EMPREINTE DIFFÉRENTE');
     const go = await poster(s, { action: 'livraison-go', campagne: 'demo', empreinte: emp.slice(0, 8) }); assert.equal(go.code, 200, JSON.stringify(go.corps)); assert.equal(go.corps.resultat.go.plan, '/etat/plans/demo.md');
     assert.ok(journal().includes('livraison-go demo /etat/plans/demo.md @atelier'), 'le GO est enregistré sur l’hôte d’exécution avec le plan présenté');
-    assert.ok(!journal().some((l) => l.startsWith('livraison-go livree-par-paul')), 'aucune commande jouée pour le projet livré par Paul');
+    assert.ok(!journal().some((l) => l.startsWith('livraison-go livraison-manuelle')), 'aucune commande jouée pour le projet à livraison manuelle');
   } finally { await s.fermer(); }
 });
 

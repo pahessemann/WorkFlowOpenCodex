@@ -21,24 +21,6 @@ function warn(name, condition, detail) {
   checks.push({ name, status: condition ? "PASS" : "AVERTISSEMENT", detail });
 }
 
-function extractSection(markdown, heading) {
-  const marker = `## ${heading}`;
-  const start = markdown.indexOf(marker);
-  if (start === -1) return "";
-
-  const contentStart = start + marker.length;
-  const remainder = markdown.slice(contentStart);
-  const nextHeading = remainder.search(/\n##\s+/u);
-  return nextHeading === -1 ? remainder : remainder.slice(0, nextHeading);
-}
-
-function normalizeContract(markdown) {
-  return markdown
-    .replaceAll("’", "'")
-    .replace(/\s+/gu, " ")
-    .trim();
-}
-
 check("agents-present", existsSync(paths.agents), paths.agents);
 check("project-present", existsSync(paths.project), paths.project);
 
@@ -54,34 +36,12 @@ warn(
   absolutePaths.length === 0,
   absolutePaths.length === 0
     ? "Aucun chemin propre à un poste."
-    : `Chemins propres à un poste à remplacer par vault: : ${absolutePaths.slice(0, 3).join(", ")}`,
-);
-check(
-  "aucun-contexte-historique",
-  // « runbook » reste refusé comme règle active, sauf dans le nom d'un document
-  // de référence du vault (ex. runbook-maj-sandbox-docker.md).
-  !/\bexpert(?:s)?\b|spécialiste|specialiste|AGENTS\.legacy|\.codex\/workflow|runbook(?![\w-]*\.md\b)/iu.test(combined),
-  "Les contrats générés ne chargent aucun ancien workflow ou profil personnalisé."
-);
-check(
-  "agents-court",
-  agents.split(/\r?\n/u).length <= 60,
-  "AGENTS.md effectif de 60 lignes au maximum, limité à ce qui est propre au projet."
+    : `Chemins propres à un poste à vérifier dans la configuration locale : ${absolutePaths.slice(0, 3).join(", ")}`,
 );
 check(
   "renvoi-workflow",
-  /\$dev\x60?\s*v2\.2/u.test(agents),
-  "Renvoi court au workflow : « Workflow : $dev v2.2 (skill personnel). Rien n’est déclenché sans commande $dev explicite. »"
-);
-check(
-  "aucun-ancien-workflow",
-  !/chef de projet|chef-projet|exécutif|executif|\$dev execution/iu.test(agents),
-  "Aucune mention d’un ancien workflow, d’un chef de projet ou d’un exécutif."
-);
-warn(
-  "donnees-legacy",
-  /ne se connecte jamais directement à une\s+base SQL Server legacy/iu.test(combined) || !/legacy/iu.test(combined),
-  "Si le projet touche des données legacy, distinguer l’accès runtime de l’investigation en lecture seule."
+  /\$dev\b|\bWORKFLOW\.md\b/u.test(agents),
+  "Le contrat projet renvoie au workflow commun."
 );
 check(
   "sections-project",
@@ -115,11 +75,7 @@ if (state === "PRET_POUR_DEVELOPPEMENT") {
       /- Reprise (?:pré-GO|de préflight) autorisée\s*:\s*`[^`]+`/iu.test(project),
     "Le résultat du bootstrap et sa reprise de préflight doivent être déclarés."
   );
-  check(
-    "convention-environnements",
-    /- Convention des fichiers d’environnement\s*:[^\n]*\.env\.example[^\n]*\.env\.local[^\n]*\.env\.sandbox[^\n]*\.env\.production[^\n]*\.env[^\n]*interdit/iu.test(project),
-    "La convention commune .env.example, .env.local, .env.sandbox et .env.production doit être déclarée ; .env est interdit."
-  );
+
 }
 
 const result = {

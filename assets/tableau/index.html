@@ -37,7 +37,7 @@
   <div class="principale">
     <section id="toi" class="toi calme">
       <div class="toi-tete"><h2>👤 À toi</h2><span id="ligne-point" class="ligne"></span></div>
-      <ol id="actions-paul"><li class="vide squelette">relevé en cours…</li></ol>
+      <ol id="actions-humaines"><li class="vide squelette">relevé en cours…</li></ol>
     </section>
     <section id="campagnes" class="carte">
       <h2>Campagnes <span id="nb-campagnes" class="badge"></span></h2>
@@ -82,14 +82,14 @@
     </div>
     <div class="onglet" data-onglet="decision">
       <form id="f-decision" class="formulaire">
-        <p class="aide">Inscrite au journal de chaque campagne en cours, signée « Paul, via le tableau de bord ».</p>
+        <p class="aide">Inscrite au journal de chaque campagne en cours, attribuée au tableau de bord.</p>
         <label>Décision <textarea name="texte" rows="4" required maxlength="2000" placeholder="Règle ou décision, en une phrase."></textarea></label>
         <button type="submit" class="primaire">Inscrire</button>
       </form>
     </div>
     <div class="onglet" data-onglet="compte">
       <form id="f-compte" class="formulaire">
-        <p class="aide">Compte Anthropic actif d’atelier (relevé par le point).</p>
+        <p class="aide">Compte Anthropic actif de l’hôte configuré.</p>
         <label>Compte <select name="compte"></select></label>
         <button type="submit" class="primaire">Basculer</button>
       </form>
@@ -108,7 +108,7 @@
   </aside>
 </main>
 <div id="toast" class="toast" hidden role="status"></div>
-<footer>Lecture : <code>pilote.mjs point</code> et le registre des chats des deux hôtes. Actions : chacune joue une commande existante de <code>pilote.mjs</code> sur le bon hôte, avec le jeton de session de l’URL ouverte par AIDE ; ni statut d’issue, ni fusion, ni déploiement. Le serveur ne répond qu’à <code>127.0.0.1</code>. Raccourcis : <kbd>r</kbd> relever, <kbd>a</kbd> actions.</footer>
+<footer>Lecture : <code>pilote.mjs point</code> et le registre des chats configurés. Actions : chacune joue une commande existante de <code>pilote.mjs</code> sur le bon hôte, avec le jeton de session de l’URL ouverte par AIDE ; ni statut d’issue, ni fusion, ni déploiement. Le serveur ne répond qu’à <code>127.0.0.1</code>. Raccourcis : <kbd>r</kbd> relever, <kbd>a</kbd> actions.</footer>
 <script src="app.js"></script>
 </body>
 </html>

@@ -1,33 +1,5 @@
-# UI — contrôler le résultat livré
+# Contrôler le résultat UI
 
-À lire uniquement lorsque le cadreur doit examiner un résultat UI ou
-un écart. Ne déclenche ni surveillance du développeur ni nouvelle revue après merge.
+Comparer les parcours et les preuves de la révision aux critères validés. Vérifier les états, l’accessibilité, le thème et le paquet s’ils font partie du contrat. Pour une migration, vérifier également les comportements à préserver.
 
-Comparer le résultat et les preuves fournies aux critères de l’issue et aux
-décisions validées. Si nécessaire, consulter le raccordement UI de `PROJECT.md`
-et seulement la référence de bibliothèque utile. Ne pas inspecter le code,
-concevoir un correctif, refaire les tests ou charger le catalogue entier.
-
-L’orchestrateur de campagne réalise toutefois sa recette d’usage
-avant merge selon `execution.md` ; il ne rejoue pas les tests techniques.
-
-Le compte rendu existant doit permettre de reconnaître la surface livrée, le
-thème/paquet/version, les principaux composants, les critères satisfaits,
-non satisfaits ou non vérifiés, les vérifications effectuées et les écarts.
-Une migration doit démontrer la préservation des comportements convenus.
-
-Accepter un résultat conforme au contrat déjà validé ; demander un complément
-si une preuve indispensable manque, ou une correction si un critère échoue.
-Une incertitude technique revient au développeur ou à l’expert compétent.
-L’utilisateur arbitre les nouveaux choix visuels ou produit et les changements
-de périmètre, ainsi que les exceptions au Design System.
-L’acceptation ne vaut ni autorisation de merge
-ni autorisation de déploiement.
-
-Exception : dans son mandat explicite, l’orchestrateur peut autoriser le développeur
-à fusionner la PR et le SHA qu’il a validés, sans autoriser de déploiement.
-
-À l’ingestion après merge, réutiliser le bilan validé : capitaliser seulement
-les décisions durables et les versions adoptées, selon les autorisations Obsidian
-existantes. Distinguer version adoptée dans le dépôt et version déployée, cette
-dernière restant inconnue sans preuve de déploiement. Ne pas rouvrir une recette.
+Relier chaque critère à un résultat observable et signaler les éléments non vérifiés. Demander une preuve complémentaire pour un critère ouvert ou une correction pour un écart. `ORGANISATION.md` désigne qui accepte le résultat, arbitre un changement de périmètre et autorise une fusion ou une livraison. Conserver la version et les décisions dans la documentation raccordée si le mandat le prévoit.

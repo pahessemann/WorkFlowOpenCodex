@@ -26,7 +26,7 @@ UI de `PROJECT.md`, sans recopier ses valeurs stables ni le catalogue.
 - Parcours : {{COMPOSITION_MIGRATION_MONTEE_DE_VERSION_OU_MAQUETTE}}
 - Surface et résultat visuel attendus : {{RESULTAT_UI}}
 - Agencement : {{REFERENCE_VALIDEE_OU_VALIDATION_ATTENDUE_OU_NON_NECESSAIRE}}
-- Demande au Design System (cadreur du projet Design System, accord de l’utilisateur) : {{REFERENCE_OU_AUCUNE}}
+- Demande au projet responsable de la bibliothèque (selon le mandat) : {{REFERENCE_OU_AUCUNE}}
 - Delta de version et comportements à préserver : {{DELTA_OU_SANS_OBJET}}
 
 Intégrer les preuves UI utiles aux critères et validations déjà présents.
@@ -36,8 +36,7 @@ Intégrer les preuves UI utiles aux critères et validations déjà présents.
 - Prévisualisation : {{COMMANDE_URL_OU_ENVIRONNEMENT}}
 - Données, compte ou rôle de recette : {{REFERENCE_SANS_SECRET_OU_SANS_OBJET}}
 - Demandes : formulées directement par l’utilisateur dans la tâche développeur.
-- Validation : résultat montré après chaque ensemble cohérent ; aucune mise à
-  jour Linear par micro-ajustement.
+- Validation : résultat montré après chaque ensemble cohérent ; le contrat fixe les étapes de mise à jour du suivi.
 
 ## Critères de clôture
 
@@ -45,7 +44,7 @@ Intégrer les preuves UI utiles aux critères et validations déjà présents.
 - [ ] Les gates `PROJECT.md` déclenchées par le diff sont vertes.
 - [ ] Une seule pull request regroupe l’itération.
 - [ ] Aucun changement ne dépasse la surface validée.
-- [ ] `$dev finaliser <ID>` prépare le bilan ; il est versé dans Obsidian après la fusion vers `main`.
+- [ ] `$dev finaliser <ID>` prépare le bilan ; il est versé dans la documentation raccordée après intégration, si le mandat le prévoit.
 
 ## Règle de blocage
 

@@ -1,27 +1,26 @@
-# Principes du workflow `$dev`
+# Journal des choix de conception du socle
 
-Décisions de conception du socle. Elles ne se remettent en cause que sur décision du responsable
-du workflow, par une évolution (`$dev evolution`, `references/archi.md`).
+Les identifiants historiques permettent de retrouver les capacités introduites. Les mandats, outils retenus et seuils d’une installation figurent dans son `ORGANISATION.md` et sa configuration locale. Les versions correspondantes sont recensées dans le [changelog](../CHANGELOG.md).
 
-| # | Principe |
-| :-- | :-- |
-| P1 | Le responsable cadre une fois (contrat de campagne, GO unique), les agents exécutent seuls. Interruption pour 3 motifs seulement : action irréversible, hors mandat, circuit-breaker (3 échecs). Le reste va au digest. |
-| P2 | Socle de modèles : un modèle fort pour le cadrage et le développement, un modèle de contrôle pour la recette de Milestone, un modèle léger pour la logistique et la pré-lecture ; un modèle visuel pour les choix visuels ; un autre fournisseur en secours (429) et en second regard. |
-| P3 | Proportionnalité, pas de budget : une tâche triviale va toujours au modèle léger ; on ne monte de modèle que sur échec réel. |
-| P4 | Une issue ne nomme jamais de modèle : elle donne la tâche et la criticité, le routeur choisit. |
-| P5 | Linear est la source de vérité ; seuls `cadrage` et `cadrage-court` écrivent le contenu d'une issue. |
-| P6 | Le bilan d'une issue n'entre dans le vault Obsidian qu'après la fusion vers `main`. |
-| P7 | Chats : titre normalisé, carte d'identité, badge ; un chat par campagne, des sous-agents par issue ; seuls les scripts créent les chats de travail. |
-| P8 | Livraison depuis le poste seulement, après GO : plan figé par empreinte, répétition à blanc, arrêt à la première erreur, jamais de retour arrière automatique. |
-| P9 | `❓ AIDE` est la porte d'entrée et le lanceur ; `$dev menage` range les chats, `$dev nettoyeur` reste technique. |
-| P10 | `🏛 ARCHI` conçoit et tient le workflow cohérent ; toute évolution passe par une fiche et un GO. |
-| P11 | Les limites d'admission sont lues dans la configuration de l'hôte et rappelées en clair à chaque reprise ; une règle commune modifiée est inscrite au journal de chaque campagne en cours. |
-| P12 | Les tests qui exigent Windows passent par la passerelle poste ; une issue au poste sort du quota ; un échec d'environnement ne compte pas comme essai. |
-| P13 | Chaque réponse finale d'un chat se termine par une ligne d'état lisible au premier regard. |
-| P14 | Les preuves de recette équivalentes sont vérifiées et réutilisées ; les nouvelles tâches en échec d'environnement ne sont redéposées qu'après diagnostic et changement vérifié. |
-| P15 | En mode autonome, une campagne est un seul chat autonome qui gère tout et un développeur ne traite qu'une issue ; le workflow ne sert qu'à l'affichage, sans admission ni cadreur imposés. |
-| P16 | Le GO unique de lancement autorise les fusions couvertes par le mandat après tests et revue ; une fusion qui déclenche un déploiement attend l'autorisation de l'humain. |
-| P17 | Le tableau de bord est une page locale en lecture seule, liée à `127.0.0.1`, qui recopie les commandes du pilote ; ses futures actions passent toujours par ces commandes et héritent de leurs refus. |
-| P18 | La pastille d’un chat développeur indique qui l’a lancé : 🔵 l’humain, 🤖 une campagne. |
-| P19 | Les ressources de l’hôte priment sur l’autonomie : sous une garde de mémoire libre, rien n’est admis ni relancé, et toute commande lourde attend sa place dans une file commune. |
-| P20 | Lancer une campagne ouvre son chat d’orchestration ; une campagne en cours n’existe jamais sans orchestrateur. |
+| Repère | Capacité publique |
+|---|---|
+| P1 | Cadrer un mandat vérifiable, progresser dans ses limites et signaler les décisions ouvertes. |
+| P2 | Configurer les modèles de développement, de contrôle, de lecture et les solutions de repli disponibles. |
+| P3 | Adapter le routage à la difficulté et aux échecs constatés. |
+| P4 | Décrire la tâche et la criticité dans la fiche. Le routeur résout le modèle. |
+| P5 | Préparer et publier un cadrage dans l’outil de suivi raccordé, dont Linear. |
+| P6 | Capitaliser un bilan après intégration dans la documentation retenue, dont un vault Obsidian. |
+| P7 | Identifier les chats par rôle, suivre leur activité et retrouver leur propriétaire via le registre. |
+| P8 | Livrer sur plan figé par empreinte avec répétition à blanc, journal et arrêt sur erreur. |
+| P9 | Utiliser AIDE comme lanceur, distinguer rangement des chats et nettoyage technique. |
+| P10 | Proposer et vérifier les évolutions du workflow dans le chat ARCHI. |
+| P11 | Lire les limites de l’hôte à la reprise et diffuser les décisions applicables aux campagnes concernées. |
+| P12 | Déléguer une recette à une passerelle Windows configurée et reconnaître les échecs d’environnement. |
+| P13 | Terminer le rapport par une ligne d’état et le prochain geste attendu. |
+| P14 | Réutiliser une preuve équivalente après vérification et diagnostiquer un échec avant redépôt. |
+| P15 | En mode autonome, confier la campagne à un orchestrateur et isoler le travail par issue. |
+| P16 | Distinguer une fusion couverte par le mandat d’une fusion qui déclenche aussi une livraison. |
+| P17 | Consulter le tableau local en boucle locale et soumettre ses actions aux contrôles du pilote. |
+| P18 | Distinguer les chats ouverts directement et ceux ouverts par une campagne. |
+| P19 | Différer le travail selon les ressources de l’hôte et mettre les commandes lourdes en file. |
+| P20 | Ouvrir ou retrouver l’orchestrateur au lancement, sans double exécution. |

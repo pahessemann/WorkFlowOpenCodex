@@ -4,7 +4,7 @@ Le ménage ne s'occupe que des chats. Worktrees, branches, processus et caches r
 
 ## Analyse (lecture seule) : `node <pilote> menage --chats-fichier <f> [--linear-fichier <f>]`
 
-Modèle : routeur `pilotage leger`. L'agent fournit la liste des chats des deux hôtes, sous la forme `[{ id, titre, hote, archive, maj, dossier }]` lue avec `list_threads`, en incluant les dossiers de la barre latérale. Il peut fournir en option l'état Linear des issues liées. `pilote.mjs` confronte ces chats au registre des deux hôtes, aux campagnes et à la taille des sessions.
+Modèle : routeur `pilotage leger`. L'agent fournit la liste des chats des hôtes raccordés, sous la forme `[{ id, titre, hote, archive, maj, dossier }]` lue avec `list_threads`, en incluant les dossiers de la barre latérale. Il peut fournir en option l'état Linear des issues liées. `pilote.mjs` confronte ces chats au registre des deux hôtes, aux campagnes et à la taille des sessions.
 
 | Catégorie | Critère | Action | Sûre |
 | :--- | :--- | :--- | :---: |
@@ -17,18 +17,18 @@ Modèle : routeur `pilotage leger`. L'agent fournit la liste des chats des deux 
 | `sans_ligne` | dernier message sans ligne d'état (relevé par le réveil, v2.5) | rappeler la règle au chat | non |
 | `trop_lourd` | contexte estimé au-delà de `chats.seuil_contexte` | fiche de reprise, recréation, archivage de l'ancien | non |
 
-En tête du rapport viennent les rappels : `⏸ GO` en attente depuis plus de 24 h, et `⛔` depuis plus de 48 h. Viennent ensuite une ligne par chat (numéro, titre, catégorie, action, sûre ou non), puis les totaux et la commande pour appliquer. Le rapport fait 40 lignes au plus. Au-delà, il donne un résumé par catégorie, et le détail va dans `.pilote/menage/<date>.md`. L'analyse est gardée dans `.pilote/menage/derniere.json`.
+En tête du rapport viennent les rappels : `⏸ GO` en attente depuis plus de 24 h, et `⛔` depuis plus de le délai configuré. Viennent ensuite une ligne par chat (numéro, titre, catégorie, action, sûre ou non), puis les totaux et la commande pour appliquer. Le rapport fait 40 lignes au plus. Au-delà, il donne un résumé par catégorie, et le détail va dans `.pilote/menage/<date>.md`. L'analyse est gardée dans `.pilote/menage/derniere.json`.
 
 ## Application : `node <pilote> menage appliquer surs | <numéros> | tout`
 
 - `surs` : seulement les actions sûres. `<numéros>` : les lignes choisies, sûres ou non. `tout` : tout, sauf les chats dormants.
 - Sur atelier, `pilote.mjs` applique lui-même : renommer, ranger, archiver et poster, par l'app-server. Pour les chats du poste, il rend `operations_outil`, que l'agent applique avec les outils de l'application (`set_thread_title`, `move_thread_to_sidebar_section`, `set_thread_archived`).
 - **Garde-fous** : archiver ne supprime jamais rien. Les chats `❓ AIDE`, `🏛 ARCHI` et les chats de campagne en cours ne sont jamais archivés. Chaque action est inscrite au registre avec sa date (`historique`).
-- **`🏛 ARCHI`** : jamais archivé, clos ni recréé par le ménage, même avec `appliquer tout`. Il peut être rattaché au registre et signalé `trop_lourd` (action à décider, sans opération automatique) : ARCHI écrit alors sa fiche de reprise et Paul le recrée à la main (`archi.md`).
+- **`🏛 ARCHI`** : jamais archivé, clos ni recréé par le ménage, même avec `appliquer tout`. Il peut être rattaché au registre et signalé `trop_lourd` (action à décider, sans opération automatique) : ARCHI prépare sa fiche puis applique [la reprise vérifiée](clear.md).
 
 ## Passage hebdomadaire
 
-`menage.hebdo` (lundi 08:00) : une automatisation du poste lance l'analyse et applique `surs`, puis poste dans `❓ AIDE` un rapport de 10 lignes au plus (ce qui a été fait, ce qui attend une décision). Le digest de chaque campagne affiche « Ménage : N actions en attente de décision » quand N > 0.
+Si un passage périodique est prévu dans `ORGANISATION.md`, configurer son horaire, les actions déléguées et la destination du rapport. `menage` seul fournit l’analyse.
 
 ## Archivage automatique : fin d'un chat (v2.15.3)
 
@@ -36,14 +36,14 @@ Le réveil range dans `99 Archives`, après `chats.archive_apres_heures` (1 h), 
 
 - ligne `✅ TERMINÉ` ou statut `clos`, sauf chat d'une issue encore ouverte ;
 - **issue close** : chat lié à une issue close, quelle que soit sa dernière ligne (l'issue est aussi lue dans le sujet d'un cadreur, ex.
-  `deblocage-DEV-1050`, `fusion-DEV-1385`, `livraison-DEV-1360`) ;
-- **inactif** : aucune activité depuis `chats.inactif_archive_heures` (48 h), sauf GO de Paul attendu (`⏸`) et chat `DEV` d'une issue ouverte ;
-- **campagne close** : dès `pilote.mjs campagne cloturer <nom>` (v3.6.1), le chat de campagne est archivé tout de suite s'il est au repos, sinon au prochain réveil, sans délai ; pour une campagne close autrement, quand son 📘 BILAN est terminé ou `chats.campagne_close_archive_heures` après la clôture (24 h par défaut ; 1 h sur atelier).
+  `deblocage-DEMO-1`, `fusion-DEMO-2`, `livraison-DEMO-3`) ;
+- **inactif** : aucune activité depuis `chats.inactif_archive_heures` (le délai configuré), sauf GO en attente (`⏸`) et chat `DEV` d'une issue ouverte ;
+- **campagne close** : dès `pilote.mjs campagne cloturer <nom>` (v3.6.1), le chat de campagne est archivé tout de suite s'il est au repos, sinon au prochain réveil, sans délai ; pour une campagne close autrement, quand son 📘 BILAN est terminé ou `chats.campagne_close_archive_heures` après la clôture (24 h par défaut).
 
-Jamais : `❓ AIDE`, `🏛 ARCHI`, une campagne en cours, un chat en plein tour, ni un chat qui attend Paul (statut `attente_go` ou ligne `⏸`), y compris le chat d'une campagne close (v3.6.3, D78 : des retouches demandées après la clôture peuvent attendre un GO). L'archivage est réversible (désarchiver dans l'application).
+Jamais : `❓ AIDE`, `🏛 ARCHI`, une campagne en cours, un chat en plein tour, ni un chat qui attend une décision (statut `attente_go` ou ligne `⏸`), y compris le chat d'une campagne close (des retouches demandées après la clôture peuvent attendre un GO). L'archivage est réversible (désarchiver dans l'application).
 
-Sur le poste (v2.16), la passerelle applique les mêmes règles aux chats du workflow du poste (✅ depuis 1 h, inactif 48 h), jamais aux
-chats libres de Paul (`poste.md`).
+Sur le poste (v2.16), la passerelle applique les mêmes règles aux chats du workflow du poste (✅ depuis 1 h, inactivité au-delà du délai configuré), jamais aux
+chats libres du responsable (`poste.md`).
 
 v2.18 : un chat `💬 PROJET` (discussion, `discuter.md`) est rangé par le réveil après 24 h sans activité (`chats.discussion_archive_heures`), ou 1 h après sa ligne `✅`.
 

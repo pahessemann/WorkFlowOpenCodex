@@ -1,6 +1,6 @@
 {
-  "version": "2.8.0",
-  "description": "Évaluations du workflow $dev v2.8.0 : un cas par commande, plus les cas limites. Exécuter : node scripts/evals.mjs",
+  "version": "3.7.0",
+  "description": "Évaluations du pilote avec des projets fictifs et des registres temporaires. Exécuter node scripts/evals.mjs.",
   "cas": [
     {
       "id": "composer",
@@ -48,7 +48,10 @@
           "contrat",
           "demo"
         ]
-      ]
+      ],
+      "config": {
+        "appServerFactice": "appserver.jsonl"
+      }
     },
     {
       "id": "lancer-sans-contrat",
@@ -191,7 +194,10 @@
           "demo",
           "auto"
         ]
-      ]
+      ],
+      "config": {
+        "appServerFactice": "appserver.jsonl"
+      }
     },
     {
       "id": "prototype",
@@ -266,7 +272,10 @@
           "demo",
           "auto"
         ]
-      ]
+      ],
+      "config": {
+        "appServerFactice": "appserver.jsonl"
+      }
     },
     {
       "id": "pause",
@@ -302,7 +311,10 @@
           "demo",
           "auto"
         ]
-      ]
+      ],
+      "config": {
+        "appServerFactice": "appserver.jsonl"
+      }
     },
     {
       "id": "reprendre",
@@ -342,7 +354,10 @@
           "pause",
           "demo"
         ]
-      ]
+      ],
+      "config": {
+        "appServerFactice": "appserver.jsonl"
+      }
     },
     {
       "id": "etat",
@@ -447,7 +462,10 @@
           "DEV-1",
           "echec"
         ]
-      ]
+      ],
+      "config": {
+        "appServerFactice": "appserver.jsonl"
+      }
     },
     {
       "id": "trivial-sensible",
@@ -465,20 +483,23 @@
       }
     },
     {
-      "id": "deploiement-atelier",
-      "commande": "limite : déploiement refusé sur atelier",
+      "id": "deploiement-cible-hors-liste",
+      "commande": "Le déployeur refuse un environnement absent de la configuration.",
       "argv": [
         "deployer",
-        "deployeur",
-        "serveur1"
+        "versions",
+        "autre"
       ],
       "attendu": {
         "code": 3,
-        "contient": "DÉPLOIEMENT REFUSÉ SUR CET HÔTE"
+        "contient": "ENVIRONNEMENT NON AUTORISÉ"
       },
       "config": {
-        "hote": "atelier",
-        "deploiement_serveurs": false
+        "deploiement": {
+          "environnements": [
+            "essai"
+          ]
+        }
       }
     },
     {
@@ -509,7 +530,7 @@
       ],
       "attendu": {
         "code": 2,
-        "contient": "MODÈLE RÉSERVÉ À PAUL"
+        "contient": "MODÈLE RÉSERVÉ"
       },
       "config": {
         "modeles": {
@@ -657,8 +678,8 @@
       ]
     },
     {
-      "id": "dev1335-carte",
-      "commande": "démarrage DEV-1335 à blanc : carte absente générée sur place",
+      "id": "fiche-livrable-carte",
+      "commande": "démarrage DEMO-3 à blanc : carte absente générée sur place",
       "config": {
         "projets": {
           "mon-app": {
@@ -680,13 +701,13 @@
           "composer",
           "demo",
           "mon-app",
-          "DEV-1335"
+          "DEMO-3"
         ]
       ],
       "argv": [
         "ouvrir",
         "demo",
-        "DEV-1335",
+        "DEMO-3",
         "--a-blanc",
         "--fiche",
         "Imaginer une direction artistique pour mon application : planche statique et note. Aucun code. Recette développeur : SANS OBJET. Utiliser Fable 5.2 pour imaginer et produire les visuels."
@@ -697,8 +718,8 @@
       }
     },
     {
-      "id": "dev1335-fable52",
-      "commande": "démarrage DEV-1335 : mention de Fable 5.2 ignorée et signalée",
+      "id": "fiche-livrable-fable52",
+      "commande": "démarrage DEMO-3 : mention de Fable 5.2 ignorée et signalée",
       "config": {
         "projets": {
           "mon-app": {
@@ -720,25 +741,25 @@
           "composer",
           "demo",
           "mon-app",
-          "DEV-1335"
+          "DEMO-3"
         ]
       ],
       "argv": [
         "ouvrir",
         "demo",
-        "DEV-1335",
+        "DEMO-3",
         "--a-blanc",
         "--fiche",
         "Imaginer une direction artistique pour mon application : planche statique et note. Aucun code. Recette développeur : SANS OBJET. Utiliser Fable 5.2 pour imaginer et produire les visuels."
       ],
       "attendu": {
         "code": 0,
-        "contient": "réservé à Paul : à lancer à la main si Paul le souhaite"
+        "contient": "réservé au responsable"
       }
     },
     {
-      "id": "dev1335-livrable",
-      "commande": "démarrage DEV-1335 : livrable sans code, démarrage allégé",
+      "id": "fiche-livrable-livrable",
+      "commande": "démarrage DEMO-3 : livrable sans code, démarrage allégé",
       "config": {
         "projets": {
           "mon-app": {
@@ -760,13 +781,13 @@
           "composer",
           "demo",
           "mon-app",
-          "DEV-1335"
+          "DEMO-3"
         ]
       ],
       "argv": [
         "ouvrir",
         "demo",
-        "DEV-1335",
+        "DEMO-3",
         "--a-blanc",
         "--fiche",
         "Imaginer une direction artistique pour mon application : planche statique et note. Aucun code. Recette développeur : SANS OBJET. Utiliser Fable 5.2 pour imaginer et produire les visuels."
@@ -777,8 +798,8 @@
       }
     },
     {
-      "id": "dev1335-choix-visuel",
-      "commande": "démarrage DEV-1335 : routage choix-visuel sur Fable 5.1",
+      "id": "fiche-livrable-choix-visuel",
+      "commande": "démarrage DEMO-3 : routage choix-visuel sur Fable 5.1",
       "config": {
         "projets": {
           "mon-app": {
@@ -800,13 +821,13 @@
           "composer",
           "demo",
           "mon-app",
-          "DEV-1335"
+          "DEMO-3"
         ]
       ],
       "argv": [
         "ouvrir",
         "demo",
-        "DEV-1335",
+        "DEMO-3",
         "--a-blanc",
         "--fiche",
         "Imaginer une direction artistique pour mon application : planche statique et note. Aucun code. Recette développeur : SANS OBJET. Utiliser Fable 5.2 pour imaginer et produire les visuels."
@@ -817,7 +838,7 @@
       }
     },
     {
-      "id": "dev1335-depot-introuvable",
+      "id": "fiche-livrable-depot-introuvable",
       "commande": "blocage précis : dépôt introuvable, qui le fournit",
       "config": {
         "projets": {
@@ -832,22 +853,22 @@
           "composer",
           "demo",
           "mon-app",
-          "DEV-1335"
+          "DEMO-3"
         ]
       ],
       "argv": [
         "ouvrir",
         "demo",
-        "DEV-1335",
+        "DEMO-3",
         "--a-blanc"
       ],
       "attendu": {
         "code": 2,
-        "contient": "Paul doit cloner le dépôt"
+        "contient": "cloner le dépôt"
       }
     },
     {
-      "id": "dev1335-sans-reglage",
+      "id": "fiche-livrable-sans-reglage",
       "commande": "démarrage sans réglage (--fiche absent) : fiche lue automatiquement, mention de modèle ignorée et signalée",
       "config": {
         "projets": {
@@ -866,7 +887,7 @@
           "contenu": "# PROJECT\n"
         },
         {
-          "fichier": "fiches/DEV-1335.md",
+          "fichier": "fiches/DEMO-3.md",
           "contenu": "# Direction artistique mon application\nPlanche statique et note. Aucun code. Recette développeur : SANS OBJET. Utiliser Fable 5.2 pour imaginer et produire les visuels.\n"
         },
         [
@@ -874,18 +895,18 @@
           "composer",
           "demo",
           "mon-app",
-          "DEV-1335"
+          "DEMO-3"
         ]
       ],
       "argv": [
         "ouvrir",
         "demo",
-        "DEV-1335",
+        "DEMO-3",
         "--a-blanc"
       ],
       "attendu": {
         "code": 0,
-        "contient": "réservé à Paul : à lancer à la main si Paul le souhaite"
+        "contient": "réservé au responsable"
       }
     },
     {
@@ -916,7 +937,7 @@
           "composer",
           "demo",
           "mon-app",
-          "DEV-1335"
+          "DEMO-3"
         ]
       ],
       "argv": [
@@ -1001,7 +1022,7 @@
       "argv": [
         "chat-travail",
         "DEV",
-        "deployeur",
+        "service-demo",
         "#0 livraison",
         "--modele",
         "claude-opus-5-5",
@@ -1013,14 +1034,14 @@
       }
     },
     {
-      "id": "deployeur-signale-livraison",
+      "id": "plan-signale-livraison",
       "commande": "campagne à livraison locale : le contexte signale la livraison au lieu de bloquer en silence",
       "avant": [
         [
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9",
           "--mode",
           "supervise",
@@ -1070,7 +1091,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9",
           "--mode",
           "supervise",
@@ -1101,7 +1122,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9",
           "--mode",
           "supervise",
@@ -1132,7 +1153,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9",
           "--mode",
           "supervise",
@@ -1179,15 +1200,15 @@
         "cadrage",
         "test-v2-3",
         "--projet",
-        "deployeur",
+        "service-demo",
         "--depuis-modele",
         "gpt-6-luna",
         "--fiche",
-        "Paul : $dev cadrage test-v2-3 (démonstration v2.3)"
+        "Demande : $dev cadrage test-v2-3 (démonstration v2.3)"
       ],
       "attendu": {
         "code": 0,
-        "contient": "→ ouvert : 🟣 CADRE · deployeur · test-v2-3 (Fable 5.1, 03 Cadrage & prototypes)"
+        "contient": "→ ouvert : 🟣 CADRE · service-demo · test-v2-3 (Fable 5.1, 03 Cadrage & prototypes)"
       }
     },
     {
@@ -1208,11 +1229,11 @@
           "cadrage",
           "test-v2-3",
           "--projet",
-          "deployeur",
+          "service-demo",
           "--depuis-modele",
           "gpt-6-luna",
           "--fiche",
-          "Paul : $dev cadrage test-v2-3 (démonstration v2.3)"
+          "Demande : $dev cadrage test-v2-3 (démonstration v2.3)"
         ]
       ],
       "argv": [
@@ -1220,11 +1241,11 @@
         "cadrage",
         "test-v2-3",
         "--projet",
-        "deployeur",
+        "service-demo",
         "--depuis-modele",
         "gpt-6-luna",
         "--fiche",
-        "Paul : $dev cadrage test-v2-3 (démonstration v2.3)"
+        "Demande : $dev cadrage test-v2-3 (démonstration v2.3)"
       ],
       "attendu": {
         "code": 0,
@@ -1250,7 +1271,7 @@
         "--depuis-modele",
         "gpt-6-luna",
         "--fiche",
-        "Paul : $dev cadrage-court DEV-1"
+        "Demande : $dev cadrage-court DEV-1"
       ],
       "attendu": {
         "code": 0,
@@ -1301,7 +1322,10 @@
           "sandbox": "danger-full-access",
           "approvalPolicy": "never"
         },
-        "appServerFactice": "as.jsonl"
+        "appServerFactice": "as.jsonl",
+        "chats": {
+          "dormant_jours": 365000
+        }
       },
       "avant": [
         {
@@ -1390,7 +1414,7 @@
         "--depuis-modele",
         "gpt-6-luna",
         "--fiche",
-        "Paul : $dev evolution routage visuel"
+        "Demande : $dev evolution routage visuel"
       ],
       "attendu": {
         "code": 0,
@@ -1414,11 +1438,11 @@
         "--depuis-modele",
         "gpt-6-luna",
         "--fiche",
-        "Paul : nouveau routage visuel"
+        "Demande : nouveau routage visuel"
       ],
       "attendu": {
         "code": 0,
-        "contient": "Paul : nouveau routage visuel\\n\\n$dev evolution routage visuel"
+        "contient": "Demande : nouveau routage visuel\\n\\n$dev evolution routage visuel"
       }
     },
     {
@@ -1639,7 +1663,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9",
           "--mode",
           "supervise",
@@ -1688,7 +1712,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9",
           "--mode",
           "supervise",
@@ -1720,7 +1744,7 @@
       ],
       "argv": [
         "decision-globale",
-        "Paul : dev_max relevé à 6"
+        "Demande : dev_max relevé à 6"
       ],
       "attendu": {
         "code": 0,
@@ -1753,7 +1777,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9",
           "--mode",
           "supervise",
@@ -1767,7 +1791,7 @@
       ],
       "attendu": {
         "code": 0,
-        "contient": "\"consigne\": \"Limites d'admission actuelles sur cet hôte (poste.local.json) : 6 développements actifs et 4 charges lourdes par campagne, 8 sur l'hôte."
+        "contient": "6 développements actifs et 4 charges lourdes par campagne, 8 sur l'hôte."
       }
     },
     {
@@ -1806,7 +1830,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9"
         ]
       ],
@@ -1841,7 +1865,7 @@
           "campagne",
           "composer",
           "livr",
-          "deployeur",
+          "service-demo",
           "DEV-9"
         ]
       ],
@@ -1860,7 +1884,7 @@
       "avant": [
         {
           "fichier": "chats.json",
-          "contenu": "{\"C9\":{\"role\":\"CADRE\",\"titre\":\"🟣 CADRE · mon-api · refonte\",\"statut\":\"actif\",\"derniere_ligne\":\"⏳ EN ATTENTE · réponses de Paul au lot de questions · Toi : répondre au lot\"}}"
+          "contenu": "{\"C9\":{\"role\":\"CADRE\",\"titre\":\"🟣 CADRE · mon-api · refonte\",\"statut\":\"actif\",\"derniere_ligne\":\"⏳ EN ATTENTE · réponses au cadrage · Toi : répondre au lot\"}}"
         }
       ],
       "argv": [
@@ -1869,7 +1893,7 @@
       ],
       "attendu": {
         "code": 0,
-        "contient": "🟣 CADRE · mon-api · refonte — ⏳ EN ATTENTE · réponses de Paul"
+        "contient": "🟣 CADRE · mon-api · refonte — ⏳ EN ATTENTE · réponses au cadrage"
       }
     },
     {
@@ -1937,7 +1961,7 @@
         "--depuis-role",
         "ARCHI",
         "--fiche",
-        "Paul : cadrer la transition"
+        "Demande : cadrer la transition"
       ],
       "attendu": {
         "code": 0,
@@ -2031,11 +2055,14 @@
       "attendu": {
         "code": 0,
         "contient": "| demo (AUTO) | 0/2 (0 %) |"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
-      "id": "point-action-paul",
-      "commande": "$dev point liste ce que Paul doit faire",
+      "id": "point-action-humaine",
+      "commande": "$dev point liste les actions humaines",
       "argv": [
         "point",
         "--texte"
@@ -2073,12 +2100,15 @@
           "--quoi",
           "fournir le compte (proposé : compte _2)",
           "--reserve",
-          "secret à fournir par Paul"
+          "secret à fournir par le responsable"
         ]
       ],
       "attendu": {
         "code": 0,
         "contient": "1. fournir le compte (proposé : compte _2) — débloque 1 issue(s) (DEV-1)"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2119,6 +2149,9 @@
       "attendu": {
         "code": 2,
         "contient": "CAUSE ABSENTE"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2160,6 +2193,9 @@
       "attendu": {
         "code": 2,
         "contient": "ATTENTE INCONNUE"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2171,7 +2207,7 @@
         "demo",
         "DEV-3",
         "--motif",
-        "décision de Paul du 20/11"
+        "ajout prévu au contrat de test"
       ],
       "avant": [
         [
@@ -2200,6 +2236,9 @@
       "attendu": {
         "code": 0,
         "contient": "\"ajoutees\": [\n    \"DEV-3\""
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2238,6 +2277,9 @@
       "attendu": {
         "code": 2,
         "contient": "MOTIF ABSENT"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2277,6 +2319,9 @@
       "attendu": {
         "code": 2,
         "contient": "ARGUMENT ABSENT"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2313,6 +2358,9 @@
       "attendu": {
         "code": 0,
         "contient": "aucune issue à recetter"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2349,6 +2397,9 @@
       "attendu": {
         "code": 0,
         "contient": "\"chaine\": []"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2386,6 +2437,9 @@
       "attendu": {
         "code": 0,
         "contient": "\"etait_empilee_sur\": null"
+      },
+      "config": {
+        "appServerFactice": "appserver.jsonl"
       }
     },
     {
@@ -2450,7 +2504,7 @@
         },
         "appServerFactice": "as.jsonl",
         "projets": {
-          "deployeur": {
+          "service-demo": {
             "chemin": "."
           }
         }
@@ -2459,19 +2513,19 @@
         [
           "lancer",
           "discuter",
-          "deployeur",
+          "service-demo",
           "registre",
           "--fiche",
-          "Paul : $dev discuter deployeur registre"
+          "Demande : $dev discuter service-demo registre"
         ]
       ],
       "argv": [
         "lancer",
         "discuter",
-        "deployeur",
+        "service-demo",
         "registre",
         "--fiche",
-        "Paul : $dev discuter deployeur registre"
+        "Demande : $dev discuter service-demo registre"
       ],
       "attendu": {
         "code": 0,
@@ -2490,7 +2544,7 @@
         },
         "appServerFactice": "as.jsonl",
         "projets": {
-          "deployeur": {
+          "service-demo": {
             "chemin": "."
           }
         }
@@ -2532,7 +2586,7 @@
     },
     {
       "id": "poste-demander-en-file",
-      "commande": "poste demander une commande serveur : en file pour l’écoute du poste, jamais confiée à Paul (v2.19)",
+      "commande": "poste demander une commande serveur : en file pour l’écoute du poste, jamais confiée au responsable (v2.19)",
       "argv": [
         "poste",
         "demander",
@@ -2596,6 +2650,31 @@
       "attendu": {
         "code": 2,
         "contient": "SOUS-COMMANDE INCONNUE"
+      }
+    },
+    {
+      "id": "delegation-profil",
+      "commande": "La fiche déléguée indique le profil à charger sur son hôte.",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl"
+      },
+      "argv": [
+        "chat-travail",
+        "DEV",
+        "mon-api",
+        "issue test",
+        "--modele",
+        "claude-opus-5-5",
+        "--issue",
+        "DEV-1",
+        "--consigne",
+        "Traiter DEV-1."
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "ORGANISATION.md",
+        "fichier": "as.jsonl"
       }
     }
   ]

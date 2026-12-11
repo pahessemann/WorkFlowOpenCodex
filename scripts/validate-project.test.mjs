@@ -13,20 +13,6 @@ const scriptPath = join(
 
 const remplir = (tpl) => tpl.replace(/{{PROJECT_NAME}}/g, "Test").replace(/{{[A-Z_]+}}/g, "Aucune.");
 
-function agentsWithUnit(unitContract) {
-  return `# AGENTS.md — Test
-
-## Unité de travail
-
-${unitContract}
-
-## Données legacy
-
-L'application ne se connecte jamais directement à une base SQL Server legacy.
-Une investigation explicitement autorisée reste en lecture seule.
-`;
-}
-
 function projectWithExceptions(exceptions = "- Aucune exception.") {
   return `# PROJECT.md — Test
 
@@ -70,10 +56,6 @@ async function runValidator(agents, project) {
   }
 }
 
-function uniteCheck(result) {
-  return result.checks.find((item) => item.name === "unite-travail");
-}
-
 test("accepte le modèle canonique généré pour un nouveau projet", async () => {
   const template = await readFile(new URL("../templates/AGENTS.projet.md", import.meta.url), "utf8");
   const agents = remplir(template);
@@ -81,16 +63,6 @@ test("accepte le modèle canonique généré pour un nouveau projet", async () =
   assert.equal(execution.status, 0, JSON.stringify(result.checks));
   assert.equal(result.status, "READY");
   assert.equal(result.checks.find((item) => item.name === "aucun-chemin-absolu")?.status, "PASS");
-});
-
-test("accepte un document du vault nommé runbook mais refuse un runbook comme règle", async () => {
-  const template = await readFile(new URL("../templates/AGENTS.projet.md", import.meta.url), "utf8");
-  const agents = remplir(template);
-  const contexte = (r) => r.checks.find((item) => item.name === "aucun-contexte-historique")?.status;
-  const document = await runValidator(agents, projectWithExceptions("- Procédure sandbox : `vault:apps/existant/test/runbook-maj-sandbox.md`"));
-  assert.equal(contexte(document.result), "PASS", "un document du vault nommé runbook est accepté");
-  const regle = await runValidator(agents, projectWithExceptions("- Suivre le runbook FlowPilot pour chaque issue."));
-  assert.equal(contexte(regle.result), "FAIL", "un runbook comme règle active reste refusé");
 });
 
 test("signale un chemin propre à un poste sans bloquer le projet", async () => {
@@ -107,18 +79,22 @@ test("signale un chemin propre à un poste sans bloquer le projet", async () => 
   assert.match(absolute?.detail ?? "", /\/Users\/quelquun/);
 });
 
-test("refuse un AGENTS.md qui cite encore un ancien workflow", async () => {
-  const { execution, result } = await runValidator(
-    "# AGENTS.md — Test\n\nWorkflow : `$dev` v2.2 (skill personnel).\nUne issue est lancée par le chef de projet de l’ancien workflow.\n",
-    projectWithExceptions(),
-  );
-  assert.equal(execution.status, 1);
-  assert.equal(result.checks.find((i) => i.name === "aucun-ancien-workflow")?.status, "FAIL");
+test("accepte un rôle et une procédure propres à l’organisation", async () => {
+  const { result } = await runValidator("Workflow : $dev v2.2. Le chef de projet suit le runbook.", projectWithExceptions());
+  assert.equal(result.status, "READY");
 });
 
-test("refuse un AGENTS.md de plus de 60 lignes ou sans renvoi au workflow", async () => {
-  const long = "# AGENTS.md — Test\n" + "- règle\n".repeat(70);
-  const { result } = await runValidator(long, projectWithExceptions());
-  assert.equal(result.checks.find((i) => i.name === "agents-court")?.status, "FAIL");
+test("signale un contrat sans renvoi au workflow", async () => {
+  const { result } = await runValidator("# Contrat projet", projectWithExceptions());
   assert.equal(result.checks.find((i) => i.name === "renvoi-workflow")?.status, "FAIL");
+});
+
+test("accepte un projet prêt avec ses propres sources de configuration", async () => {
+  const projet = projectWithExceptions("- Configuration fournie par le service de test.")
+    .replace("RACCORDEMENT", "PRET_POUR_DEVELOPPEMENT")
+    .replace("- Environnement : local", "- Bootstrap attendu : `outil prêt`\n- Reprise de préflight autorisée : `relancer le contrôle`")
+    .replace("- Sans objet — projet en raccordement.", ["diff", "lint", "types", "tests", "build", "security"]
+      .map((gate) => "`final:" + gate + "` — commande du projet").join("\n"));
+  const { result } = await runValidator("Voir WORKFLOW.md", projet);
+  assert.equal(result.status, "READY", JSON.stringify(result.checks));
 });

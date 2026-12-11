@@ -11,7 +11,9 @@ import { lireConfig, Refus, VERSION, RACINE } from './pilote.mjs';
 const ASSETS = path.join(RACINE, 'assets', 'tableau');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
 const VIVANTS = ['actif', 'attente_go', 'bloque', 'a_creer'];
-const MOTIF = 'Paul, via le tableau de bord';
+const MOTIF = 'demande depuis le tableau de bord';
+// Les deux générations de configuration peuvent coexister pendant une migration.
+const livraisonsManuelles = (cfg) => [...new Set([...(cfg.livraison_manuelle || []), ...(cfg.livraison_par_paul || [])])];
 const refuser = (titre, message, code = 2) => { throw new Refus(titre, message, code); };
 
 // Ports : Windows réserve des plages de 100 ports qui changent à chaque démarrage (Hyper-V, WSL) ; le serveur essaie le port voulu puis les ports de secours, et tableau.json garde le port effectif.
@@ -72,13 +74,13 @@ const texteBorne = (s, min, max, quoi) => { const t = String(s ?? '').replace(/\
 export const ACTIONS = {
   pause: { hote: 'local', argv: (p) => ['pause', nom(p.campagne), ...(p.economie ? ['--economie'] : [])] },
   reprendre: { hote: 'local', argv: (p) => ['reprendre', nom(p.campagne), '--motif', MOTIF] },
-  'relancer-chat': { hote: 'atelier', argv: (p) => { if (!RE.chat.test(String(p.chat || ''))) invalide('chat'); return ['relancer-chat', p.chat, '--motif', 'relance demandée par ' + MOTIF]; } },
+  'relancer-chat': { hote: 'atelier', argv: (p) => { if (!RE.chat.test(String(p.chat || ''))) invalide('chat'); return ['relancer-chat', p.chat, '--motif', MOTIF]; } },
   chat: { hote: 'atelier', argv: (p) => ['chat', nom(p.campagne)] },
   lancer: { hote: 'local', delai: 180000, argv: (p, cfg) => { if (!COMMANDES_LANCEUR.includes(p.commande)) invalide('commande : ' + COMMANDES_LANCEUR.join(', ')); const args = String(p.args || '').trim().split(/\s+/).filter(Boolean); if (args.length > 12 || args.some((a) => !RE.mot.test(a))) invalide('arguments'); if (p.projet && !cfg.projets?.[p.projet]) invalide('projet inconnu'); if (p.garder && !RE.chat.test(String(p.garder))) invalide('garder');
     return ['lancer', p.commande, ...args, '--depuis-role', 'AIDE', '--depuis-modele', cfg.modeles?.aide || 'gpt-6-luna', '--fiche-stdin', ...(p.projet ? ['--projet', p.projet] : []), ...(p.nouveau ? ['--nouveau'] : []), ...(p.garder ? ['--garder', p.garder] : [])]; }, entree: (p) => { const f = texteBorne(p.fiche, 10, 4000, 'fiche de lancement'); if (f.split('\n').length > 15) invalide('fiche de lancement : 15 lignes au plus'); return f; } },
   'livraison-info': { hote: 'local', argv: (p) => ['livraison-info', nom(p.campagne)] },
   'livraison-go': { hote: 'atelier', argv: (p) => { if (!RE.empreinte.test(String(p.empreinte || ''))) invalide('empreinte : au moins 8 caractères hexadécimaux du sha256 du plan'); return ['livraison-go', nom(p.campagne), String(p.plan || '')]; } },
-  'decision-globale': { hote: 'atelier', argv: () => ['decision-globale', '--texte-stdin'], entree: (p) => 'Paul (' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ', via le tableau de bord) : ' + texteBorne(p.texte, 5, 2000, 'décision') },
+  'decision-globale': { hote: 'atelier', argv: () => ['decision-globale', '--texte-stdin'], entree: (p) => 'Tableau de bord (' + new Date().toISOString().slice(0, 16).replace('T', ' ') + ') : ' + texteBorne(p.texte, 5, 2000, 'décision') },
   'abonnement-compte': { hote: 'atelier', argv: (p) => { if (!RE.compte.test(String(p.compte || ''))) invalide('compte'); return ['abonnement', 'compte', p.compte]; } },
   menage: { hote: 'local', delai: 180000, argv: (p) => p.appliquer ? ['menage', 'appliquer', 'surs'] : ['menage'] },
 };
@@ -88,9 +90,9 @@ const sha256 = (t) => createHash('sha256').update(t).digest('hex');
 export async function jouerAction(cfg, { action, ...params }, { fichierConfig = null } = {}) {
   const spec = ACTIONS[action]; if (!spec) refuser('ACTION INCONNUE', String(action || '') + ' ; actions : ' + Object.keys(ACTIONS).join(', '), 400);
   const argv = spec.argv(params, cfg); const entree = spec.entree ? spec.entree(params) : null;
-  if (action === 'livraison-go') { // la livraison par Paul (livraison_par_paul) n’a pas de bouton ; le pilote refuse de toute façon ; l’empreinte saisie doit être celle du plan présenté
+  if (action === 'livraison-go') { // la livraison réservée n’a pas de bouton ; le pilote refuse de toute façon ; l’empreinte saisie doit être celle du plan présenté
     const info = await pilote(cfg, ['livraison-info', params.campagne], { fichierConfig });
-    if ((cfg.livraison_par_paul || []).includes(info.projet)) refuser('LIVRAISON PAR PAUL', 'le projet ' + info.projet + ' est déployé par Paul depuis le déployeur', 403);
+    if (livraisonsManuelles(cfg).includes(info.projet)) refuser('LIVRAISON RÉSERVÉE', 'le projet ' + info.projet + ' est réservé à la livraison manuelle', 403);
     if (!info.plan_texte) refuser('PLAN ABSENT', 'aucun plan de livraison présenté pour ' + params.campagne, 6);
     const emp = sha256(info.plan_texte); if (!emp.startsWith(String(params.empreinte).toLowerCase())) refuser('EMPREINTE DIFFÉRENTE', 'le plan présenté a l’empreinte ' + emp.slice(0, 12) + '… ; relis-le avant de donner le GO', 409);
     argv[2] = info.livraison?.plan || argv[2]; if (!argv[2]) refuser('PLAN ABSENT', 'chemin du plan inconnu', 6);
@@ -127,7 +129,7 @@ export function servir(cfg, { port = null, fichierConfig = null } = {}) {
         catch (e) { const refus = e.titre || (e instanceof Refus ? e.titre : 'ERREUR'); journaliser(cfg, { action: corps.action, params: { ...corps, fiche: undefined }, ok: false, duree_ms: Date.now() - debut, refus, message: e.message }); return repondre(res, typeof e.code === 'number' && e.code >= 400 && e.code < 600 ? e.code : 409, { ok: false, action: corps.action, refus, message: e.message }); }
       }
       if (!['GET', 'HEAD'].includes(req.method)) return repondre(res, 405, { refus: 'MÉTHODE REFUSÉE', message: 'GET, HEAD ou POST /api/action' });
-      if (p === '/api/version') return repondre(res, 200, { version: VERSION, hote: cfg.hote, port: portReel, rafraichissement_s: R.rafraichissement_s, cache_s: R.cache_s, demarre_le, actions: Object.keys(ACTIONS), commandes_lanceur: COMMANDES_LANCEUR, projets: Object.keys(cfg.projets || {}), livraison_par_paul: cfg.livraison_par_paul || [] });
+      if (p === '/api/version') return repondre(res, 200, { version: VERSION, hote: cfg.hote, port: portReel, rafraichissement_s: R.rafraichissement_s, cache_s: R.cache_s, demarre_le, actions: Object.keys(ACTIONS), commandes_lanceur: COMMANDES_LANCEUR, projets: Object.keys(cfg.projets || {}), livraison_manuelle: livraisonsManuelles(cfg), livraison_par_paul: livraisonsManuelles(cfg) });
       if (p === '/api/point') { const m = await lirePoint(); return repondre(res, 200, { releve_le: iso(m.le), erreur: m.erreur, point: m.valeur }); }
       if (p === '/api/chats') { const m = await lireChats(); return repondre(res, 200, { releve_le: iso(m.le), erreur: m.erreur, atelier_injoignable: m.valeur?.atelier_injoignable || null, chats: chatsOuverts(m.valeur, cfg) }); }
       if (p === '/api/campagnes') { const m = await lireCampagnes(); return repondre(res, 200, { releve_le: iso(m.le), erreur: m.erreur, campagnes: m.valeur || [] }); }

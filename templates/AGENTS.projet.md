@@ -1,6 +1,6 @@
 # AGENTS.md — {{PROJECT_NAME}}
 
-Workflow : `$dev` v2.2 (skill personnel). Rien n’est déclenché sans commande `$dev` explicite.
+Le workflow `$dev` lit `WORKFLOW.md` et le profil privé `ORGANISATION.md` de l’installation.
 Cadrage, état, environnements, gates et surfaces sensibles : voir `PROJECT.md`.
 
 ## Stack

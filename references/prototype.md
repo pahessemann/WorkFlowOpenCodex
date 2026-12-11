@@ -9,9 +9,9 @@ System. Chat `🎨 PROTO · <projet> · <sujet>` dans `03 Cadrage & prototypes`.
    `prototype-editeur.md`).
 3. Vérifier par `node scripts/prototype-check.mjs` ; une révision validée a son
    empreinte.
-4. Choix visuels : `pilote.mjs modele choix-visuel <criticite> compact` (Fable 5.1),
+4. Choix visuels : `pilote.mjs modele choix-visuel <criticite> compact`,
    à partir des captures et d'un résumé, jamais du dépôt brut.
-5. Validation par Paul au cadrage (lot unique) ; l'issue de réalisation référence la
+5. Validation par le rôle désigné dans `ORGANISATION.md` ; l'issue de réalisation référence la
    révision, son chemin et son empreinte.
 
-**Chat de travail** : créé par `node <pilote> chat-travail PROTO <projet> <objet> --modele <node <pilote> modele prototype <criticite> <volumetrie>> --consigne-fichier <f>`, jamais par l'outil de création de chat de l'application ; accès de l'hôte appliqué à chaque tour ; en accès restreint, aucune demande d'élévation (SKILL.md §2).
+**Chat de travail** : créé par `node <pilote> chat-travail PROTO <projet> <objet> --modele <node <pilote> modele prototype <criticite> <volumetrie>> --consigne-fichier <f>`. Le pilote applique les droits configurés pour le tour. Le mandat et `ORGANISATION.md` bornent les actions permises.

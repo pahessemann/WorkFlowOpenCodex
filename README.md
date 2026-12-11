@@ -4,6 +4,32 @@ WorkFlowOpenCodex est un skill pour piloter des travaux de développement depuis
 
 Pour un correctif isolé, une issue Linear et un chat de développement suffisent. Pour une évolution qui touche plusieurs composants, on regroupe les issues en **campagne**. Un chat en garde la responsabilité du cadrage validé jusqu’au bilan. On peut revenir le lendemain, demander le point et retrouver les blocages sans relire chaque conversation.
 
+## Installer avec un agent
+
+Sur l’hôte à installer, prévoir Node.js 20 ou plus récent et une copie de la version publique. Donner cette consigne à l’agent dans une session privée de l’organisation.
+
+> Installe WorkFlowOpenCodex dans le dossier du skill `~/.agents/skills/dev/`. Suis le parcours ci-dessous. Explique-moi comment fonctionne un mandat, vérifie si j’ai déjà une politique et propose de reprendre celle d’un autre poste de mon équipe. Si nous devons en rédiger une, regroupe les questions et fais-moi valider le texte. Termine en lisant une de nos règles depuis l’installation. Cette demande porte uniquement sur l’installation.
+
+1. **Repérer l’installation.** Résoudre le chemin du dossier personnel sur cet hôte. Chercher `ORGANISATION.md` à la racine du skill installé, avant toute copie. S’il existe, le conserver octet pour octet, y compris s’il est vide ou illisible. Dans ce dernier cas, signaler le problème à l’installateur. Une réinstallation ne régénère pas le profil.
+2. **Installer les fichiers communs.** Prendre les fichiers de la version publique dans une archive décompressée à part. Sur un poste neuf, créer le dossier du skill et y copier le contenu de cette version. Pour une mise à jour, comparer les fichiers communs, appliquer ceux de la version et signaler les modifications locales en conflit avant de les remplacer. Conserver les fichiers propres à l’installation, notamment `ORGANISATION.md`, `poste.local.json` et les registres. Éviter les copies en miroir qui effacent la destination.
+3. **Choisir la politique.** Si le profil existe, passer au contrôle de lecture. Sinon, proposer à l’installateur de désigner une copie privée et autorisée provenant d’un autre poste de la même organisation. Relire ensemble ses règles et vérifier qu’elles s’appliquent sur ce poste. À défaut, recueillir les réponses au questionnaire ci-dessous en une fois.
+4. **Faire valider le texte.** Présenter les règles envisagées, y compris les réponses « à préciser ». Pour un profil repris, montrer les adaptations proposées. Attendre la validation explicite de l’installateur. Le texte peut désigner une source de configuration autorisée. Garder hors du texte, des échanges et des preuves tout secret, jeton ou identifiant de connexion.
+5. **Créer le profil privé.** Utiliser le fichier validé, en Markdown UTF-8, dans un emplacement privé hors du dépôt public. Depuis la racine du skill installé, exécuter `node scripts/organisation.mjs installer "<chemin du fichier validé>"`. La création est exclusive. Si un profil est apparu entre-temps, la commande le conserve. Restreindre l’accès au dossier aux utilisateurs autorisés et garder le profil hors publication.
+6. **Vérifier la lecture.** Suivre l’entrée [SKILL.md](SKILL.md) de la copie installée. Sa commande `node scripts/organisation.mjs lire` charge les deux documents pour l’agent. Faire reformuler une règle propre à cette installation, par exemple qui autorise la livraison et sur quelle cible. Comparer à la règle validée. Si une réponse manque, elle reste « à préciser ». Corriger toute divergence avant un travail qui en dépend. Ce contrôle se fait sur chaque hôte concerné, en session privée.
+
+### Questions à poser ensemble
+
+| Sujet | Ce que l’installateur doit décider |
+| --- | --- |
+| Décisions | Qui valide le périmètre, qui peut autoriser une exception, et comment consigner le GO ? |
+| Outils | Où suivre les issues, les dépendances, les décisions et les preuves ? Quels accès sont disponibles aux agents ? |
+| Hôtes | Où piloter, exécuter et tester ? Que peut faire chaque machine si une autre est indisponible ? |
+| Environnements | Quelles cibles existent ? Pour chacune, quelles données, recettes et livraisons sont permises ? |
+| Validations | Quels tests et quelles preuves conditionnent une fusion ou une livraison ? Qui valide, et à quel moment ? |
+| Actions réservées | Quelles opérations exigent une décision distincte, sont réservées à un rôle ou sont interdites ? Comment traiter un retour arrière ? |
+
+Une réponse absente ne confère aucune autorisation. Les choix communs à l’équipe vivent dans son profil. Les exceptions propres à une application et les commandes de test vont dans son `PROJECT.md`. Les chemins, les modèles, les limites de ressources et les raccordements machine vont dans `poste.local.json`.
+
 ## Comment s’organise le travail ?
 
 Prenons une application de gestion de commandes. Vous voulez permettre à un client de télécharger les résultats de sa recherche en CSV.
@@ -34,7 +60,7 @@ Une issue **fusionnée** a rejoint la branche cible. La **livraison** rend cette
 | Skill | Quand l’utiliser | Exemple |
 | --- | --- | --- |
 | [`$dev`](SKILL.md) | Cadrer un besoin, confier une issue à un développeur ou coordonner plusieurs issues en campagne. | `$dev point export-csv` pour voir ce qui avance et ce qui bloque. |
-| [`$ponytail`](https://github.com/dietrichgebert/ponytail) | Développer un correctif en réutilisant le code existant et en gardant les vérifications nécessaires. Le workflow utilise le niveau `full` par défaut. | Relire le correctif d’export avec `$ponytail-review` avant la fusion. |
+| [`$ponytail`](https://github.com/dietrichgebert/ponytail) | Développer un correctif en réutilisant le code existant et en gardant les vérifications nécessaires. Le niveau `full` convient à un changement de code et à sa vérification. | Relire le correctif d’export avec `$ponytail-review` avant la fusion. |
 | [`$unslop`](https://github.com/heydamir/unslop) | Retravailler un écran qui paraît générique. Partir de ce que l’utilisateur vient y faire pour choisir la hiérarchie, les couleurs et la typographie. | Sur une page de commandes, faire ressortir les commandes en retard et l’action de relance. |
 | [`$impeccable`](https://github.com/pbakaus/impeccable) | Examiner ou affiner une interface existante. `critique` classe les défauts de conception, `audit` examine notamment l’accessibilité et l’affichage mobile, `polish` affine les détails. | `$impeccable audit` sur le formulaire de commande pour vérifier sa lisibilité sur mobile. |
 
@@ -63,7 +89,7 @@ Supposons que l’export nécessite une route API et un bouton dans l’applicat
 
 1. **Cadrer.** Dans le chat, saisir `$dev cadrage Export CSV des résultats filtrés`. Le cadreur précise avec vous les colonnes attendues, les droits d’accès et le cas d’une liste vide. Ces décisions deviennent les critères de recette dans Linear.
 2. **Préparer.** Une fois les issues créées, `$dev campagne composer export-csv mon-app DEV-101 DEV-102` les réunit dans un brouillon. Remplacez le projet et les identifiants de cet exemple par les vôtres. À ce stade, le développement n’a pas commencé.
-3. **Lancer.** Après validation du périmètre, `$dev campagne lancer export-csv auto` ouvre la campagne autonome. Le GO de lancement couvre les fusions prévues par le mandat, après revue et tests. Le chat de campagne coordonne les dépendances et peut confier chaque issue à un développeur dédié.
+3. **Lancer.** Après validation du périmètre, `$dev campagne lancer export-csv auto` ouvre la campagne autonome. Les fusions prévues par le mandat suivent les validations de l’équipe. Le chat de campagne coordonne les dépendances et peut confier chaque issue à un développeur dédié.
 4. **Suivre.** `$dev point export-csv` indique si l’API est prête, si l’interface attend encore et si une action vous revient. À la clôture, le bilan rassemble le résultat et les preuves de recette. Une fusion, une livraison en sandbox et une mise en production sont trois états distincts.
 
 ## Où retrouver le travail ?
@@ -73,19 +99,16 @@ Supposons que l’export nécessite une route API et un bouton dans l’applicat
 | **Linear** | Le besoin, les critères d’acceptation, les dépendances et l’état des issues. |
 | **Git** | Les modifications, les demandes de fusion et la révision exacte qui a été testée. |
 | **Obsidian** | Les bilans durables des travaux fusionnés, avec les résultats de recette et les limites connues. |
-| **Chat et tableau de bord** | Le travail en cours et les décisions attendues. Le point conserve toutes ses rubriques, même si une action vous revient. Une demande d’intervention isolée ou une explication ciblée tient en trois lignes : le problème, la solution proposée et l’action précise à effectuer. |
+| **Chat et tableau de bord** | Le travail en cours et les décisions attendues. Le point conserve toutes ses rubriques, même si une action vous revient. Une demande d’intervention indique le problème, la solution proposée et l’action attendue. |
 
-Le **poste** sert au pilotage et aux vérifications qui exigent Windows. L’**atelier** est la machine distante qui peut poursuivre les développements et les tests lorsque le poste est éteint. Une tâche qui exige le poste attend son retour. Le routeur choisit, parmi les modèles configurés sur l’hôte, celui qui convient au développement, à la revue ou au test.
+Avec la passerelle Windows et un hôte d’exécution distant, cet hôte peut poursuivre les travaux compatibles pendant que le poste est éteint. Le profil de l’équipe détermine quelles opérations elle y autorise. Le routeur choisit, parmi les modèles configurés sur l’hôte, celui qui convient au développement, à la revue ou au test.
 
 ## Raccorder un premier projet
 
-Le pilote requiert **Node.js 20 ou plus récent**. Pour reproduire le fonctionnement poste–atelier, il faut aussi Git, Codex sur les hôtes concernés, une liaison SSH et un app-server Codex accessible sur l’atelier. Les accès à Linear, au coffre de notes Obsidian et au déployeur dépendent de votre environnement.
+Le pilote et le lecteur de profil utilisent **Node.js 20 ou plus récent**. La gestion des dépôts nécessite Git. Le suivi intégré des jalons et des issues utilise Linear. L’archivage des bilans dans Obsidian nécessite un vault configuré et accessible. Le pilotage distant nécessite SSH et un app-server Codex sur l’hôte d’exécution. La livraison par déployeur nécessite un service compatible et configuré pour l’application et la cible.
 
-1. Installer le contenu du dépôt dans le dossier du skill `~/.agents/skills/dev/` sur chaque hôte concerné.
-2. Sur chaque hôte, copier [la configuration d’exemple](poste.local.exemple.json) dans `poste.local.json`. Adapter les chemins, le projet, les modèles disponibles, les réglages d’accès et la connexion à l’atelier. Pour le fonctionnement décrit ci-dessus, régler `workflow_autonome` à `true`.
-3. Dans Codex, saisir `$dev projet mon-app` avec le nom du projet. Cette étape rattache le dépôt et vérifie son `PROJECT.md`, notamment la branche principale, les commandes de test et les environnements.
-4. Essayer `$dev point`. Cette commande de lecture permet de vérifier ce que le poste voit avant de confier une première issue.
+1. Sur chaque hôte retenu, partir de [l’exemple de configuration](poste.local.exemple.json) si `poste.local.json` est absent. Conserver les réglages existants à la réinstallation. Vérifier les chemins du pilote, des projets et de l’état, les modèles disponibles, les droits d’exécution et les connexions nécessaires aux commandes choisies. Une valeur d’exemple n’autorise aucune opération.
+2. Après l’installation, demander explicitement `$dev projet mon-app` pour rattacher le dépôt. Préciser dans son `PROJECT.md` la branche cible, les commandes de test et les environnements propres à l’application.
+3. Dans une installation raccordée, `$dev point` permet de consulter l’état avant de confier une première issue.
 
-Les livraisons automatiques en sandbox passent par le déployeur configuré. Le profil de référence utilise la sandbox anonymisée pour les recettes et les livraisons automatiques, réserve la préproduction aux demandes explicites et laisse la production à l’opérateur.
-
-Pour adapter le workflow, consulter le [contrat des commandes](SKILL.md), le [raccordement d’un projet](references/projet.md), le [routage des modèles](references/modeles.md) ou le [fonctionnement du tableau de bord](references/tableau.md).
+Le [socle](WORKFLOW.md), le [répertoire des commandes](SKILL.md), le [raccordement d’un projet](references/projet.md) et le [tableau de bord](references/tableau.md) détaillent le fonctionnement.

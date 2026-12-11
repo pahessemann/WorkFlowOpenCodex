@@ -1,15 +1,12 @@
 # Demande de composant — {{TITRE_COURT_DU_BESOIN}}
 
-> Issue du projet Linear Design System, créée par `$dev cadrage` (cadrage
-> court) depuis l’application demandeuse. Lancée depuis
-> le cadrage court (`$dev cadrage-court`) du projet Design System par un utilisateur qui dispose du
-> Design System. Supprimer cette note lors de la publication.
+> Demande adressée au projet qui maintient la bibliothèque. Identifier ce projet et les validations dans le contrat local. Supprimer cette note lors de la publication.
 
 ## Origine
 
-- Projet et issue demandeurs : {{PROJET}} — {{ISSUE_LINEAR_OU_AUCUNE}}
+- Projet et issue demandeurs : {{PROJET}} — {{ISSUE_OU_AUCUNE}}
 - Issues liées par « bloque » : {{ISSUES_REELLEMENT_DEPENDANTES_OU_AUCUNE}}
-- Accord de l’utilisateur pour la demande : {{DATE_OU_REFERENCE}}
+- Validation prévue pour la demande : {{DATE_OU_REFERENCE}}
 - Échéance souhaitée : {{ECHEANCE_OU_AUCUNE}}
 
 ## Besoin
@@ -34,5 +31,4 @@ lancée, puis s’arrête sans créer.
 - [ ] Le composant, ses états et ses stories répondent au besoin ci-dessus.
 - [ ] Changelog et version du paquet mis à jour ; publication décidée par le
       responsable du projet.
-- [ ] `$dev finaliser <ID>` prépare le bilan (composant, version), versé dans
-      Obsidian après la fusion vers `main` et lu par l’application demandeuse.
+- [ ] `$dev finaliser <ID>` prépare le bilan (composant, version), transmis au projet demandeur selon le circuit documentaire prévu.

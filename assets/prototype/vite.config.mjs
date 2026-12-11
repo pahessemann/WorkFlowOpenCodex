@@ -44,7 +44,6 @@ export default defineConfig({
             await mkdir(staging,{recursive:true});
             const files=['spec.json','package.json','pnpm-lock.yaml','index.html','vite.config.mjs','model.mjs','src'];
             for(const file of files) await cp(join(root,file),join(staging,file),{recursive:true});
-            if(spec.library.package.startsWith('@exemple/')) await writeFile(join(staging,'.npmrc'),'@exemple:registry=https://npm.pkg.github.com\n'); // Ne jamais recopier des identifiants locaux.
             const hash=createHash('sha256');
             async function digest(dir,rel='') { for(const e of (await readdir(dir,{withFileTypes:true})).sort((a,b)=>a.name.localeCompare(b.name))) {
               const path=join(dir,e.name), name=rel+e.name;
