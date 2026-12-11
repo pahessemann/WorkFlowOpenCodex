@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 3.7.0
+# Orchestrateur de développement · 4.0.0
 
 ## À l’ouverture et à la reprise
 

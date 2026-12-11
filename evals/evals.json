@@ -1,5 +1,5 @@
 {
-  "version": "3.7.0",
+  "version": "4.0.0",
   "description": "Évaluations du pilote avec des projets fictifs et des registres temporaires. Exécuter node scripts/evals.mjs.",
   "cas": [
     {

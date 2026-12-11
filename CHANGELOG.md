@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.0.0 — version stable — 11/12/2026
+
+La version testée avec le socle commun et le profil privé devient la version 4. Les travaux des anciennes branches sont réunis sur la branche principale. Le comportement des campagnes et le parcours d’installation restent ceux du socle validé.
+
 ## 3.7.0 — socle commun et politique d’organisation — 11/12/2026
 
 `WORKFLOW.md` décrit le mandat, la recette et la reprise. Le README guide la rédaction ou la reprise d’une politique privée. Le skill charge le socle et le profil de l’hôte à chaque ouverture et reprise. Une réinstallation préserve le fichier existant.

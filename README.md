@@ -4,6 +4,8 @@ WorkFlowOpenCodex est un skill pour piloter des travaux de développement depuis
 
 Pour un correctif isolé, une issue Linear et un chat de développement suffisent. Pour une évolution qui touche plusieurs composants, on regroupe les issues en **campagne**. Un chat en garde la responsabilité du cadrage validé jusqu’au bilan. On peut revenir le lendemain, demander le point et retrouver les blocages sans relire chaque conversation.
 
+La version stable est **4.0.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.0.0`.
+
 ## Installer avec un agent
 
 Sur l’hôte à installer, prévoir Node.js 20 ou plus récent et une copie de la version publique. Donner cette consigne à l’agent dans une session privée de l’organisation.
@@ -16,6 +18,10 @@ Sur l’hôte à installer, prévoir Node.js 20 ou plus récent et une copie de 
 4. **Faire valider le texte.** Présenter les règles envisagées, y compris les réponses « à préciser ». Pour un profil repris, montrer les adaptations proposées. Attendre la validation explicite de l’installateur. Le texte peut désigner une source de configuration autorisée. Garder hors du texte, des échanges et des preuves tout secret, jeton ou identifiant de connexion.
 5. **Créer le profil privé.** Utiliser le fichier validé, en Markdown UTF-8, dans un emplacement privé hors du dépôt public. Depuis la racine du skill installé, exécuter `node scripts/organisation.mjs installer "<chemin du fichier validé>"`. La création est exclusive. Si un profil est apparu entre-temps, la commande le conserve. Restreindre l’accès au dossier aux utilisateurs autorisés et garder le profil hors publication.
 6. **Vérifier la lecture.** Suivre l’entrée [SKILL.md](SKILL.md) de la copie installée. Sa commande `node scripts/organisation.mjs lire` charge les deux documents pour l’agent. Faire reformuler une règle propre à cette installation, par exemple qui autorise la livraison et sur quelle cible. Comparer à la règle validée. Si une réponse manque, elle reste « à préciser ». Corriger toute divergence avant un travail qui en dépend. Ce contrôle se fait sur chaque hôte concerné, en session privée.
+
+### Vérifier les accès utiles
+
+Avant le premier travail, identifier avec l’installateur les répertoires que l’agent peut modifier, les services qu’il peut joindre et les opérations qui demandent une validation. Vérifier les accès retenus par des lectures ciblées du dépôt et du suivi des tâches. Une liaison distante ou un déployeur se vérifie uniquement si l’équipe l’utilise. Consigner les limites dans `ORGANISATION.md` et les paramètres machine dans `poste.local.json`.
 
 ### Questions à poser ensemble
 
