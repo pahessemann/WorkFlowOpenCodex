@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.2.0 — Deux chats dans 00 Accueil — 11/12/2026
+
+`$dev accueil` retrouve 🏠 ACCUEIL, le chat historique renommé sur son identifiant. À ses côtés, `$dev aide` retrouve ❓ AIDE, un chat distinct qui répond en français aux questions d’usage et indique ACCUEIL pour les ouvertures. ACCUEIL relaie les commandes explicites. Sur demande, il ouvre un chat libre local et rend son lien après vérification. Le sujet du chat libre reste hors du suivi du pilote. [Parcours et migration](references/aide.md).
+
 ## 4.1.0 — périmètre des chats et retours du poste — 11/12/2026
 
 Le suivi, le ménage et les actions liées à Linear exigent un rattachement explicite ou un lien de campagne existant. L’invocation implicite du skill est désactivée. À la réinstallation, sauvegarder hors des racines de skills et vérifier qu’une seule copie est active.

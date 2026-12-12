@@ -2,6 +2,12 @@
 
 Une issue décrit un résultat vérifiable. Une campagne coordonne plusieurs issues qui contribuent au même résultat. Le mandat fixe ce que les agents peuvent décider pour ce travail. Chaque organisation précise ses propres règles dans le fichier privé `ORGANISATION.md` de son installation.
 
+## Ouvrir un chat ou obtenir de l’aide
+
+Dans `00 Accueil`, `$dev aide` retrouve [❓ AIDE](references/aide.md#poser-une-question-dans-aide), qui explique le workflow en français. Pour une ouverture, AIDE vous indique `$dev accueil`. Cette commande retrouve [🏠 ACCUEIL](references/aide.md#ouvrir-depuis-accueil), le chat historique. Demandez-y « ouvre un chat libre pour… » pour démarrer la tâche dans une conversation locale, sans projet par défaut ou dans le projet indiqué. Le lien vers le nouveau chat arrive après confirmation de sa création. Cette conversation applique les règles du poste et du dossier choisi et reste hors du suivi des campagnes.
+
+Une commande explicite comme `$dev cadrage catalogue` suit le [lanceur de rôles](references/lanceur.md). Les consultations comme `$dev point` restent dans ACCUEIL. Une commande citée en exemple ne déclenche aucune action.
+
 ## Cadrer et obtenir le GO
 
 Décrire qui utilisera le résultat, dans quelle situation et comment cette personne pourra le vérifier. Pour un export CSV, un critère pourrait être « avec un filtre actif, le fichier contient les deux commandes visibles et exclut la troisième ». Relever aussi l’état initial, les données nécessaires et les cas qui demandent un arbitrage.

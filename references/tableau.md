@@ -2,7 +2,7 @@
 
 Le serveur `scripts/tableau.mjs` écoute sur `127.0.0.1`. Il affiche l’état des campagnes, les actions attendues, leurs blocages, les ressources et les chats. Les commandes `tableau servir`, `tableau url` et `tableau arret` permettent de gérer le serveur. Le port effectif figure dans `tableau.json` si le port choisi était indisponible. Le démarrage planifié et le navigateur utilisé dépendent de l’installation.
 
-Les données proviennent du pilote. En topologie distribuée, le tableau a besoin du registre distant, de l’alias SSH et du chemin du pilote distant. Le cache conserve le dernier résultat et sa date si une lecture échoue. La maquette à données fictives se trouve sur `/maquette.html`.
+Les données proviennent du pilote. Un chat libre ouvert depuis ACCUEIL reste hors du tableau, y compris son sujet. En topologie distribuée, le tableau a besoin du registre distant, de l’alias SSH et du chemin du pilote distant. Le cache conserve le dernier résultat et sa date si une lecture échoue. La maquette à données fictives se trouve sur `/maquette.html`.
 
 ## API et actions
 

@@ -2,60 +2,77 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>WorkFlowOpenCodex · Installer et conduire un travail</title>
+  <title>WorkFlowOpenCodex · AIDE, ACCUEIL et conduite du travail · 4.2.0</title>
   <style>
-    @page { size: A4; margin: 18mm 20mm; }
-    body { font: 11pt/1.45 "Segoe UI", sans-serif; color: #172335; }
-    h1 { font-size: 23pt; line-height: 1.15; margin: 0 0 5mm; }
-    h2 { font-size: 14pt; margin: 7mm 0 2mm; color: #214663; }
-    p { margin: 2mm 0; }
-    li { margin: 2mm 0; }
-    code { font-size: .92em; overflow-wrap: anywhere; }
-    .page { break-before: page; }
-    small { color: #465769; }
+    @page { size: A4; margin: 0; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #e7ecec; color: #172f39; font: 11pt/1.42 "Segoe UI", sans-serif; }
+    .sheet { width: 210mm; min-height: 296mm; padding: 15mm 18mm 12mm; margin: 6mm auto; background: white; display: flex; flex-direction: column; }
+    header, footer { display: flex; justify-content: space-between; gap: 1em; color: #3a5a64; font-size: 9.5pt; }
+    header { padding-bottom: 3mm; border-bottom: 1.5pt solid #25665e; }
+    footer { margin-top: auto; padding-top: 3mm; border-top: .6pt solid #9aafac; }
+    h1 { font-size: 25pt; line-height: 1.15; margin: 7mm 0 3mm; letter-spacing: -.5pt; }
+    h2 { font-size: 15pt; line-height: 1.18; margin: 6mm 0 2mm; color: #185e55; }
+    p, dl, ol, ul { margin: 0; }
+    dl { margin-top: 3mm; }
+    dt { font-weight: 650; }
+    dd { margin: .8mm 0 2.4mm; }
+    ol, ul { padding-left: 6mm; }
+    li { padding-left: 1mm; margin: 1mm 0; }
+    code { font: .94em Consolas, monospace; }
+    .example { color: #285d56; }
+    .content { padding-bottom: 5mm; }
+    @media print { body { background: white; } .sheet { margin: 0; break-after: page; } .sheet:last-child { break-after: auto; } }
+    @media screen and (max-width: 800px) { .sheet { width: 100%; min-height: auto; margin: 0 auto 1rem; padding: 6vw; } }
   </style>
 </head>
 <body>
   <main>
-    <section>
-      <p><small>WorkFlowOpenCodex · 4.1.0</small></p>
-      <h1>Installer le workflow dans son équipe</h1>
-      <p>Le socle décrit comment passer d’un besoin à un résultat vérifié. Chaque équipe choisit qui peut décider, quels hôtes elle utilise et où les agents peuvent intervenir.</p>
-      <h2>Où écrire chaque règle ?</h2>
-      <ul>
-        <li><code>WORKFLOW.md</code> décrit le cadrage, le mandat, les dépendances, la recette et la reprise d’un chat.</li>
-        <li><code>ORGANISATION.md</code> contient la politique privée validée. Il vit à la racine du skill installé sur chaque hôte.</li>
-        <li><code>PROJECT.md</code> précise les particularités de l’application. <code>poste.local.json</code> configure les chemins et les outils de la machine.</li>
-      </ul>
-      <h2>Installer ou réinstaller</h2>
-      <ol>
-        <li>Donner à l’agent la consigne du README. Il cherche d’abord le profil dans le dossier du skill et le conserve s’il existe.</li>
-        <li>Sur un poste neuf, reprendre un profil de l’équipe avec l’accord de l’installateur ou rédiger ensemble les règles. Préciser les décideurs, outils, hôtes, environnements, validations et actions réservées.</li>
-        <li>Valider le texte avant la création du fichier privé. Une réponse « à préciser » laisse l’action en attente. Le document peut désigner une source de configuration et ne contient aucun secret.</li>
-        <li>Avant une mise à jour, sauvegarder le skill hors des dossiers de découverte et de la purge. Après la copie, vérifier qu’une seule installation est active sur chaque hôte.</li>
-        <li>Depuis l’installation, suivre <code>SKILL.md</code>. L’agent lit les deux documents et reformule une règle locale choisie par l’équipe. Refaire ce contrôle après une réinstallation.</li>
-      </ol>
-      <h2>Vérifier le périmètre</h2>
-      <p>Le workflow démarre sur commande explicite. Pour inclure un chat dans le suivi, le ménage ou une action Linear, vérifier son rattachement ou son lien de campagne dans le registre.</p>
+    <section class="sheet" aria-labelledby="accueil">
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.2.0</span></header>
+      <div class="content">
+        <h1 id="accueil">Choisir entre AIDE et ACCUEIL</h1>
+        <h2><code>$dev aide</code> ouvre ❓ AIDE</h2>
+        <p>Pour obtenir de l’assistance sur le workflow, posez votre question dans AIDE. Par exemple, <span class="example">« À quoi sert <code>$dev cadrage</code>&nbsp;? »</span> AIDE explique quand utiliser la commande. La citer dans une question ne la déclenche pas.</p>
+        <h2><code>$dev accueil</code> ouvre 🏠 ACCUEIL</h2>
+        <p>Pour commencer un travail dans un autre chat, indiquez à ACCUEIL ce que vous souhaitez ouvrir.</p>
+        <dl>
+          <dt>Ouvrir un chat libre</dt>
+          <dd><span class="example">« Ouvre un chat libre pour relire ce brouillon. »</span> ACCUEIL crée un chat ordinaire sur le poste, hors projet par défaut ou dans le projet demandé. Son premier message contient la tâche et les seuls éléments que vous désignez. Le chat commence le travail selon les règles du poste et du dossier choisi. Il reste hors du registre et du tableau du pilote.</dd>
+          <dt>Ouvrir un chat du workflow</dt>
+          <dd>Dans ACCUEIL, saisissez par exemple <code>$dev cadrage export CSV</code>. Le lanceur retrouve ou ouvre le chat de cadrage sur l’hôte et dans le projet appropriés. Si plusieurs destinations correspondent à votre demande, ACCUEIL pose une question pour préciser laquelle ouvrir.</dd>
+        </dl>
+        <p>Pour un chat libre, ACCUEIL vérifie que le premier tour a démarré, puis vous donne le lien. Si la création a été interrompue, il recherche d’abord le chat pour éviter un doublon.</p>
+        <h2>Installer le workflow dans son équipe</h2>
+        <ol>
+          <li>Suivre le <code>README.md</code>. Conserver le profil privé <code>ORGANISATION.md</code> existant. Sur un poste neuf, reprendre un profil autorisé ou définir avec l’équipe les décideurs, outils, hôtes, validations et actions réservées.</li>
+          <li>Valider la politique avant de l’écrire à la racine du skill, sans secret. Une décision en attente suspend l’action concernée. <code>WORKFLOW.md</code> décrit le socle, <code>PROJECT.md</code> le projet et <code>poste.local.json</code> les outils du poste.</li>
+          <li>Avant une mise à jour, sauvegarder le skill hors des dossiers de découverte et de purge. Vérifier l’unicité de l’installation sur chaque hôte. Suivre <code>SKILL.md</code> et faire reformuler une règle locale après installation ou réinstallation.</li>
+        </ol>
+      </div>
+      <footer><span>AIDE, ACCUEIL et installation</span><span>1 / 2</span></footer>
     </section>
-    <section class="page">
-      <p><small>WorkFlowOpenCodex · 4.1.0</small></p>
-      <h1>Du mandat à la recette</h1>
-      <h2>Cadrer le résultat</h2>
-      <p>Pour un export CSV, décider si le fichier doit reprendre les filtres à l’écran. Inscrire le scénario de vérification, la cible et les actes couverts par le GO. Une fusion qui déclenche une livraison engage aussi la cible de livraison.</p>
-      <h2>Suivre les dépendances</h2>
-      <p>Composer la campagne en brouillon. Une fois le mandat validé, le chat responsable suit les issues et avance sur celles qui sont prêtes. Si une décision manque, indiquer qui peut agir, ce qui attend et ce qui peut continuer.</p>
-      <h2>Déléguer au bon poste</h2>
-      <p>Vérifier les outils du chat. Un code, un CAPTCHA ou un choix à l’écran demande un chat interactif. Pour un agent de la passerelle, <code>--delai</code> fixe sa durée en secondes et <code>--attendre</code> borne l’attente du demandeur. Après interruption, lire le retour et les preuves conservées.</p>
-      <h2>Vérifier et livrer</h2>
-      <p>Ouvrir le CSV et comparer son contenu aux lignes attendues. Relever la révision, l’environnement et le résultat. Appliquer la politique de l’équipe pour la fusion, la livraison et le contrôle de la version servie.</p>
-      <h2>Retrouver le travail</h2>
-      <ul>
-        <li><code>$dev point</code> donne l’avancement, les blocages et l’action attendue. <code>$dev tableau</code> ouvre la vue locale.</li>
-        <li>Hors campagne, <code>decision hors-campagne</code> consigne le choix dans le journal privé.</li>
-        <li><code>pilote.mjs contexte &lt;campagne&gt;</code> retrouve le mandat et l’état de la campagne.</li>
-        <li><code>$dev clear</code> prépare une fiche de reprise. Vérifier le remplaçant, transférer le suivi, puis archiver le chat précédent. Un seul chat poursuit le travail. Avec <code>--prive</code> au lancement, son remplaçant conserve le suivi sous libellés neutres.</li>
-      </ul>
+    <section class="sheet" aria-labelledby="recette">
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.2.0</span></header>
+      <div class="content">
+        <h1 id="recette">Du mandat à la recette</h1>
+        <h2>Cadrer le résultat</h2>
+        <p>Pour un export CSV, décider si le fichier doit reprendre les filtres à l’écran. Inscrire le scénario de vérification, la cible et les actes couverts par le GO. Une fusion qui déclenche une livraison engage aussi la cible de livraison.</p>
+        <h2>Suivre les dépendances</h2>
+        <p>Composer la campagne en brouillon. Une fois le mandat validé, le chat responsable suit les issues et avance sur celles qui sont prêtes. Si une décision manque, indiquer qui peut agir, ce qui attend et ce qui peut continuer.</p>
+        <h2>Déléguer au bon poste</h2>
+        <p>Vérifier les outils du chat. Un code, un CAPTCHA ou un choix à l’écran demande un chat interactif. Pour un agent de la passerelle, <code>--delai</code> fixe sa durée en secondes et <code>--attendre</code> borne l’attente du demandeur. Après interruption, lire le retour et les preuves conservées.</p>
+        <h2>Vérifier et livrer</h2>
+        <p>Ouvrir le CSV et comparer son contenu aux lignes attendues. Relever la révision, l’environnement et le résultat. Appliquer la politique de l’équipe pour la fusion, la livraison et le contrôle de la version servie.</p>
+        <h2>Retrouver le travail</h2>
+        <ul>
+          <li><code>$dev point</code> donne l’avancement, les blocages et l’action attendue. <code>$dev tableau</code> ouvre la vue locale.</li>
+          <li>Avant un suivi, un ménage ou une action Linear, vérifier le rattachement du chat ou son lien de campagne dans le registre.</li>
+          <li>Hors campagne, <code>decision hors-campagne</code> consigne le choix dans le journal privé. <code>pilote.mjs contexte &lt;campagne&gt;</code> retrouve le mandat et l’état d’une campagne.</li>
+          <li><code>$dev clear</code> prépare une fiche de reprise. Vérifier le remplaçant, transférer le suivi, puis archiver le chat précédent. Un seul chat poursuit le travail. Avec <code>--prive</code> au lancement, le remplaçant conserve le suivi sous libellés neutres.</li>
+        </ul>
+      </div>
+      <footer><span>Conduite du travail</span><span>2 / 2</span></footer>
     </section>
   </main>
 </body>

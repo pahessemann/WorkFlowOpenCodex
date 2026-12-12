@@ -109,26 +109,269 @@ test('campagne : brouillon, contrat obligatoire, lancement, statuts fermés, tit
   assert.equal(P.titre('CADRE', 'p', 'x', null, 'k').titre, '🟣 CADRE · p · x', 'seul le rôle DEV change de pastille');
 });
 
-test('$dev aide : création, ouverture sans doublon, SKILL.md modifié, archivage, nettoyeur', () => {
+test('$dev accueil : création, ouverture sans doublon, SKILL.md modifié, archivage, nettoyeur', () => {
   const c = configTest({ skill_md: 'SKILL.md' }); fs.writeFileSync(path.join(c.etat, 'SKILL.md'), 'v1');
-  const A = (id, extra = {}) => ({ id, titre: P.TITRE_AIDE, archive: false, maj: '2026-11-19T10:00:00Z', ...extra });
-  let r = P.aide(c, { chats: [] });
+  const A = (id, extra = {}) => ({ id, titre: P.TITRE_ACCUEIL, modele: 'gpt-6-luna', archive: false, maj: '2026-11-19T10:00:00Z', ...extra });
+  let r = P.accueil(c, { chats: [] });
   assert.equal(r.action, 'creer'); assert.equal(r.raison, 'absent'); assert.equal(r.creation.modele, 'gpt-6-luna'); assert.equal(r.creation.dossier, '00 Accueil');
-  assert.ok(r.creation.premier_message.startsWith('▣ ❓ AIDE — workflow')); assert.ok(r.creation.premier_message.includes('« ⚠ Workflow : »'));
-  P.enregistrerAide(c, 'T1', 'gpt-6-luna');
-  r = P.aide(c, { chats: [A('T1')] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, []);
-  r = P.aide(c, { chats: [A('T1'), A('T0', { maj: '2026-11-18T10:00:00Z' })] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, []); assert.equal(r.signalements.length, 0);
+  assert.ok(r.creation.premier_message.startsWith('▣ 🏠 ACCUEIL')); assert.ok(r.creation.premier_message.includes('« ⚠ Workflow : »'));
+  P.enregistrerAccueil(c, 'T1', 'gpt-6-luna');
+  r = P.accueil(c, { chats: [A('T1')] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, []);
+  r = P.accueil(c, { chats: [A('T1'), A('T0', { maj: '2026-11-18T10:00:00Z' })] }); assert.equal(r.action, 'ouvrir'); assert.deepEqual(r.archiver, []); assert.equal(r.signalements.length, 0);
   fs.writeFileSync(path.join(c.etat, 'SKILL.md'), 'v2');
-  r = P.aide(c, { chats: [A('T1')] }); assert.equal(r.action, 'maj'); assert.match(r.message, /^ℹ SKILL\.md mis à jour le .+ : relis-le avant de répondre\. Lis WORKFLOW\.md et ORGANISATION\.md/);
-  P.enregistrerAide(c, 'T1'); assert.equal(P.aide(c, { chats: [A('T1')] }).action, 'ouvrir');
-  r = P.aide(c, { chats: [A('T1', { archive: true })] }); assert.equal(r.action, 'creer'); assert.equal(r.raison, 'archivé'); assert.deepEqual(r.archiver, []);
-  r = P.aide(c, { chats: [A('T9')] }); assert.equal(r.raison, 'absent'); assert.deepEqual(r.archiver, []);
-  r = P.aide(c, { chats: [A('T1')], recreer: true }); assert.equal(r.action, 'creer'); assert.deepEqual(r.archiver, ['T1']);
-  r = P.aide(c, { chats: [], indisponibles: ['gpt-6-luna'] }); assert.equal(r.creation.modele, 'claude-haiku-5-5'); assert.match(r.signalements[0], /indisponible/);
+  r = P.accueil(c, { chats: [A('T1')] }); assert.equal(r.action, 'maj'); assert.match(r.message, /\[ACCUEIL [a-f0-9]+\]$/);
+  const observe = A('T1', { dossier: '00 Accueil', position: 1, empreinte: r.skill_hash });
+  P.executer(['accueil', 'confirmer', 'T1', '--chats', JSON.stringify([observe])], c);
+  assert.equal(P.accueil(c, { chats: [observe] }).action, 'ouvrir');
+  r = P.accueil(c, { chats: [A('T1', { archive: true })] }); assert.equal(r.action, 'creer'); assert.equal(r.raison, 'archivé'); assert.deepEqual(r.archiver, []);
+  r = P.accueil(c, { chats: [A('T9')] }); assert.equal(r.action, 'verifier'); assert.deepEqual(r.archiver, []);
+  r = P.accueil(c, { chats: [A('T1')], recreer: true }); assert.equal(r.action, 'creer'); assert.deepEqual(r.archiver, ['T1']);
+  r = P.accueil(c, { chats: [], inventaireComplet: true, indisponibles: ['gpt-6-luna'] }); assert.equal(r.creation.modele, 'claude-haiku-5-5'); assert.match(r.signalements[0], /indisponible/);
   const vieux = '2026-11-01T10:00:00Z';
   P.inscrireChat(c, { chat_id: 'X', role: 'AUTO' });
-  assert.deepEqual(P.candidatsNettoyeur(c, [A('T1', { titre: P.TITRE_AIDE + ' ✅', maj: vieux }), { id: 'X', titre: '🟢 AUTO · p · x · 100% · ✅', maj: vieux }, { id: 'T1', titre: 'autre ✅', maj: vieux }], { maintenant: new Date('2026-11-19') }), ['X']);
+  assert.deepEqual(P.candidatsNettoyeur(c, [A('T1', { titre: P.TITRE_ACCUEIL + ' ✅', maj: vieux }), { id: 'X', titre: '🟢 AUTO · p · x · 100% · ✅', maj: vieux }, { id: 'T1', titre: 'autre ✅', maj: vieux }], { maintenant: new Date('2026-11-19') }), ['X']);
 });
+
+test('ACCUEIL migre le seul ID enregistré avec son modèle effectif et reprend après interruption', () => {
+  const c = configTest();
+  const ancien = { chat_id: 'source', titre: '❓ AIDE · workflow', modele: 'gpt-6-luna', skill_hash: 'ancien', cree_le: '2025-01-01' };
+  const aide = path.join(c.etat, 'aide.json');
+  fs.writeFileSync(aide, JSON.stringify(ancien));
+  P.inscrireChat(c, { chat_id: 'source', role: 'AIDE', titre: ancien.titre, action: 'historique fictif' });
+  P.inscrireChat(c, { chat_id: 'plus-recent', role: 'AIDE', titre: ancien.titre });
+  const chat = { id: 'source', name: ancien.titre, model: HAIKU, dossier: '00 Accueil', position: 3 };
+  const autres = [{ id: 'plus-recent', updatedAt: '2026-01-02' }, { id: 'homonyme-libre', titre: P.TITRE_ACCUEIL }];
+  const plan = (chats) => P.executer(['accueil', 'migrer', '--chats', JSON.stringify(chats)], c);
+  const confirmer = (preuve, id = chat.id) => P.executer(['accueil', 'confirmer', id, '--chats', JSON.stringify([preuve])], c);
+  const avant = fs.readFileSync(aide, 'utf8');
+  assert.equal(plan(autres).action, 'verifier');
+  assert.equal(plan([{ ...chat, model: undefined }]).action, 'verifier');
+  const maj = plan([...autres, chat]);
+  assert.equal(maj.chat_id, chat.id);
+  assert.deepEqual(maj.archiver, []);
+  assert.equal(maj.action, 'maj');
+  assert.equal(maj.modele_observe, HAIKU);
+  assert.ok(maj.message.includes('--depuis-role AIDE --depuis-modele ' + HAIKU));
+  assert.ok(!maj.message.includes(ancien.modele));
+  const preuve = { ...chat, name: P.TITRE_ACCUEIL, position: 1, empreinte: maj.skill_hash };
+  for (const ecart of [{ name: ancien.titre }, { dossier: 'autre' }, { position: 2 }, { empreinte: 'inconnue' }, { model: ancien.modele }, { archived: true }]) {
+    assert.equal(code(() => confirmer({ ...preuve, ...ecart })), 'ACCUEIL NON VÉRIFIÉ');
+  }
+  assert.equal(code(() => confirmer(preuve, 'plus-recent')), 'CHAT DIFFÉRENT');
+  assert.equal(fs.readFileSync(aide, 'utf8'), avant);
+  // L’application a reçu le message. Une interruption après la première écriture locale est rejouable.
+  const chatsFichier = path.join(c.etat, 'chats.json');
+  const bruts = JSON.parse(fs.readFileSync(chatsFichier));
+  const historique = bruts.source.historique;
+  Object.assign(bruts.source, { titre: P.TITRE_ACCUEIL, dossier: '00 Accueil', modele: HAIKU });
+  fs.writeFileSync(chatsFichier, JSON.stringify(bruts));
+  const reg = confirmer(preuve);
+  assert.equal(reg.chat_id, ancien.chat_id); assert.equal(reg.cree_le, ancien.cree_le);
+  assert.equal(reg.modele, HAIKU);
+  assert.equal(plan([preuve]).action, 'ouvrir');
+  const stable = [aide, chatsFichier].map((f) => fs.readFileSync(f, 'utf8'));
+  assert.deepEqual(confirmer(preuve), reg);
+  assert.deepEqual([aide, chatsFichier].map((f) => fs.readFileSync(f, 'utf8')), stable);
+  const suivis = P.lireRegistreChats(c);
+  assert.deepEqual(suivis.source.historique, historique);
+  assert.equal(suivis.source.role, 'AIDE');
+  assert.equal(suivis['homonyme-libre'], undefined);
+  assert.equal(P.contrat('accueil').chat, 'AIDE');
+  assert.equal(P.executer(['accueil', '--chats', JSON.stringify([preuve])], c).action, 'ouvrir');
+  assert.equal(P.executer(['aide', '--chats', JSON.stringify([preuve])], c).action, 'creer');
+});
+
+test('les canaux AIDE et ACCUEIL ont deux identités protégées et deux inscriptions rejouables', async () => {
+  const c = configTest();
+  const cli = (...args) => P.executer(args, c);
+  const enregistrer = (canal, id, ...options) => cli(canal, 'enregistrer', id, '--modele', HAIKU, ...options);
+  const reg = (f) => fs.readFileSync(path.join(c.etat, f), 'utf8');
+  enregistrer('accueil', 'historique');
+  const historique = reg('aide.json');
+  const inventaire = [{ id: 'historique', titre: P.TITRE_ACCUEIL, modele: HAIKU }, { id: 'libre', titre: P.TITRE_AIDE }];
+  const plan = (canal, ...options) => cli(canal, ...options, '--chats', JSON.stringify(inventaire));
+  const creation = plan('aide');
+  assert.equal(creation.action, 'creer'); assert.equal(creation.creation.titre, '❓ AIDE');
+  assert.match(creation.creation.premier_message, /Réponds aux questions/);
+  assert.match(creation.creation.premier_message, /🏠 ACCUEIL \(\$dev accueil\)/);
+  assert.doesNotMatch(creation.creation.premier_message, /create_thread|--depuis-role/);
+  assert.equal(code(() => enregistrer('aide', 'historique')), 'CONFLIT DE CANAUX');
+  assert.equal(code(() => cli('aide', 'migrer')), 'MIGRATION IMPOSSIBLE');
+  const assistance = enregistrer('aide', 'assistance');
+  inventaire.push({ id: 'assistance', titre: P.TITRE_AIDE, modele: HAIKU });
+  const stable = reg('chats.json');
+  assert.deepEqual(enregistrer('aide', 'assistance'), assistance);
+  assert.equal(reg('chats.json'), stable);
+  assert.equal(reg('aide.json'), historique);
+  assert.equal(plan('aide').chat_id, 'assistance');
+  assert.deepEqual(plan('aide').signalements, []);
+  assert.equal(plan('accueil').chat_id, 'historique');
+  assert.deepEqual(plan('accueil').signalements, []);
+  assert.deepEqual(plan('aide', '--recreer').archiver, ['assistance']);
+  const lance = await cli('lancer', 'aide', '--recreer', '--chats', JSON.stringify(inventaire), '--depuis-role', 'AIDE');
+  assert.deepEqual(lance.resultat.archiver, ['assistance']);
+  const deplace = { id: 'assistance', titre: P.TITRE_AIDE, modele: HAIKU, dossier: '00 Accueil', position: 1 };
+  const rectifier = cli('aide', '--chats', JSON.stringify([deplace]));
+  assert.equal(rectifier.action, 'maj'); assert.equal(rectifier.position, 2);
+  assert.equal(code(() => cli('aide', 'confirmer', 'assistance', '--chats', JSON.stringify([{ ...deplace, empreinte: rectifier.skill_hash }]))), 'ACCUEIL NON VÉRIFIÉ');
+  const corrige = { ...deplace, position: 2, empreinte: rectifier.skill_hash };
+  assert.deepEqual(cli('aide', 'confirmer', 'assistance', '--chats', JSON.stringify([corrige])), assistance);
+  assert.deepEqual(plan('accueil', '--recreer').archiver, ['historique']);
+  assert.equal(code(() => enregistrer('accueil', 'assistance', '--remplace', 'historique')), 'CONFLIT DE CANAUX');
+  assert.equal(code(() => enregistrer('aide', 'troisieme')), 'CHAT DIFFÉRENT');
+  assert.equal(code(() => enregistrer('aide', 'troisieme', '--remplace', 'historique')), 'CHAT DIFFÉRENT');
+  enregistrer('aide', 'troisieme', '--remplace', 'assistance');
+  assert.equal(P.lireRegistreChats(c).assistance.statut, 'clos');
+  assert.equal(P.lireRegistreChats(c).troisieme.canal, 'aide');
+  assert.equal(P.lireRegistreChats(c).libre, undefined);
+  assert.equal(reg('aide.json'), historique);
+  const vieux = ['historique', 'troisieme'].map((id) => ({ id, titre: 'ancien ✅', maj: '2020-01-01' }));
+  assert.deepEqual(P.candidatsNettoyeur(c, vieux), []);
+  assert.deepEqual(P.chatsAArchiver(c), []);
+  const menage = P.analyserMenage(c, { chats: vieux });
+  assert.equal(menage.lignes, 0);
+  assert.deepEqual(menage.proteges_ids.split(',').sort(), ['historique', 'troisieme']);
+});
+
+test('clear transfère chaque canal AIDE indépendamment, même avec un historique sans canal', () => {
+  const c = configTest();
+  P.enregistrerAccueil(c, 'historique', HAIKU);
+  P.enregistrerAide(c, 'assistance', HAIKU);
+  const f = path.join(c.etat, 'chats.json');
+  const ancien = JSON.parse(fs.readFileSync(f));
+  delete ancien.historique.canal;
+  fs.writeFileSync(f, JSON.stringify(ancien));
+  const registre = (nom) => JSON.parse(fs.readFileSync(path.join(c.etat, nom)));
+  assert.equal(code(() => P.clearPreparer(c, 'historique', 'assistance')), 'CHAT DÉJÀ ENREGISTRÉ');
+  assert.throws(() => P.clearRattacher(c, 'historique', 'assistance'), P.Refus);
+  for (const [source, fichier, autre] of [['assistance', 'assistance.json', 'aide.json'], ['historique', 'aide.json', 'assistance.json']]) {
+    const avant = registre(autre);
+    const nouveau = source + '-bis';
+    P.clearPreparer(c, source, nouveau);
+    const transfert = P.clearRattacher(c, source, nouveau);
+    assert.deepEqual(transfert.suivis, [fichier]);
+    assert.equal(registre(fichier).chat_id, nouveau);
+    assert.deepEqual(registre(autre), avant);
+    P.clearMarquerArchive(c, source, nouveau);
+    assert.equal(P.lireRegistreChats(c)[nouveau].role, 'AIDE');
+  }
+  const apres = registre('assistance.json');
+  const avant = { ...apres, chat_id: 'assistance' };
+  const transaction = { statut: 'en_cours', ancien: 'assistance', nouveau: 'assistance-bis',
+    fichiers: [{ fichier: path.join(c.etat, 'assistance.json'), avant, apres }] };
+  fs.writeFileSync(path.join(c.etat, 'clear', 'relais.json'), JSON.stringify(transaction));
+  assert.equal(P.clearRecuperer(c).action, 'restaure');
+  assert.deepEqual(registre('assistance.json'), avant);
+  assert.equal(registre('aide.json').chat_id, 'historique-bis');
+});
+
+test('ACCUEIL invalide la consigne si la référence change et préserve un registre illisible', () => {
+  const c = configTest({ skill_md: 'SKILL.md' });
+  fs.writeFileSync(path.join(c.etat, 'SKILL.md'), 'exemple');
+  const refs = path.join(c.etat, 'references');
+  fs.mkdirSync(refs);
+  const ref = path.join(refs, 'aide.md');
+  fs.writeFileSync(ref, 'consigne fictive');
+  const reg = P.enregistrerAccueil(c, 'id');
+  fs.appendFileSync(ref, '\nconsigne revue');
+  const chats = [{ id: 'id', titre: P.TITRE_ACCUEIL, modele: reg.modele }];
+  const maj = P.accueil(c, { chats });
+  assert.equal(maj.action, 'maj');
+  assert.notEqual(maj.skill_hash, reg.skill_hash);
+  fs.writeFileSync(path.join(c.etat, 'aide.json'), '{');
+  assert.equal(code(() => P.accueil(c, { chats })), 'REGISTRE ILLISIBLE');
+  assert.equal(fs.readFileSync(path.join(c.etat, 'aide.json'), 'utf8'), '{');
+});
+
+test('ACCUEIL délègue un rôle dédié même sur le même modèle et conserve les consultations', async () => {
+  const c = configTest();
+  const modele = P.router(c, { tache: 'cadrage', criticite: 'standard' }).modele;
+  const source = { depuisRole: 'AIDE', depuisModele: modele };
+  P.inscrireChat(c, { chat_id: 'cadre-fictif', role: 'CADRE', objet: 'catalogue', projet: 'general' });
+  const cadre = await P.lancerCommande(c, { commande: 'cadrage', args: ['catalogue'], ...source });
+  assert.equal(cadre.action, 'ouvrir'); assert.equal(cadre.chat, 'cadre-fictif');
+  for (const commande of ['accueil', 'aide']) {
+    const r = await P.lancerCommande(c, { commande, ...source });
+    assert.equal(r.action, 'executer_ici');
+    assert.equal(r.resultat.action, 'verifier');
+  }
+});
+
+test('ACCUEIL garde la ligne de succès littérale et neutralise le titre libre à chaque entrée et sortie', async () => {
+  const c = configTest();
+  const id = 'accueil-fictif';
+  const temoin = 'SUJET-TEST-OUVERTURE-837';
+  const ligne = P.formatLigne('⏸', temoin, 'vérifier ' + temoin);
+  const sain = (x) => assert.ok(!JSON.stringify(x).includes(temoin), 'le sujet a franchi la frontière du suivi');
+  const succes = '✅ TERMINÉ · Ouverture vérifiée · Toi : rien';
+  assert.ok(P.premierMessageAccueil(c, HAIKU).split('\n').includes(succes));
+  fs.writeFileSync(path.join(c.etat, 'aide.json'), JSON.stringify({ chat_id: id }));
+  const fichier = path.join(c.etat, 'chats.json');
+  const lire = () => JSON.parse(fs.readFileSync(fichier, 'utf8'));
+  const intrus = { titre: temoin, objet: temoin, dernier_message: ligne, action: temoin, ligne_etat: ligne };
+  const inscrit = P.inscrireChat(c, { chat_id: id, ...intrus, statut: 'attente_go' });
+  assert.equal(inscrit.titre, P.TITRE_ACCUEIL);
+  assert.equal(inscrit.derniere_ligne, '⏸ À TOI');
+  assert.equal(inscrit.action_requise, true);
+  sain(inscrit); sain(lire());
+  // Ancien registre : titre, historique et ligne libres doivent être neutres dès la première lecture.
+  const ancien = { ...inscrit, ...intrus, derniere_ligne: ligne, historique: [{ le: '2026-01-01T10:00:00Z', action: ligne }] };
+  fs.writeFileSync(fichier, JSON.stringify({ [id]: ancien }));
+  sain(P.lireRegistreChats(c)); sain(P.chatsDeuxHotes(c));
+  const { chatsOuverts } = await import('./tableau.mjs');
+  for (const source of [P.chatsDeuxHotes(c), { chats: [ancien] }]) {
+    const [carte] = chatsOuverts(source, c);
+    sain(carte); assert.equal(carte.titre, P.TITRE_ACCUEIL);
+    assert.equal(carte.ligne_etat, '⏸ À TOI'); assert.equal(carte.action_requise, true);
+    assert.equal(carte.statut, 'attente_go');
+  }
+  const config = path.join(c.etat, 'poste.json');
+  fs.writeFileSync(config, JSON.stringify(c));
+  const resultat = spawnSync(process.execPath, [path.join(P.RACINE, 'scripts', 'pilote.mjs'), 'etat', 'chats', '--chats-stdin'], {
+    env: { ...process.env, PILOTE_CONFIG: config }, encoding: 'utf8',
+    input: JSON.stringify([{ id, titre: temoin, dernier_message: 'Message fictif\n' + P.formatLigne('✅', temoin) }])
+  });
+  assert.equal(resultat.status, 0, resultat.stderr); sain(resultat.stdout);
+  assert.deepEqual(JSON.parse(resultat.stdout).tableau, ['🏠 ACCUEIL — ✅ TERMINÉ']);
+  const serveur = { call: async () => ({ thread: { status: { type: 'idle' }, turns: [
+    { id: 'tour-fictif', items: [{ type: 'agentMessage', text: P.formatLigne('⏳', temoin, temoin) }] }
+  ] } }) };
+  sain(await P.reveilChatsTravail(c, serveur));
+  const reveil = lire()[id]; sain(reveil);
+  assert.equal(reveil.statut, 'actif');
+  assert.equal(reveil.derniere_ligne, '⏳ EN ATTENTE'); assert.equal(reveil.action_requise, true);
+  assert.equal(reveil.historique.at(-1).action, 'ligne d’état : EN ATTENTE');
+  await P.reveilChatsTravail(c, serveur);
+  assert.deepEqual(lire()[id].historique, reveil.historique);
+  const maj = P.inscrireChat(c, { chat_id: id, titre: temoin, action: ligne, etat_ligne: temoin, ligne_etat: P.formatLigne('✅', temoin) });
+  sain(maj); sain(lire()); assert.equal(maj.derniere_ligne, '✅ TERMINÉ'); assert.equal(maj.action_requise, false);
+  // Un chat ordinaire suivi conserve son propre titre et sa ligne complète. Le rôle AIDE d’assistance reste distinct.
+  P.inscrireChat(c, { chat_id: 'cadre-fictif', role: 'CADRE', titre: '🟣 CADRE', derniere_ligne: ligne });
+  P.enregistrerAide(c, 'assistance-fictive', HAIKU);
+  assert.equal(P.lireRegistreChats(c)['cadre-fictif'].derniere_ligne, ligne);
+  assert.equal(P.lireRegistreChats(c)['assistance-fictive'].titre, P.TITRE_AIDE);
+});
+
+test('ACCUEIL décrit le chat libre natif avec et sans projet, la vérification et les questions sur place', () => {
+  const c = configTest();
+  const message = P.premierMessageAccueil(c, HAIKU);
+  for (const texte of ['Réponds ici aux questions', 'en exemple reste du texte', 'une seule question',
+    'demande explicite', 'create_thread', 'type:"projectless"', 'list_projects', 'type:"project",projectId,environment:{type:"local"}',
+    'commencer dès le premier tour', 'seuls éléments désignés', 'read_thread', 'premier message', 'codex://threads/<id>',
+    'list_threads puis read_thread avant toute nouvelle tentative', 'sans créer de doublon', 'aucun lanceur de rôles']) {
+    assert.ok(message.includes(texte), texte);
+  }
+  assert.deepEqual(P.titre('AIDE', 'divers', 'sujet fictif', '✅'), { titre: '🏠 ACCUEIL', dossier: '00 Accueil' });
+  assert.ok(P.badge('AIDE', null, 'workflow', 'local', HAIKU).startsWith('▸ 🏠 ACCUEIL'));
+  const sujet = 'classer trois fruits fictifs';
+  const ligne = P.formatLigne('✅', sujet);
+  P.inscrireChat(c, { chat_id: 'entree', role: 'AIDE', titre: P.TITRE_ACCUEIL, derniere_ligne: ligne });
+  const tableau = P.chatsEtat(c, { chats: [{ id: 'entree', dernier_message: ligne }, { id: 'libre', titre: sujet, dernier_message: ligne }] });
+  assert.deepEqual(tableau.tableau, ['🏠 ACCUEIL — ✅ TERMINÉ']);
+  assert.ok(!fs.readFileSync(path.join(c.etat, 'chats.json'), 'utf8').includes(sujet));
+  assert.deepEqual(Object.keys(P.lireRegistreChats(c)), ['entree']);
+});
+
 
 test('réglage d’exécution appliqué à chaque tour', () => {
   assert.deepEqual(P.parametresTour(configTest({ execution: { sandbox: 'danger-full-access', approvalPolicy: 'never' } })), { approvalPolicy: 'never', sandboxPolicy: { type: 'dangerFullAccess' } });

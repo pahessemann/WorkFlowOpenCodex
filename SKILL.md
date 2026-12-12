@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.1.0
+# Orchestrateur de développement · 4.2.0
 
 ## À l’ouverture et à la reprise
 
@@ -42,7 +42,8 @@ Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt e
 | `$dev menage` | Examiner les chats, doublons et propositions d’archivage (`menage.md`). |
 | `$dev menage appliquer surs\|<numéros>\|tout` | Appliquer la sélection validée. |
 | `$dev discuter [projet] [sujet]` | Ouvrir un chat de discussion en lecture seule. Alias `discute` et `discussion` (`discuter.md`). |
-| `$dev aide [--recreer]` | Ouvrir ou rétablir le chat d’aiguillage (`aide.md`). |
+| `$dev accueil` | Retrouver [🏠 ACCUEIL](references/aide.md#ouvrir-depuis-accueil) pour ouvrir un chat libre local ou lancer une commande. |
+| `$dev aide` | Retrouver [❓ AIDE](references/aide.md#poser-une-question-dans-aide) pour une question d’usage en français. |
 | `$dev archi` | Retrouver l’architecte du workflow (`archi.md`). |
 | `$dev evolution <sujet>` | Préparer une évolution du workflow avec l’architecte (`archi.md`). |
 | `$dev cloture <campagne>` | Dresser le bilan et clore la campagne (`cloture.md`). |
@@ -55,7 +56,7 @@ Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt e
 
 ## 2. Chats et lanceur
 
-AIDE aiguille, ARCHI traite les évolutions, CADRE prépare le mandat, AUTO ou SUP suit la campagne, DEV traite une issue, TEST vérifie le résultat et BILAN prépare la clôture. Les commandes et les titres servent à retrouver le bon chat. Utiliser `node <pilote> lancer <commande> … --depuis-modele <modèle> --fiche-stdin` et le rôle d’origine si nécessaire. Respecter les décisions de routage et les refus du pilote. Le lanceur retrouve le chat ou rend une fiche à transmettre. Consulter [le contrat du lanceur](references/lanceur.md).
+❓ AIDE explique le workflow en français et indique ACCUEIL pour les ouvertures. 🏠 ACCUEIL ouvre un chat libre local sur demande et aiguille les commandes explicites. Une citation de commande reste une discussion. ARCHI traite les évolutions, CADRE prépare le mandat, AUTO ou SUP suit la campagne, DEV traite une issue, TEST vérifie le résultat et BILAN prépare la clôture. Les commandes et les titres servent à retrouver le bon chat. Utiliser `node <pilote> lancer <commande> … --depuis-modele <modèle> --fiche-stdin` et le rôle d’origine si nécessaire. Respecter les décisions de routage et les refus du pilote. Le lanceur retrouve le chat ou rend une fiche à transmettre. Consulter [le contrat du lanceur](references/lanceur.md).
 
 Pour un chat de travail, utiliser `node <pilote> chat-travail <rôle> <projet> <objet> --modele <modèle> --consigne-fichier <fiche>`. Pour un orchestrateur, `node <pilote> chat <campagne>` retrouve ou ouvre le chat enregistré. Vérifier l’hôte, le modèle et les droits. Le registre associe rôle, issue ou campagne, identifiant du chat, hôte et activité. `$dev clear` agit dans le chat courant et reprend sa fiche selon le [socle](WORKFLOW.md#reprendre-un-chat) et la procédure de transfert de la version installée (`references/clear.md`).
 

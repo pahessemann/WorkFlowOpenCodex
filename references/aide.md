@@ -1,57 +1,44 @@
-# Aide — `$dev aide [--recreer]`
+# 🏠 ACCUEIL et ❓ AIDE
 
-Une seule commande donne toujours accès au chat d'aiguillage `❓ AIDE · workflow` : elle ouvre le chat enregistré ou indique comment le créer ou l’actualiser.
+Les deux chats du poste ont des identifiants distincts et se retrouvent dans `00 Accueil`. `$dev accueil` mène au chat historique renommé 🏠 ACCUEIL. `$dev aide` mène au chat d’assistance ❓ AIDE, rangé à côté.
 
-## Registre
+## Poser une question dans AIDE
 
-`.pilote/aide.json` (dossier `etat` de `poste.local.json`) : `chat_id`, `titre`, `dossier`,
-`modele`, `cree_le`, `skill_hash` (empreinte du `SKILL.md` à la création ou au dernier
-avis de mise à jour).
+Demandez par exemple « Que fait `$dev discuter catalogue` ? ». AIDE répond en français, explique la commande et peut indiquer la référence à lire. Si vous demandez « ouvre un chat pour classer trois mots », AIDE indique `$dev accueil` et la demande à y reprendre. Il vous laisse lancer cette ouverture depuis ACCUEIL. La même règle vaut pour une commande de travail donnée à AIDE.
 
-## Déroulé (agent qui reçoit `$dev aide`)
+## Ouvrir depuis ACCUEIL
 
-1. Lister les chats de l'hôte local, actifs **et** archivés (`list_threads`, puis
-   `list_threads` en mode `history` avec `archived: true`), et garder ceux dont le titre est
-   exactement `❓ AIDE · workflow` : `[{ id, titre, archive, maj }]`.
-2. `node <pilote> aide --chats-fichier <fichier.json> [--recreer] [--indisponible gpt-6-luna]`.
-   Le script décide, sans rien toucher :
+| Dans ACCUEIL | Réponse |
+| --- | --- |
+| « Comment cadrer une idée ? » ou « Que fait `$dev cadrage exemple` ? » | Répondre ici. Une commande citée dans une question ou un exemple reste du texte. |
+| « Ouvre un chat libre pour classer les mots poire, abricot et cerise » | Ouvrir un chat ordinaire sur le poste, sans projet par défaut. |
+| « Ouvre un chat libre dans le projet Démo pour classer ces trois mots » | Retrouver le projet demandé dans l’application et y ouvrir le chat ordinaire local. |
+| `$dev cadrage catalogue de démonstration` ou `$dev discuter catalogue` | Transmettre la commande explicite au [lanceur](lanceur.md) avec `--depuis-role AIDE` et le modèle effectif. Suivre la destination qu’il indique. |
+| « Ouvre le chat pour le catalogue » avec plusieurs destinations plausibles | Poser une seule question sur la destination et attendre la réponse avant toute ouverture. |
 
-| Situation | `action` | Ce que fait l'agent |
-| :--- | :--- | :--- |
-| Chat enregistré, actif, `skill_hash` à jour | `ouvrir` | Ouvre le chat, ne poste rien |
-| Chat enregistré, `SKILL.md` modifié depuis | `maj` | Poste la ligne `message` (« ℹ SKILL.md mis à jour le <date> : relis-le avant de répondre »), puis `pilote.mjs aide enregistrer <id>`, puis ouvre |
-| Aucun chat actif (absent, supprimé, archivé) | `creer` | Crée le chat (bloc `creation`), le range, l'enregistre, l'ouvre. Un ancien chat archivé reste archivé |
-| Chat actif non enregistré (créé hors `$dev aide`) | `creer` | Archive l'ancien dans `99 Archives`, puis crée |
-| `--recreer` | `creer` | Archive le chat actuel dans `99 Archives`, puis crée un chat neuf (contexte vierge) |
-| Plusieurs chats actifs de ce titre | selon le cas | Garde le plus récent, archive les autres (`archiver`) et le signale |
+### Ouvrir un chat libre
 
-3. Si un chat à archiver est en plein tour, attendre la fin du tour avant de l'archiver.
-4. Rendre compte en 3 lignes au plus : action, chat, signalements (doublons, modèle de secours).
+Utiliser la création native `create_thread` avec un premier message autonome dans `prompt`. Inclure la tâche et les seuls éléments désignés pour ce chat. Omettre l’historique d’ACCUEIL, son profil de rôle, sa fiche et ses consignes de suivi. Choisir `target.type = projectless` par défaut. Pour un projet explicitement choisi, retrouver son `projectId` avec `list_projects`, puis utiliser cet identifiant, `target.type = project` et `environment.type = local`. Si ce projet est introuvable, le signaler avant de créer le chat.
 
-**Idempotence** : deux appels successifs ne créent jamais deux chats ; le second répond `ouvrir`.
+Le destinataire commence la tâche dès son premier tour et applique les règles générales de la machine et celles du dossier choisi. Cette ouverture se fait sans lanceur, inscription au pilote, ligne d’état imposée, issue, campagne ou écriture Linear. Le sujet reste hors du registre, des rapports, du tableau et des textes d’état d’ACCUEIL. Après une ouverture libre réussie, terminer par la ligne exacte « ✅ TERMINÉ · Ouverture vérifiée · Toi : rien ». Le lien vérifié figure dans le corps de la réponse.
 
-## Création
+Relire le chat par identifiant avec `read_thread`. Vérifier sa destination, son premier message et le démarrage du premier tour, puis rendre son lien cliquable. Utiliser le lien renvoyé par l’application ou la forme `codex://threads/<id>` avec cet identifiant vérifié. En cas de retour interrompu, rechercher le résultat avec `list_threads` puis vérifier les mêmes éléments sur l’identifiant retrouvé avant de rendre son lien. Si le résultat reste indéterminé, le signaler sans lien de succès ni nouvelle création. Reprendre la création seulement après avoir établi son échec.
 
-- **Dossier** : `00 Accueil`, créé s'il manque et placé avant `01 Campagnes` ; le chat est mis
-  en tête du dossier. L'application ne permet pas qu'un chat soit à la fois épinglé et rangé
-  dans un dossier : le chat AIDE est rangé dans `00 Accueil`, en tête, et n'est pas épinglé.
-- **Titre exact** : `❓ AIDE · workflow`, sans suffixe d'état.
-- **Modèle** : lire `modeles.aide` dans la configuration de l’hôte. Vérifier le repli annoncé par le pilote si le modèle est indisponible.
-- **Hôte** : le poste local (chat sans projet).
-- **Premier message** : le bloc `creation.premier_message`, tel quel.
-- Puis : `node <pilote> aide enregistrer <chat_id> --modele <modèle>`.
+### Consulter sur place
 
-## Sans outil de pilotage des chats
+Pour [le point](point.md), recopier le rapport intégral du pilote avec ses rubriques et sa ligne d’état. Pour [le tableau](tableau.md), ouvrir l’URL de session rendue par `tableau servir` dans le navigateur prévu par l’installation. Pour `$dev etat chats`, partir de `pilote.mjs chats` et des seuls chats suivis. Utiliser l’état neutre du registre pour les chats privés. Lire le dernier message uniquement pour les chats locaux suivis et non privés et le passer à `etat chats --chats-stdin`.
 
-Si l'agent ne peut pas créer, ranger, archiver ou ouvrir un chat par programme, il affiche la
-marche à suivre à la main : dossier, titre exact, modèle et premier message à coller. Il
-enregistre ensuite l'identifiant que le responsable lui donne (`aide enregistrer`), pour que le
-registre reste à jour.
+## Retrouver ou actualiser ACCUEIL
 
-## Aiguillage et suivi
+1. **Inventaire.** Sur le poste, consulter les chats locaux actifs et archivés, en paginant si nécessaire. Relever `id`, `titre`, `archive`, `modele` (modèle effectif du chat), `dossier` et `position` (1 pour le premier). Utiliser `node <pilote> accueil --chats-fichier <inventaire.json>`. Le pilote retrouve l’identifiant enregistré dans `aide.json` sous le répertoire d’état. Un chat libre homonyme reste intact. Si le pilote répond `verifier`, relire le chat par identifiant et compléter l’inventaire. Hors migration, fournir `--inventaire-complet` uniquement après avoir vérifié son absence dans toutes les pages actives et archivées.
+2. **Migration en place.** Exécuter `node <pilote> accueil migrer --chats-fichier <inventaire.json>`. Inclure le modèle observé et, si elle existe, l’empreinte du marqueur reçu. Pour `maj`, conserver le modèle effectif, renommer le chat enregistré `🏠 ACCUEIL` et le placer en tête de `00 Accueil` en préservant l’ordre des autres chats. Relire le fil. Poster le `message` fourni seulement si son marqueur manque. Après interruption, reprendre les vérifications sur le même identifiant.
+3. **Confirmation.** Dans l’application, relire le titre, le modèle effectif, le dossier, la position et le marqueur reçu. Fournir ces observations sous forme de tableau JSON avec les champs `id`, `titre`, `modele`, `dossier`, `position` et `empreinte` (valeur lue dans le marqueur). Exécuter `node <pilote> accueil confirmer <id> --chats-fichier <observations.json>`. `$dev accueil` retrouve ensuite ce même chat avec son historique. Pour `ouvrir`, ouvrir le chat sans poster de message.
+4. **Création.** Suivre le bloc `creation` lorsque le pilote répond `creer`. Utiliser le modèle et le premier message fournis, puis vérifier dans l’application le nouvel identifiant, le titre, le rangement et la réception de la consigne. Exécuter `node <pilote> accueil enregistrer <id> --modele <modèle>`. En cas de remplacement vérifié, reprendre aussi `--remplace <ancien_id>` du plan. Réserver `--recreer` à une demande explicite de repartir avec un contexte neuf. Après vérification du nouveau chat, attendre la fin d’un tour actif avant d’archiver les seuls identifiants prévus par le plan. Si l’application ne permet pas l’étape requise, indiquer l’action restante.
 
-Le chat AIDE explique le workflow et oriente les demandes couvertes par le mandat. Pour lancer une commande, utiliser le [lanceur](lanceur.md) avec le modèle réel du chat et une fiche de contexte. Pour une évolution, retrouver le chat ARCHI enregistré. Vérifier la réception de la fiche avant de conclure.
+## Retrouver ou préparer le chat d’assistance
 
-Pour un [point des campagnes](point.md), restituer le rapport du registre configuré. Pour l’état des chats, consulter d’abord le registre (`pilote.mjs chats`). Utiliser l’état neutre enregistré pour les chats privés. Pour les seuls chats locaux suivis par `$dev` et non privés, fournir les identifiants et derniers messages à `etat chats --chats-stdin`. Conserver l’origine et la fraîcheur des données distantes.
+Exécuter `node <pilote> aide --chats-fichier <inventaire.json>` sur le poste. Pour `creer`, utiliser le premier message d’assistance fourni, puis ranger ❓ AIDE juste après 🏠 ACCUEIL. Relire le modèle, le titre, la section et le premier message sur son identifiant distinct. Enregistrer cet identifiant avec `node <pilote> aide enregistrer <id> --modele <modèle>`. Pour `maj`, relire le marqueur d’AIDE et confirmer avec `node <pilote> aide confirmer <id> --chats-fichier <observations.json>`. Pour `ouvrir`, retrouver le chat enregistré sans nouvelle création.
 
-Pour ouvrir le [tableau local](tableau.md), `tableau servir` démarre ou retrouve le serveur et fournit son URL de session. Ouvrir cette URL dans le navigateur prévu par l’installation. Une consultation ne demande aucune action sur la page.
+Le pilote conserve le rôle technique `AIDE` pour les deux chats. Le canal `accueil` utilise le registre historique `aide.json`, le canal `aide` utilise `assistance.json`. En cas de conflit d’identifiants, relire les deux chats dans l’application avant de poursuivre.
+
+Le [ménage](menage.md) protège ACCUEIL et AIDE, y compris avec `appliquer tout`. Les chats sortent du périmètre du [nettoyeur](nettoyeur.md). Utiliser les identifiants enregistrés pour distinguer les deux chats, même si leurs titres affichés changent. En cas de retour arrière de la migration, rétablir l’ancien titre et les consignes précédentes sur le même identifiant. Les chats libres déjà ouverts restent disponibles.

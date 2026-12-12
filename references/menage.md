@@ -22,7 +22,7 @@ En tête du rapport viennent les rappels : `⏸ GO` en attente depuis plus de 24
 
 - `surs` : seulement les actions sûres. `<numéros>` : les lignes choisies, sûres ou non. `tout` : tout, sauf les chats dormants.
 - Sur atelier, `pilote.mjs` applique lui-même : renommer, ranger, archiver et poster, par l'app-server. Pour les chats du poste, il rend `operations_outil`, que l'agent applique avec les outils de l'application (`set_thread_title`, `move_thread_to_sidebar_section`, `set_thread_archived`).
-- **Garde-fous** : archiver ne supprime jamais rien. Les chats `❓ AIDE`, `🏛 ARCHI` et les chats de campagne en cours ne sont jamais archivés. Le registre conserve l’historique des actions ordinaires. Un suivi privé ne conserve que les métadonnées techniques.
+- **Garde-fous** : archiver ne supprime jamais rien. Les chats `🏠 ACCUEIL`, `❓ AIDE`, `🏛 ARCHI` et les chats de campagne en cours ne sont jamais archivés. ACCUEIL et AIDE ont chacun leur identifiant protégé. Un chat libre homonyme reste hors du ménage. Le registre conserve l’historique des actions ordinaires. Un suivi privé ne conserve que les métadonnées techniques.
 - **`🏛 ARCHI`** : jamais archivé, clos ni recréé par le ménage, même avec `appliquer tout`. Une fois inscrit, il peut être signalé `trop_lourd` (action à décider, sans opération automatique) : ARCHI prépare sa fiche puis applique [la reprise vérifiée](clear.md).
 
 ## Passage hebdomadaire
@@ -39,7 +39,7 @@ Le réveil range dans `99 Archives`, après `chats.archive_apres_heures` (1 h), 
 - **inactif** : aucune activité depuis `chats.inactif_archive_heures` (le délai configuré), sauf GO en attente (`⏸`) et chat `DEV` d'une issue ouverte ;
 - **campagne close** : dès `pilote.mjs campagne cloturer <nom>` (v3.6.1), le chat de campagne est archivé tout de suite s'il est au repos, sinon au prochain réveil, sans délai ; pour une campagne close autrement, quand son 📘 BILAN est terminé ou `chats.campagne_close_archive_heures` après la clôture (24 h par défaut).
 
-Jamais : `❓ AIDE`, `🏛 ARCHI`, une campagne en cours, un chat en plein tour, ni un chat qui attend une décision (statut `attente_go` ou ligne `⏸`), y compris le chat d'une campagne close (des retouches demandées après la clôture peuvent attendre un GO). L'archivage est réversible (désarchiver dans l'application).
+Jamais : `🏠 ACCUEIL`, `❓ AIDE`, `🏛 ARCHI`, une campagne en cours, un chat en plein tour, ni un chat qui attend une décision (statut `attente_go` ou ligne `⏸`), y compris le chat d'une campagne close (des retouches demandées après la clôture peuvent attendre un GO). L'archivage est réversible (désarchiver dans l'application).
 
 Sur le poste (v2.16), la passerelle applique les mêmes règles aux chats du workflow du poste (✅ depuis 1 h, inactivité au-delà du délai configuré), jamais aux
 chats libres du responsable (`poste.md`).

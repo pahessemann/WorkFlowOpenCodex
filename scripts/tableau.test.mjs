@@ -16,7 +16,7 @@ const [cmd, ...rest] = process.argv.slice(2);
 fs.appendFileSync(process.env.FAUX_JOURNAL, [cmd, ...rest].join(' ') + '\\n');
 if (process.env.FAUX_ECHEC === '1') { console.error('ATELIER INJOIGNABLE — ssh : connexion refusée'); process.exit(6); }
 if (cmd === 'point') console.log(JSON.stringify({ genere_le: new Date().toISOString(), campagnes: [{ campagne: 'demo', mode: 'auto', closes: 1, total: 3, ligne_etat: '▶ EN COURS · 2 agent(s) · Toi : rien', arrets: [] }], actions_paul: [], ressources: { hote: 'atelier' }, ligne_etat: '✅ TERMINÉ · point fait · Toi : rien', rendu: '**Campagnes**' }));
-else if (cmd === 'chats') console.log(JSON.stringify({ hote: 'local', chats: [{ chat_id: 'a', titre: '❓ AIDE · workflow', statut: 'actif', role: 'AIDE', hote: 'local', dossier: '00 Accueil' }, { chat_id: 'b', titre: '🟢 AUTO · p · c', statut: 'attente_go', hote: 'atelier', derniere_ligne: '⏸ À TOI · GO · Toi : décider', derniere_ligne_le: '2026-11-27T08:00:00.000Z' }, { chat_id: 'c', titre: 'vieux', statut: 'archive' }, { chat_id: 'a_creer-x', titre: 'à créer', statut: 'a_creer' }], atelier_injoignable: null }));
+else if (cmd === 'chats') console.log(JSON.stringify({ hote: 'local', chats: [{ chat_id: 'a', titre: '🏠 ACCUEIL', statut: 'actif', role: 'AIDE', hote: 'local', dossier: '00 Accueil' }, { chat_id: 'b', titre: '🟢 AUTO · p · c', statut: 'attente_go', hote: 'atelier', derniere_ligne: '⏸ À TOI · GO · Toi : décider', derniere_ligne_le: '2026-11-27T08:00:00.000Z' }, { chat_id: 'c', titre: 'vieux', statut: 'archive' }, { chat_id: 'a_creer-x', titre: 'à créer', statut: 'a_creer' }], atelier_injoignable: null }));
 else { console.error('COMMANDE INCONNUE — ' + cmd); process.exit(2); }
 `;
 function cfgTest(extra = {}) {
@@ -74,13 +74,17 @@ test('tableau : pilote réel avec atelier simulé, point et chats des deux hôte
   fs.writeFileSync(path.join(at.etat, 'chats.json'), JSON.stringify({ x1: { chat_id: 'x1', titre: '🟢 AUTO · p · demo · 50%', statut: 'actif', role: 'AUTO', dossier: '01 Campagnes', derniere_ligne: '▶ EN COURS · DEV-1 dev · Toi : rien' } }));
   const fa = path.join(racine, 'atelier.json'); fs.writeFileSync(fa, JSON.stringify(at));
   const po = { ...cfgHote('local'), atelier_simule: fa, tableau: { cache_s: 0 } }; fs.mkdirSync(po.etat, { recursive: true });
-  fs.writeFileSync(path.join(po.etat, 'chats.json'), JSON.stringify({ l1: { chat_id: 'l1', titre: '❓ AIDE · workflow', statut: 'actif', role: 'AIDE', hote: 'local', dossier: '00 Accueil' } }));
+  fs.writeFileSync(path.join(po.etat, 'chats.json'), JSON.stringify({ l1: { chat_id: 'l1', titre: 'TITRE-FICTIF-582', derniere_ligne: '⏸ À TOI · TITRE-FICTIF-582 · Toi : vérifier TITRE-FICTIF-582', statut: 'attente_go', role: 'AIDE', hote: 'local', dossier: '00 Accueil' } }));
   const fp = path.join(racine, 'poste.json'); fs.writeFileSync(fp, JSON.stringify(po));
   const s = await T.servir({ ...po, pilote: PILOTE_REEL }, { port: 0, fichierConfig: fp });
   try {
     const p = await json(base(s) + 'api/point'); assert.equal(p.corps.erreur, null, p.corps.erreur); assert.equal(p.corps.point.campagnes[0].campagne, 'demo'); assert.equal(p.corps.point.campagnes[0].closes, 1); assert.match(p.corps.point.rendu, /\*\*Campagnes\*\*/);
     const c = await json(base(s) + 'api/chats'); assert.equal(c.corps.erreur, null, c.corps.erreur); assert.equal(c.corps.atelier_injoignable, null);
     assert.deepEqual(c.corps.chats.map((x) => x.hote + ':' + x.chat_id), ['atelier:x1', 'local:l1']); assert.equal(c.corps.chats[0].ligne_etat, '▶ EN COURS · DEV-1 dev · Toi : rien');
+    assert.equal(c.corps.chats[1].titre, '🏠 ACCUEIL');
+    assert.equal(c.corps.chats[1].ligne_etat, '⏸ À TOI');
+    assert.equal(c.corps.chats[1].action_requise, true);
+    assert.ok(!JSON.stringify(c.corps).includes('TITRE-FICTIF-582'));
   } finally { await s.fermer(); }
 });
 

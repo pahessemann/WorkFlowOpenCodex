@@ -17,8 +17,8 @@ export const ETATS_ISSUE = ['en_attente', 'preflight', 'en_cours', 'revue', 'rec
 export const ETATS_CAMPAGNE = ['brouillon', 'en_cours', 'en_pause', 'close'];
 export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
-export const VERSION = '4.1.0';
-const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '❓', ARCHI: '🏛', PROJET: '💬' };
+export const VERSION = '4.2.0';
+const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '🏠', ARCHI: '🏛', PROJET: '💬' };
 // v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par le responsable.
 const PASTILLE_DEV_CAMPAGNE = '🤖';
 const DOSSIERS = { AUTO: '01 Campagnes', SUP: '01 Campagnes', MS: '01 Campagnes', DEV: '02 Développement', CADRE: '03 Cadrage & prototypes', PROTO: '03 Cadrage & prototypes', TEST: '04 Relais & maintenance', RELAIS: '04 Relais & maintenance', BILAN: '04 Relais & maintenance', AIDE: '00 Accueil', ARCHI: '00 Accueil', PROJET: '00 Accueil' };
@@ -275,8 +275,9 @@ export function escalade(cfg, { criticite, essai, nature = 'bug', sousAgent = fa
 }
 
 // ---------- titres, badges, cartes ----------
-export function titre(role, projet, objet, etat, campagne = null) {
+export function titre(role, projet, objet, etat, campagne = null, canal = 'accueil') {
   role = String(role).toUpperCase(); if (!PASTILLES[role]) refuser('RÔLE INCONNU', role);
+  if (role === 'AIDE') return { titre: canal === 'aide' ? TITRE_AIDE : TITRE_ACCUEIL, dossier: DOSSIERS.AIDE };
   if (role === 'ARCHI') return { titre: TITRE_ARCHI, dossier: DOSSIERS.ARCHI }; // titre fixe, comme AIDE : ni projet ni suffixe d'état
   const pastille = role === 'DEV' && campagne ? PASTILLE_DEV_CAMPAGNE : PASTILLES[role];
   const parts = [pastille + ' ' + role, projet, objet].filter(Boolean); if (etat) parts.push(etat);
@@ -288,7 +289,7 @@ export function titreCampagne(c) {
   if (c.statut === 'close') etat += ' · ✅'; else if (c.livraison_echec) etat += ' · ⛔ BLOQUÉ'; else if (c.attente_go) etat += ' · ⏸ GO'; else if (l.length && l.filter((i) => i.statut !== 'close').every((i) => i.statut === 'bloquee')) etat += ' · ⛔ BLOQUÉ';
   return titre(role, c.projet, c.id, etat);
 }
-export function badge(role, id, projet, hote, modele, essai) { return '▸ ' + (PASTILLES[role] || '') + ' ' + role + (id ? ' #' + String(id).replace(/^[A-Z]+-/, '') : '') + ' · ' + projet + ' · ' + (hote === 'atelier' ? '☁ atelier' : '💻 local') + ' · ' + modele + (essai ? ' · essai ' + essai + '/' + MAX_ESSAIS : ''); }
+export function badge(role, id, projet, hote, modele, essai, canal = 'accueil') { return '▸ ' + (role === 'AIDE' ? titre(role, null, null, null, null, canal).titre : (PASTILLES[role] || '') + ' ' + role) + (id ? ' #' + String(id).replace(/^[A-Z]+-/, '') : '') + ' · ' + projet + ' · ' + (hote === 'atelier' ? '☁ atelier' : '💻 local') + ' · ' + modele + (essai ? ' · essai ' + essai + '/' + MAX_ESSAIS : ''); }
 
 // ---------- réglage d'exécution appliqué à chaque tour ----------
 export function parametresTour(cfg) {
@@ -752,13 +753,68 @@ const LIBELLE_PRIVE = 'Chat privé';
 const REPRISE_PRIVEE = 'Pour alléger ce chat privé, proposer $dev clear dans ce chat. Transmettre le contexte uniquement dans le premier message du remplaçant, sans écrire de fiche sur disque.';
 const CONSIGNE_CHAT_PRIVE = 'Garde le contexte dans ce chat. Utilise son titre neutre et conserve uniquement le rôle et l’état dans le suivi.';
 function identitePrivee(role) {
-  if (role === 'ARCHI' || role === 'AIDE') return { titre: role === 'ARCHI' ? TITRE_ARCHI : TITRE_AIDE, dossier: DOSSIERS[role] };
+  if (role === 'ARCHI' || role === 'AIDE') return { titre: role === 'ARCHI' ? TITRE_ARCHI : TITRE_ACCUEIL, dossier: DOSSIERS[role] };
   return { titre: (PASTILLES[role] ? PASTILLES[role] + ' ' + role + ' · ' : '') + LIBELLE_PRIVE, dossier: DOSSIERS[role] || null };
+}
+const estAccueil = (x) => x?.role === 'AIDE' && canalSuivi(x) === 'accueil';
+
+function etatAccueil(valeur) {
+  const lu = lireLigneEtat(valeur);
+  for (const [icone, etat] of Object.entries(ETATS_LIGNE)) {
+    const ligne = icone + ' ' + etat;
+    if (lu?.etat === etat || valeur === ligne || valeur === etat) {
+      return { etat_ligne: etat, derniere_ligne: ligne,
+        ...(lu ? { action_requise: etat === 'À TOI' || lu.toi.trim().toLowerCase() !== 'rien' } : {}) };
+    }
+  }
+  return null;
+}
+
+function historiqueAccueil(entree) {
+  const { action, le } = entree || {};
+  const actions = ['🏠 ACCUEIL enregistré', 'chat AIDE enregistré', 'dernier message sans ligne d’état',
+    'archivage clear confirmé', 'remplacement du canal confirmé', 'ménage : rattaché au registre'];
+  const etat = Object.values(ETATS_LIGNE).find((valeur) => action === 'ligne d’état : ' + valeur);
+  // Les références de clear sont déjà présentes dans clear_source, remplace et remplace_par.
+  const resume = etat ? 'ligne d’état : ' + etat : actions.includes(action) ? action : 'suivi actualisé';
+  const date = typeof le === 'string' ? Date.parse(le) : NaN;
+  return { ...(Number.isFinite(date) ? { le: new Date(date).toISOString() } : {}), action: resume };
+}
+
+// Projection commune au registre et au tableau, y compris pour un ancien producteur.
+export function suiviAccueil(x) {
+  if (!estAccueil(x)) return x;
+  const suivi = { role: 'AIDE', titre: TITRE_ACCUEIL, dossier: DOSSIER_AIDE };
+  for (const cle of ['chat_id', 'workflow', 'canal', 'hote', 'modele', 'effort', 'prive', 'statut',
+    'cree_le', 'derniere_activite', 'dernier_tour', 'derniere_ligne_le', 'derniere_relance', 'archive_le',
+    'relance_demandee', 'taille_contexte', 'relances', 'ligne_absente', 'clos', 'clear_source', 'remplace', 'remplace_par']) {
+    if (['string', 'number', 'boolean'].includes(typeof x[cle])) suivi[cle] = x[cle];
+  }
+  if (!STATUTS_CHAT.includes(suivi.statut)) delete suivi.statut;
+  if (x.objet) suivi.objet = x.prive ? LIBELLE_PRIVE : 'workflow';
+  if (!x.prive && x.projet) suivi.projet = 'workflow';
+  if (!x.prive && x.lien?.type === 'sujet') suivi.lien = { type: 'sujet', id: 'workflow' };
+  if (Array.isArray(x.historique) && !x.prive) suivi.historique = x.historique.map(historiqueAccueil);
+  const etat = etatAccueil(x.derniere_ligne) || etatAccueil(x.ligne_etat) || etatAccueil(x.etat_ligne);
+  if (etat) Object.assign(suivi, etat, { action_requise: etat.action_requise ?? (etat.etat_ligne === 'À TOI' || x.action_requise === true) });
+  return suivi;
 }
 // Une liste positive empêche un champ libre ajouté par un client de réapparaître dans un rapport.
 function suiviChat(x) {
+  if (estAccueil(x)) return suiviAccueil(x);
+  if (x?.role === 'AIDE' && !x.prive && (x.derniere_ligne || x.ligne_etat)) {
+    const derniere = x.derniere_ligne || x.ligne_etat;
+    const etat = lireLigneEtat(derniere)?.etat || (Object.values(ETATS_LIGNE).includes(derniere) ? derniere : x.etat_ligne);
+    const suivi = { ...x };
+    delete suivi.ligne_etat;
+    delete suivi.derniere_ligne;
+    delete suivi.etat_ligne;
+    if (Object.values(ETATS_LIGNE).includes(etat)) suivi.etat_ligne = suivi.derniere_ligne = etat;
+    return suivi;
+  }
   if (!x?.prive) return x;
   const suivi = { prive: true, objet: LIBELLE_PRIVE, ...identitePrivee(x.role) };
+  if (x.role === 'AIDE' && x.canal === 'aide') Object.assign(suivi, { canal: 'aide', titre: TITRE_AIDE });
   for (const k of ['chat_id', 'workflow', 'role', 'statut', 'hote', 'modele', 'effort', 'issue', 'campagne',
     'cree_le', 'derniere_activite', 'dernier_tour', 'derniere_ligne_le', 'derniere_relance', 'archive_le', 'relance_demandee',
     'taille_contexte', 'relances', 'ligne_absente', 'clos', 'orchestrateur', 'voie_recette', 'clear_source', 'remplace', 'remplace_par']) {
@@ -811,11 +867,22 @@ export function campagnesTableau(cfg) {
 export function inscrireChat(cfg, e) {
   if (typeof e.chat_id !== 'string' || !e.chat_id || Object.hasOwn(Object.prototype, e.chat_id)) refuser('CHAT ABSENT', 'chat_id requis');
   if (e.statut && !STATUTS_CHAT.includes(e.statut)) refuser('STATUT INCONNU', e.statut + ' (liste fermée : ' + STATUTS_CHAT.join(', ') + ')');
-  return verrou(cfg, () => { const f = fichierChats(cfg); const reg = registreStocke(cfg); const ancien = Object.hasOwn(reg, e.chat_id) ? reg[e.chat_id] : {}; const maintenant = new Date().toISOString();
-    reg[e.chat_id] = { statut: 'actif', taille_contexte: 0, relances: 0, cree_le: maintenant, ...ancien, ...e, derniere_activite: e.derniere_activite || ancien.derniere_activite || maintenant, historique: [...(ancien.historique || []), ...(e.action ? [{ le: maintenant, action: e.action }] : [])] };
-    reg[e.chat_id].workflow = '$dev';
-    reg[e.chat_id].prive = !!(ancien.prive || e.prive);
-    reg[e.chat_id] = suiviChat(reg[e.chat_id]); delete reg[e.chat_id].action; ecrireJson(f, reg); return reg[e.chat_id]; });
+  return verrou(cfg, () => inscrireChatSousVerrou(cfg, e));
+}
+function inscrireChatSousVerrou(cfg, e) {
+  const f = fichierChats(cfg); const reg = registreStocke(cfg); const ancien = Object.hasOwn(reg, e.chat_id) ? reg[e.chat_id] : {}; const maintenant = new Date().toISOString();
+  // Un appel partiel ou un rôle fourni par erreur ne doit pas déclasser l’ID historique.
+  if (estAccueil(ancien) || (cfg.hote === 'local' && lireJson(fichierAide(cfg), {})?.chat_id === e.chat_id)) {
+    e = { ...e, role: 'AIDE', canal: 'accueil' };
+  }
+  if (estAccueil({ ...ancien, ...e })) {
+    const etat = etatAccueil(e.derniere_ligne) || etatAccueil(e.ligne_etat) || etatAccueil(e.etat_ligne);
+    if (etat) e = { ...e, ...etat, action_requise: etat.action_requise ?? (etat.etat_ligne === 'À TOI' || e.action_requise === true) };
+  }
+  reg[e.chat_id] = { statut: 'actif', taille_contexte: 0, relances: 0, cree_le: maintenant, ...ancien, ...e, derniere_activite: e.derniere_activite || ancien.derniere_activite || maintenant, historique: [...(ancien.historique || []), ...(e.action ? [{ le: maintenant, action: e.action }] : [])] };
+  reg[e.chat_id].workflow = '$dev';
+  reg[e.chat_id].prive = !!(ancien.prive || e.prive);
+  reg[e.chat_id] = suiviChat(reg[e.chat_id]); delete reg[e.chat_id].action; ecrireJson(f, reg); return reg[e.chat_id];
 }
 // Confirmer la création manuelle par les deux identifiants, sous le même verrou.
 export function rattacherCreation(cfg, attente, chat) {
@@ -842,7 +909,7 @@ export function clearPreparer(cfg, ancien, nouveau) {
   if (!ancien || !nouveau || ancien === nouveau) refuser('CHATS INVALIDES', 'deux identifiants de chat distincts sont requis');
   return verrou(cfg, () => { if (clearEnAttente(cfg)) refuser('RELAIS INTERROMPU', 'récupérer le transfert précédent avant de continuer'); const f = path.join(cfg.etat, 'chats.json'); const reg = registreStocke(cfg); const a = lireRegistreChats(cfg)[ancien];
     if (!a || a.clos || ['archive', 'clos', 'a_creer'].includes(a.statut)) refuser('CHAT INDISPONIBLE', 'chat source absent ou indisponible');
-    if (Object.hasOwn(lireRegistreChats(cfg), nouveau) || reg[nouveau]) refuser('CHAT DÉJÀ ENREGISTRÉ', nouveau);
+    if (Object.hasOwn(lireRegistreChats(cfg), nouveau) || reg[nouveau] || idsCanaux(cfg).includes(nouveau)) refuser('CHAT DÉJÀ ENREGISTRÉ', nouveau);
     const le = new Date().toISOString(); reg[nouveau] = { ...a, chat_id: nouveau, statut: 'a_creer', clos: false, clear_source: ancien, cree_le: le, derniere_activite: le, taille_contexte: 0, relances: 0, historique: [{ le, action: 'reprise clear préparée depuis ' + ancien }] };
     for (const k of ['etat_ligne', 'dernier_tour', 'remplace_par', 'archive_le', 'relance_demandee', 'derniere_relance', 'derniere_ligne', 'derniere_ligne_le', 'ligne_absente']) delete reg[nouveau][k];
     reg[nouveau] = suiviChat(reg[nouveau]);
@@ -878,7 +945,13 @@ export function clearRattacher(cfg, ancien, nouveau) {
     if (!!a.prive !== !!n.prive || (a.prive && n.clear_source !== ancien)) refuser('RELAIS DIFFÉRENT', 'le remplacement privé doit être préparé pour cette source');
     for (const k of ['role', 'projet', 'objet', 'hote', 'issue', 'campagne']) if ((a[k] || null) !== (n[k] || null)) refuser('RELAIS DIFFÉRENT', 'le champ ' + k + ' ne correspond pas');
     if (JSON.stringify(a.lien || null) !== JSON.stringify(n.lien || null)) refuser('RELAIS DIFFÉRENT', 'le lien ne correspond pas');
-    if (['ARCHI', 'AIDE'].includes(a.role) && Object.entries(reg).some(([id, x]) => id !== ancien && id !== nouveau && x.role === a.role && !x.clos && !['archive', 'clos', 'a_creer'].includes(x.statut))) refuser('CHAT EN DOUBLE', 'un autre chat ' + a.role + ' est encore actif');
+    if (a.role === 'AIDE') {
+      const canal = canalSuivi(a);
+      if (!Object.hasOwn(CANAUX, canal) || canalSuivi(n) !== canal) refuser('RELAIS DIFFÉRENT', 'les canaux AIDE ne correspondent pas');
+      const autre = lireObjetAccueil(fichierAide(cfg, autreCanal(canal)));
+      if ([ancien, nouveau].includes(autre.chat_id)) refuser('CONFLIT DE CANAUX', 'cet ID appartient à l’autre canal');
+    }
+    if (['ARCHI', 'AIDE'].includes(a.role) && Object.entries(reg).some(([id, x]) => id !== ancien && id !== nouveau && x.role === a.role && (a.role !== 'AIDE' || canalSuivi(x) === canalSuivi(a)) && !x.clos && !['archive', 'clos', 'a_creer'].includes(x.statut))) refuser('CHAT EN DOUBLE', 'un autre chat ' + a.role + ' est encore actif');
     const fichiers = []; const campagnes = listerCampagnes(cfg);
     if (a.campagne && !campagnes.some((c) => c.id === a.campagne)) refuser('SUIVI INTROUVABLE', 'la campagne liée au chat est absente');
     if (a.campagne && a.issue && !campagnes.some((c) => c.id === a.campagne && issues(c).some((i) => i.linear_id === a.issue))) refuser('SUIVI INTROUVABLE', 'l’issue liée au chat est absente de la campagne');
@@ -892,7 +965,7 @@ export function clearRattacher(cfg, ancien, nouveau) {
       if (modifie) fichiers.push({ fichier: fichierCampagne(cfg, c.id), avant: lireJson(fichierCampagne(cfg, c.id)), apres: c });
     }
     if (['AUTO', 'SUP'].includes(a.role) && !fichiers.some((x) => x.avant.chat === ancien)) refuser('SUIVI INTROUVABLE', 'la campagne ne référence pas le chat source');
-    if (a.role === 'AIDE') { const fa = path.join(cfg.etat, 'aide.json'); const aide = lireJson(fa, null); if (!aide || aide.chat_id !== ancien) refuser('SUIVI INTROUVABLE', 'le registre AIDE ne référence pas le chat source'); fichiers.push({ fichier: fa, avant: aide, apres: { ...aide, chat_id: nouveau } }); }
+    if (a.role === 'AIDE') { const fa = fichierAide(cfg, canalSuivi(a)); const aide = lireJson(fa, null); if (!aide || aide.chat_id !== ancien) refuser('SUIVI INTROUVABLE', 'le registre AIDE ne référence pas le chat source'); fichiers.push({ fichier: fa, avant: aide, apres: { ...aide, chat_id: nouveau } }); }
     const le = new Date().toISOString();
     reg[ancien] = { ...a, statut: 'clos', clos: true, remplace_par: nouveau, historique: [...(a.historique || []), { le, action: 'relais clear vers ' + nouveau }] };
     reg[nouveau] = { ...n, statut: a.statut, clos: false, remplace: ancien, historique: [...(n.historique || []), { le, action: 'reprise clear de ' + ancien }] }; delete reg[nouveau].clear_source;
@@ -907,7 +980,7 @@ export function clearRattacher(cfg, ancien, nouveau) {
 }
 export function clearRecuperer(cfg) {
   return verrou(cfg, () => { const f = fichierClear(cfg); const r = lireJson(f, null); if (!r || r.statut !== 'en_cours') return { action: 'rien' };
-    const permis = (p) => p === path.join(cfg.etat, 'chats.json') || p === path.join(cfg.etat, 'aide.json') || (path.dirname(p) === dossierCampagnes(cfg) && path.extname(p) === '.json');
+    const permis = (p) => p === path.join(cfg.etat, 'chats.json') || p === fichierAide(cfg) || p === fichierAide(cfg, 'aide') || (path.dirname(p) === dossierCampagnes(cfg) && path.extname(p) === '.json');
     for (const x of r.fichiers || []) { if (!permis(x.fichier)) refuser('RELAIS INVALIDE', 'chemin hors registre'); const v = lireJson(x.fichier, null); const s = JSON.stringify(v); if (s !== JSON.stringify(x.avant) && s !== JSON.stringify(x.apres)) refuser('REGISTRE MODIFIÉ', 'le suivi a changé depuis le transfert ; conservation des données'); }
     for (const x of r.fichiers || []) ecrireJson(x.fichier, x.avant);
     ecrireJson(f, { ancien: r.ancien, nouveau: r.nouveau, statut: 'restaure' }); return { action: 'restaure', ancien: r.ancien, nouveau: r.nouveau };
@@ -934,7 +1007,7 @@ export const LANCEUR = { cadrage: { role: 'CADRE', tache: 'cadrage' }, prototype
   milestone: { role: 'MS', tache: 'pilotage' }, test: { role: 'TEST', tache: 'recette-milestone' }, cloture: { role: 'BILAN', tache: 'finalisation' }, nettoyeur: { role: 'RELAIS', tache: 'automatisation', criticite: 'leger' },
   'cadrage-court': { inline: true, tache: 'cadrage' }, finaliser: { inline: true, tache: 'finalisation' }, projet: { inline: true, tache: 'cadrage' }, menage: { inline: true, tache: 'pilotage', criticite: 'leger' },
   archi: { role: 'ARCHI', fixe: true }, evolution: { role: 'ARCHI', fixe: true }, poste: { direct: true }, discuter: { role: 'PROJET', tache: 'discussion', nouveau: true }, discute: { role: 'PROJET', tache: 'discussion', nouveau: true }, discussion: { role: 'PROJET', tache: 'discussion', nouveau: true }, // v2.18 : toujours un nouveau chat ; v2.18.1 : alias
-  digest: { direct: true }, etat: { direct: true }, point: { direct: true }, modele: { direct: true }, aide: { direct: true }, livrer: { direct: true }, pause: { direct: true }, reprendre: { direct: true }, campagne: { direct: true }, fournisseur: { direct: true }, abonnement: { direct: true }, tableau: { direct: true } }; // v2.19.2 ; 3.3 : tableau (lecture seule, url du tableau de bord)
+  digest: { direct: true }, etat: { direct: true }, point: { direct: true }, modele: { direct: true }, accueil: { direct: true }, aide: { direct: true }, livrer: { direct: true }, pause: { direct: true }, reprendre: { direct: true }, campagne: { direct: true }, fournisseur: { direct: true }, abonnement: { direct: true }, tableau: { direct: true } }; // v2.19.2 ; 3.3 : tableau (lecture seule, url du tableau de bord)
 function registresFusionnes(cfg) {
   const local = Object.fromEntries(Object.entries(lireRegistreChats(cfg)).map(([k, v]) => [k, { ...v, chat_id: k, hote: v.hote || cfg.hote }]));
   if (!cfg.registre_distant) return local;
@@ -946,10 +1019,12 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
   if (prive && (spec.direct || spec.inline)) refuser('CHAT DÉDIÉ REQUIS', '--prive accompagne la création d’un chat dédié');
   if (spec.fixe) return lancerArchi(cfg, { commande, args, fiche, prive });
   const ligneCommande = '$dev ' + [commande, ...args].join(' ');
+  if (['accueil', 'aide'].includes(commande)) return { action: 'executer_ici', commande: ligneCommande,
+    resultat: executer([commande, ...args], cfg), consigne: 'Appliquer le plan du canal demandé avec les outils de l’application et vérifier son résultat.' };
   if (spec.direct && !['poste', 'campagne', 'livrer'].includes(commande)) { try { return { action: 'executer_ici', commande: ligneCommande, resultat: executer([commande, ...args], cfg), consigne: 'commande déterministe exécutée par le lanceur : recopie resultat (ou son champ rendu/__texte) tel quel' }; } catch (e) { if (e instanceof Refus) throw e; } } // v2.19.2
   if (spec.direct) return { action: 'executer_ici', commande: ligneCommande, consigne: 'commande déterministe : node <pilote> ' + [commande, ...args].join(' ') + (commande === 'point' ? ' --texte, puis recopier la sortie telle quelle (lecture seule)' : '') + ', aucun modèle requis' };
   const r = router(cfg, { tache: spec.tache, criticite: spec.criticite || criticite || 'standard' });
-  const ici = !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\//, '') === r.modele && !['ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
+  const ici = !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\//, '') === r.modele && !['AIDE', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
   if (ici) return { action: 'executer_ici', commande: ligneCommande, modele: r.modele, consigne: 'le modèle du chat courant est celui du routeur : exécuter ici' };
   const resume = String(fiche || '').split('\n').filter((l) => l.trim()).slice(0, 15).join('\n');
   if (spec.inline) {
@@ -1027,7 +1102,7 @@ function lancerArchi(cfg, { commande, args = [], fiche = '', prive = false }) {
     return { action: 'ouvrir', chat: x.chat_id, hote: x.hote || 'local', titre: TITRE_ARCHI, modele: x.modele, signalements, ...(message ? { poster: message, ensuite: 'poster le message dans ce chat (outil de l’application), puis l’ouvrir' } : { ensuite: 'ouvrir le chat, sans rien poster' }),
       ligne: '→ ouvert : ' + TITRE_ARCHI + ' (' + nomCourt(x.modele) + ', 00 Accueil)' };
   }
-  if (cfg.hote !== 'local') refuser('CHAT ARCHI SUR LE POSTE', TITRE_ARCHI + ' vit sur le poste : lancer ' + ligne + ' depuis le poste (❓ AIDE), jamais depuis ' + cfg.hote);
+  if (cfg.hote !== 'local') refuser('CHAT ARCHI SUR LE POSTE', TITRE_ARCHI + ' vit sur le poste : lancer ' + ligne + ' depuis le poste (' + TITRE_ACCUEIL + '), jamais depuis ' + cfg.hote);
   const modele = modeleArchi(cfg); const id = 'a_creer-archi-' + Date.now();
   inscrireChat(cfg, { chat_id: id, prive, titre: TITRE_ARCHI, role: 'ARCHI', objet: 'workflow', projet: 'workflow', dossier: DOSSIERS.ARCHI, modele, hote: 'local', statut: 'a_creer', lien: { type: 'sujet', id: 'workflow' }, action: 'à créer à la main (le poste n’a pas d’app-server)' });
   return { action: 'a_creer', registre: id, bloc: { dossier: DOSSIERS.ARCHI, titre: TITRE_ARCHI, modele, catalogue: catalogue(cfg, modele), premier_message: premierMessageArchi(cfg, modele) + (message ? '\n\n' + message : '') },
@@ -1053,7 +1128,7 @@ function taillesSessions(racine, ids = null) {
 export function donneesMenage(cfg, ids = null) {
   const camp = listerCampagnes(cfg).map((c) => ({ id: c.id, statut: c.statut, chat: c.chat || null, voie: c.voie_recette?.chat || null, issues: issues(c).map((i) => ({ id: i.linear_id, statut: i.statut })) }));
   const chats = lireRegistreChats(cfg); const suivis = ids ? ids.filter((id) => Object.hasOwn(chats, id)) : Object.keys(chats);
-  return { chats, campagnes: camp, tailles: taillesSessions(path.join(os.homedir(), '.codex', 'sessions'), suivis), aide: lireJson(path.join(cfg.etat, 'aide.json'), {}).chat_id || null };
+  return { chats, campagnes: camp, tailles: taillesSessions(path.join(os.homedir(), '.codex', 'sessions'), suivis), aide: lireJson(fichierAide(cfg), {}).chat_id || null, assistance: lireJson(fichierAide(cfg, 'aide'), {}).chat_id || null };
 }
 export function analyserMenage(cfg, { chats = [], maintenant = new Date(), linear = {} } = {}) {
   if (cfg.registre_distant && !chats.some((c) => c.hote === 'atelier')) { try { chats = [...chats, ...viaAtelier(cfg, ['chats-app'])]; } catch {} }
@@ -1062,7 +1137,7 @@ export function analyserMenage(cfg, { chats = [], maintenant = new Date(), linea
   if (cfg.registre_distant) { try { dist = viaAtelier(cfg, ['menage-donnees', '--ids', ids.join(',') || '-']); } catch {} }
   const reg = { ...Object.fromEntries(Object.entries(dist.chats).filter(([, v]) => appartientAuWorkflow(v)).map(([k, v]) => [k, { ...suiviChat(v), hote: v.hote || 'atelier' }])), ...Object.fromEntries(Object.entries(loc.chats).map(([k, v]) => [k, { ...v, hote: v.hote || cfg.hote }])) };
   const campagnes = [...dist.campagnes, ...loc.campagnes]; const tailles = { ...dist.tailles, ...loc.tailles };
-  const aides = new Set([loc.aide, dist.aide].filter(Boolean));
+  const aides = new Set([loc.aide, loc.assistance, dist.aide, dist.assistance].filter(Boolean));
   const issuesCloses = new Set(campagnes.flatMap((c) => c.issues.filter((i) => i.statut === 'close').map((i) => i.id)));
   for (const [id, etatL] of Object.entries(linear)) if (/merg|termin|done|cancel|annul|prod|sandbox/i.test(etatL)) issuesCloses.add(id);
   const campEnCours = new Set(campagnes.filter((c) => c.statut === 'en_cours').flatMap((c) => [c.chat, c.voie]).filter(Boolean));
@@ -1073,10 +1148,10 @@ export function analyserMenage(cfg, { chats = [], maintenant = new Date(), linea
   for (const c of vivants) {
     const r = reg[c.id];
     if (!Object.hasOwn(reg, c.id) || (c.hote && r.hote && c.hote !== r.hote) || ['a_creer', 'archive'].includes(r.statut) || relaisSuspendu(reg, c.id)) continue;
-    const t = r.prive ? r.titre : c.titre ?? c.title ?? r.titre ?? '';
+    const t = r.prive || estAccueil(r) ? r.titre : c.titre ?? c.title ?? r.titre ?? '';
     const m = t.match(PASTILLE_ROLE); const role = r.role;
     const archi = role === 'ARCHI' || estTitreArchi(t); // jamais archivé, clos ni recréé par le ménage ; peut être signalé trop lourd
-    const protege = archi || role === 'AIDE' || t.startsWith('❓ AIDE') || aides.has(c.id) || campEnCours.has(c.id) || r?.orchestrateur && campEnCours.has(c.id);
+    const protege = archi || role === 'AIDE' || estTitreAide(t) || aides.has(c.id) || campEnCours.has(c.id) || r?.orchestrateur && campEnCours.has(c.id);
     if (protege) proteges.push(c.id);
     const maj = c.maj || c.updatedAt || r?.derniere_activite; const age = jours(maj);
     if ((r.prive ? r.statut === 'attente_go' : /⏸ GO/.test(t)) && age > 1) rappels.push('⏸ GO en souffrance depuis ' + Math.round(age * 24) + ' h : ' + t);
@@ -1470,11 +1545,11 @@ const RE_ID_ISSUE = /^[A-Z][A-Z0-9]*-\d+$/;
 export function chatsAArchiver(cfg, maintenant = new Date()) {
   const reg = lireRegistreChats(cfg); const h = cfg.chats?.archive_apres_heures ?? 1;
   const camps = listerCampagnes(cfg); const etatIssue = {}; for (const c of camps) for (const i of issues(c)) etatIssue[i.linear_id] = i.statut;
-  const aide = lireJson(path.join(cfg.etat, 'aide.json'), {}).chat_id; const out = [];
+  const proteges = idsCanaux(cfg); const out = [];
   const depuisH = (d) => d ? (maintenant - Date.parse(d)) / 3600000 : 0;
   for (const [id, x] of Object.entries(reg)) {
     const t = String(x.titre || '');
-    if (relaisSuspendu(reg, id) || ['archive', 'a_creer'].includes(x.statut) || ['AIDE', 'ARCHI'].includes(x.role) || id === aide || t.startsWith('❓ AIDE') || estTitreArchi(t)) continue; // jamais AIDE ni ARCHI
+    if (relaisSuspendu(reg, id) || ['archive', 'a_creer'].includes(x.statut) || ['AIDE', 'ARCHI'].includes(x.role) || proteges.includes(id) || estTitreAide(t) || estTitreArchi(t)) continue; // jamais AIDE ni ARCHI
     if ((x.hote || cfg.hote) !== cfg.hote) continue; // seul l'hôte du chat l'archive
     const c = camps.find((k) => k.chat === id || k.voie_recette?.chat === id) || (x.orchestrateur || x.voie_recette ? camps.find((k) => k.id === x.campagne) : null);
     if (c || ['AUTO', 'SUP'].includes(x.role)) { // chat de campagne : campagne close et bilan terminé
@@ -1797,7 +1872,7 @@ export const COMMANDES = {
   'campagne composer': ['campagne.md', 'inline'], 'campagne ajouter': ['campagne.md', 'inline'], desempiler: ['campagne.md', 'inline'], 'campagne scinder': ['campagne.md', 'inline'], 'campagne voie-recette': ['test.md', 'TEST'], recettes: ['test.md', 'TEST'], point: ['point.md', 'inline'], 'campagne lancer': ['campagne.md', 'AUTO/SUP'], milestone: ['execution.md', 'MS'], issue: ['issue.md', 'DEV'],
   iteration: ['iteration.md', 'DEV'], finaliser: ['finalisation.md', 'inline'], cadrage: ['cadrage.md', 'CADRE'], 'cadrage-court': ['cadrage-court.md', 'inline'],
   projet: ['projet.md', 'inline'], digest: ['campagne.md', 'inline'], prototype: ['prototype.md', 'PROTO'], test: ['test.md', 'inline ou TEST'],
-  nettoyeur: ['nettoyeur.md', 'RELAIS'], aide: ['aide.md', 'AIDE'], menage: ['menage.md', 'inline'], lancer: ['lanceur.md', 'inline'], livrer: ['livraison.md', 'SUP'], cloture: ['cloture.md', 'BILAN'], pause: ['campagne.md', 'inline'], reprendre: ['campagne.md', 'inline'], etat: [null, 'inline'], modele: ['modeles.md', 'inline'],
+  nettoyeur: ['nettoyeur.md', 'RELAIS'], accueil: ['aide.md', 'AIDE'], aide: ['aide.md', 'AIDE'], menage: ['menage.md', 'inline'], lancer: ['lanceur.md', 'inline'], livrer: ['livraison.md', 'SUP'], cloture: ['cloture.md', 'BILAN'], pause: ['campagne.md', 'inline'], reprendre: ['campagne.md', 'inline'], etat: [null, 'inline'], modele: ['modeles.md', 'inline'],
   archi: ['archi.md', 'ARCHI'], evolution: ['archi.md', 'ARCHI'], poste: ['poste.md', 'inline'], fournisseur: ['modeles.md', 'inline'], abonnement: ['modeles.md', 'inline'], discuter: ['discuter.md', 'PROJET'], discute: ['discuter.md', 'PROJET'], discussion: ['discuter.md', 'PROJET'],
 };
 export function contrat(commande) {
@@ -1814,72 +1889,214 @@ export function etat(cfg, nom) {
   return { ...base, campagnes: listerCampagnes(cfg).map((c) => ({ id: c.id, statut: c.statut, mode: c.mode, ...avancement(c), titre: titreCampagne(c).titre })) };
 }
 
-// ---------- chat d'aiguillage ❓ AIDE (aide.md) ----------
-export const TITRE_AIDE = '❓ AIDE · workflow';
-const DOSSIER_AIDE = '00 Accueil';
-const fichierAide = (cfg) => path.join(cfg.etat, 'aide.json');
-function cheminSkill(cfg) { const f = cfg.skill_md || path.join(RACINE, 'SKILL.md'); return path.isAbsolute(f) ? f : path.join(cfg.etat, f); }
-export function empreinteSkill(cfg) { return createHash('sha256').update(fs.readFileSync(cheminSkill(cfg))).digest('hex').slice(0, 16); }
-const dateParis = (d) => new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', dateStyle: 'short', timeStyle: 'short' }).format(d);
-export function premierMessageAide(cfg, modele) {
-  return ['▣ ❓ AIDE — workflow', 'Rôle    : aiguilleur et lanceur du workflow $dev v' + VERSION, 'Modèle  : ' + modele + '  ·  Hôte : 💻 local',
-    lectureProfil, 'Autres lectures : ' + cheminSkill(cfg) + ' et ' + path.join(RACINE, 'references', 'modeles.md') + '.', '', 'Règles :',
-    'Rôles  : aiguilleur et lanceur (porte d\'entrée du workflow $dev v' + VERSION + ').',
-    '- Je ne fais aucun travail moi-même : ni cadrage, ni code, ni écriture dans Linear, ni modification de fichier.',
-    '- Commande $dev tapée ici : je rédige une fiche de lancement de 15 lignes au plus (la demande mot pour mot, l\'essentiel de ce qui précède, les issues, fichiers et liens cités), puis j\'exécute uniquement :',
-    '  node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' lancer <commande> <arguments> --depuis-modele ' + (cfg.modeles.aide || 'gpt-6-luna') + ' --fiche-stdin',
-    '  et je réponds par sa ligne « → ouvert : … », ou par la question unique qu\'il renvoie, ou par les 5 lignes du sous-agent.',
-    '- À chaque question, je réponds en 3 lignes maximum :', '  1. le chat à utiliser (pastille, titre ou dossier) ;', '  2. la commande à taper ;', '  3. pourquoi.',
-    '- Si une question révèle un manque ou une contradiction dans le workflow, je le signale', '  en une ligne commençant par « ⚠ Workflow : ».',
-    '- Une question ou une demande d\'évolution du workflow lui-même va vers 🏛 ARCHI · workflow :', '  je lance $dev evolution <sujet> (ou $dev archi) par le lanceur, qui rouvre ce chat sans doublon.',
-    '- « Où en sont mes chats ? » : je consulte le registre avec pilote.mjs chats. Pour les chats privés, je reprends uniquement l’état neutre du registre. Je lis le dernier message avec read_thread seulement pour les chats locaux explicitement suivis par $dev et non privés, puis je passe [{ id, titre, dernier_message }] sur l\'entrée standard de node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' etat chats --chats-stdin (aucun fichier écrit) ; je recopie le tableau.',
-    '- $dev discuter [projet] [sujet] (ou $dev discute, ou « je veux discuter d\'un projet ») : je le lance par le lanceur comme toute commande ; il ouvre à chaque fois un nouveau chat 💬 PROJET sur atelier (sans projet : discussion générale sur les projets en cours) ; je réponds par sa ligne « → ouvert : … ».',
-    '- $dev point [campagne…], ou « où en sont les campagnes, qu\'est-ce qui bloque, combien de temps reste-t-il ? » : commande que j\'exécute moi-même, car elle n\'écrit rien : node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' point [campagne…] --texte ; je recopie sa sortie telle quelle, sans rien ajouter ni retirer, puis je rappelle en une ligne que le tableau de bord existe ($dev tableau).',
-    '- $dev tableau, ou « tableau de bord » (3.3) : seule autre commande que j\'exécute moi-même, en lecture seule : node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' tableau servir (idempotent : démarre le serveur local s\'il ne tourne pas, rend son url) ; puis j\'ouvre cette url dans le navigateur intégré de ce chat avec l\'outil open_in_codex (target { type: "browser", url }) ; s\'il manque, cua.createBrowserTab("iab", url, { visible: true }) ; sinon je rends l\'url à cliquer. Jamais Edge ni Chrome. Je ne clique sur rien dans la page : elle est au responsable.', '- ' + REGLE_LIGNE_ETAT,
-    '- Si la réponse n\'est pas dans les documents autorisés, je le dis au lieu d\'inventer.'].join('\n');
+// ---------- accueil du poste (rôle AIDE) ----------
+export const TITRE_ACCUEIL = '🏠 ACCUEIL';
+export const TITRE_AIDE = '❓ AIDE';
+const CANAUX = {
+  accueil: { titre: TITRE_ACCUEIL, fichier: 'aide.json', consigne: premierMessageAccueil },
+  aide: { titre: TITRE_AIDE, fichier: 'assistance.json', consigne: premierMessageAide }
+};
+const canalSuivi = (x) => x?.canal ?? 'accueil';
+const autreCanal = (canal) => canal === 'accueil' ? 'aide' : 'accueil';
+const estTitreAide = (t) => t === TITRE_ACCUEIL || t.startsWith('❓ AIDE');
+const DOSSIER_AIDE = DOSSIERS.AIDE;
+const fichierAide = (cfg, canal = 'accueil') => path.join(cfg.etat, CANAUX[canal].fichier);
+function idsCanaux(cfg) {
+  return Object.keys(CANAUX).map((canal) => lireJson(fichierAide(cfg, canal), {}).chat_id).filter(Boolean);
 }
-function modeleAide(cfg, indisponibles = []) {
+function cheminSkill(cfg) { const f = cfg.skill_md || path.join(RACINE, 'SKILL.md'); return path.isAbsolute(f) ? f : path.join(cfg.etat, f); }
+export function empreinteSkill(cfg, modele = cfg.modeles.aide || 'gpt-6-luna', canal = 'accueil') {
+  const skill = cheminSkill(cfg);
+  const reference = path.join(path.dirname(skill), 'references', 'aide.md');
+  const hash = createHash('sha256').update(fs.readFileSync(skill)).update('\0');
+  if (fs.existsSync(reference)) hash.update(fs.readFileSync(reference));
+  return hash.update('\0').update(CANAUX[canal].consigne(cfg, modele)).digest('hex').slice(0, 16);
+}
+export function premierMessageAccueil(cfg, modele) {
+  const pilote = JSON.stringify((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replaceAll('\\', '/'));
+  return [
+    '▣ ' + TITRE_ACCUEIL, 'Rôle technique AIDE · workflow $dev v' + VERSION + ' · poste local · ' + modele,
+    lectureProfil, 'Lis ' + cheminSkill(cfg) + ' et references/aide.md.',
+    'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si une ouverture demandée est ambiguë, pose une seule question sur sa destination.',
+    'Pour une commande $dev explicitement demandée, utilise le lanceur avec une fiche de 15 lignes au plus et respecte sa décision :',
+    'node ' + pilote + ' lancer <commande> <arguments> --depuis-role AIDE --depuis-modele ' + modele + ' --fiche-stdin',
+    '$dev accueil retrouve ce chat. $dev aide ouvre le chat distinct ❓ AIDE pour les questions d’usage. $dev discuter ouvre le rôle PROJET. Une demande de chat libre suit la procédure native ci-dessous.',
+    'Garde les consultations sur place. Pour $dev point, restitue tout le rapport de point --texte. Pour $dev tableau, exécute tableau servir et ouvre son URL dans le navigateur intégré, ou donne le lien.',
+    'Pour $dev etat chats, consulte le registre. Passe à etat chats --chats-stdin les seuls derniers messages locaux suivis et non privés. Utilise l’état neutre enregistré des chats privés.',
+    'Sur demande explicite d’ouvrir un chat libre, appelle directement create_thread dans l’application. Utilise target {type:"projectless"} par défaut. Pour un projet explicitement choisi, résous son projectId avec list_projects et utilise target {type:"project",projectId,environment:{type:"local"}}.',
+    'Dans prompt, transmets la demande autonome et les seuls éléments désignés. Demande de commencer dès le premier tour et de suivre les règles générales de la machine et celles du dossier choisi. Aucun héritage du contexte ACCUEIL, mandat workflow ou ligne d’état imposée au nouveau chat.',
+    'Pour un chat libre, aucun lanceur de rôles, registre du pilote, campagne, issue ou écriture Linear. Relis le chat créé par ID avec read_thread et vérifie destination, premier message et démarrage du premier tour avant de rendre son lien cliquable (codex://threads/<id> vérifié).',
+    'Si le projet demandé est introuvable, signale-le avant toute création. Si la création est interrompue, retrouve le résultat avec list_threads puis read_thread avant toute nouvelle tentative. Tant que le résultat reste incertain, attends ou signale le doute sans créer de doublon.',
+    'Signale un manque du workflow par « ⚠ Workflow : ». ' + REGLE_LIGNE_ETAT,
+    'Pour toute ouverture libre vérifiée, donne le lien dans le corps de ta réponse. Recopie exactement cette dernière ligne, sans ajout :',
+    '✅ TERMINÉ · Ouverture vérifiée · Toi : rien',
+    'Si la vérification reste en attente, garde une ligne d’état générique. Le titre, le sujet et le lien du chat libre restent hors de toute ligne d’état.'
+  ].join('\n');
+}
+export function premierMessageAide(cfg, modele) {
+  return [
+    '▣ ' + TITRE_AIDE, 'Assistance d’usage du workflow $dev v' + VERSION + ' · poste local · ' + modele,
+    lectureProfil, 'Lis ' + cheminSkill(cfg) + ' et references/aide.md.',
+    'Pour ton badge, utilise badge avec --role AIDE --canal aide.',
+    'Réponds aux questions en français sur le fonctionnement, les rôles et les commandes. Présente les exemples comme du texte.',
+    'Pour lancer une commande ou ouvrir un chat libre, indique le point d’entrée 🏠 ACCUEIL ($dev accueil).',
+    'Ne lance aucune commande de travail, ne crée aucun chat et ne transmets pas la demande depuis cette assistance.',
+    REGLE_LIGNE_ETAT
+  ].join('\n');
+}
+function modeleAide(cfg, indisponibles, titre) {
   const voulu = cfg.modeles.aide || 'gpt-6-luna'; const secours = 'claude-haiku-5-5';
   const m = indisponibles.includes(voulu) ? secours : voulu;
-  if (indisponibles.includes(m)) refuser('MODÈLE INDISPONIBLE', 'ni ' + voulu + ' ni ' + secours + ' pour le chat AIDE');
-  return { modele: m, catalogue: catalogue(cfg, m), signalement: m !== voulu ? voulu + ' indisponible : chat AIDE créé sur ' + secours : null };
+  if (indisponibles.includes(m)) refuser('MODÈLE INDISPONIBLE', 'ni ' + voulu + ' ni ' + secours + ' pour ' + titre);
+  return { modele: m, catalogue: catalogue(cfg, m), signalement: m !== voulu ? voulu + ' indisponible : ' + titre + ' proposé sur ' + secours : null };
 }
-// Décide de l'action ; l'agent l'applique avec les outils de l'application (ou à la main) puis appelle "aide enregistrer".
-export function aide(cfg, { chats = [], recreer = false, indisponibles = [] } = {}) {
-  const reg = lireJson(fichierAide(cfg), null); const empreinte = empreinteSkill(cfg);
-  const suivis = lireRegistreChats(cfg);
-  const titres = chats.filter((c) => c.id === reg?.chat_id || suivis[c.id]?.role === 'AIDE');
-  const actifs = titres.filter((c) => !c.archive && !c.archived).sort((a, b) => String(b.maj || b.updatedAt || '').localeCompare(String(a.maj || a.updatedAt || '')));
-  const signalements = []; let archiver = [];
-  if (actifs.length > 1) { archiver = actifs.slice(1).map((c) => c.id); signalements.push(actifs.length + ' chats « ' + TITRE_AIDE + ' » : le plus récent est gardé, ' + archiver.length + ' archivé(s)'); }
-  const garde = actifs[0]; let action, raison;
-  if (recreer) { action = 'creer'; raison = 'recréation demandée'; if (garde) archiver.unshift(garde.id); }
-  else if (!garde) { action = 'creer'; raison = reg && titres.some((c) => c.id === reg.chat_id) ? 'archivé' : 'absent'; }
-  else if (!reg || reg.chat_id !== garde.id) { action = 'creer'; raison = 'non enregistré'; archiver.unshift(garde.id); }
-  else if (reg.skill_hash !== empreinte) { action = 'maj'; raison = 'SKILL.md modifié'; }
-  else { action = 'ouvrir'; raison = 'à jour'; }
-  const sortie = { action, raison, chat_id: action === 'creer' ? null : garde.id, archiver, archiver_dans: '99 Archives', signalements, registre: fichierAide(cfg), skill_hash: empreinte };
-  if (action === 'maj') sortie.message = 'ℹ SKILL.md mis à jour le ' + dateParis(fs.statSync(cheminSkill(cfg)).mtime) + ' : relis-le avant de répondre. ' + lectureProfil;
-  if (action === 'creer') {
-    const m = modeleAide(cfg, indisponibles); if (m.signalement) signalements.push(m.signalement);
-    sortie.creation = { titre: TITRE_AIDE, dossier: DOSSIER_AIDE, avant_dossier: '01 Campagnes', position: 'en tête du dossier', modele: m.modele, modele_catalogue: m.catalogue, hote: 'local', premier_message: premierMessageAide(cfg, m.modele) };
+// L’application reste la source du titre, du rangement et des messages effectivement reçus.
+function lireObjetAccueil(fichier) {
+  try {
+    const objet = JSON.parse(fs.readFileSync(fichier, 'utf8'));
+    if (!objet || typeof objet !== 'object' || Array.isArray(objet)) throw new Error();
+    return objet;
+  } catch (e) {
+    if (e.code === 'ENOENT') return {};
+    refuser('REGISTRE ILLISIBLE', fichier);
   }
-  sortie.ensuite = action === 'ouvrir' ? 'ouvrir le chat, sans rien poster' : action === 'maj' ? 'poster le message dans le chat, puis : pilote.mjs aide enregistrer ' + garde.id + ', puis ouvrir le chat' : 'archiver les chats listés, créer le chat (creation), le ranger, puis : pilote.mjs aide enregistrer <id> --modele ' + sortie.creation.modele + ', puis ouvrir le chat';
-  return sortie;
 }
-export function enregistrerAide(cfg, id, modele) {
-  if (!id) refuser('CHAT ABSENT', 'usage : pilote.mjs aide enregistrer <chat_id> [--modele <modèle>]');
-  const ancien = lireJson(fichierAide(cfg), {}); const meme = ancien.chat_id === id;
-  const reg = { chat_id: id, titre: TITRE_AIDE, dossier: DOSSIER_AIDE, modele: modele || (meme && ancien.modele) || cfg.modeles.aide || 'gpt-6-luna', cree_le: meme && ancien.cree_le ? ancien.cree_le : new Date().toISOString(), skill_hash: empreinteSkill(cfg) };
-  ecrireJson(fichierAide(cfg), reg);
-  inscrireChat(cfg, { chat_id: id, role: 'AIDE', titre: TITRE_AIDE, objet: 'workflow', projet: 'workflow', dossier: DOSSIER_AIDE, modele: reg.modele, hote: 'local', lien: { type: 'sujet', id: 'workflow' }, statut: 'actif', action: 'chat AIDE enregistré' });
+function registreAccueil(cfg, canal) {
+  if (cfg.hote !== 'local') refuser('ACCUEIL SUR LE POSTE', 'utiliser le pilote local');
+  const reg = lireObjetAccueil(fichierAide(cfg, canal));
+  if (Object.keys(reg).length && !idAccueilValide(reg.chat_id)) refuser('REGISTRE ILLISIBLE', fichierAide(cfg, canal));
   return reg;
+}
+function idAccueilValide(id) {
+  return typeof id === 'string' && !!id.trim() && !Object.hasOwn(Object.prototype, id);
+}
+
+const titreObserve = (chat) => chat?.titre ?? chat?.title ?? chat?.name;
+function modeleObserve(chat) {
+  const modele = chat?.modele ?? chat?.model;
+  return typeof modele === 'string' ? modele.trim() : '';
+}
+function suiviCanalActif(suivi, canal) {
+  return suivi?.role === 'AIDE' && appartientAuWorkflow(suivi) && canalSuivi(suivi) === canal &&
+    !suivi.clos && !['archive', 'clos', 'a_creer'].includes(suivi.statut);
+}
+function messageCanal(cfg, modele, empreinte, canal) {
+  return CANAUX[canal].consigne(cfg, modele) + '\n[' + canal.toUpperCase() + ' ' + empreinte + ']';
+}
+export const accueil = (cfg, options) => planCanal(cfg, 'accueil', options);
+export const aide = (cfg, options) => planCanal(cfg, 'aide', options);
+
+function planCanal(cfg, canal, { chats, recreer = false, migrer = false, inventaireComplet = false, indisponibles = [] } = {}) {
+  const reg = registreAccueil(cfg, canal);
+  const titre = CANAUX[canal].titre;
+  const estAccueil = canal === 'accueil';
+  const autre = registreAccueil(cfg, autreCanal(canal));
+  if (reg.chat_id && reg.chat_id === autre.chat_id) refuser('CONFLIT DE CANAUX', 'vérifier les deux identifiants enregistrés');
+  if (migrer && (!estAccueil || !reg.chat_id || recreer)) refuser('MIGRATION IMPOSSIBLE', 'la migration vise uniquement le chat enregistré');
+  const id = reg.chat_id || null;
+  const chat = chats?.find((c) => c.id === id);
+  const effectif = modeleObserve(chat);
+  const modele = effectif || reg.modele || cfg.modeles.aide || 'gpt-6-luna';
+  const empreinte = empreinteSkill(cfg, modele, canal);
+  const base = { chat_id: id, canal, registre: fichierAide(cfg, canal), skill_hash: empreinte, archiver: [], archiver_dans: '99 Archives', signalements: [] };
+  if (!chats || (id && !chat && (migrer || !inventaireComplet))) return { ...base, action: 'verifier', raison: 'inventaire à vérifier',
+    ensuite: 'Relire le chat enregistré par ID et son rangement avec les outils du poste. Fournir l’inventaire par --chats-fichier (id, titre, archive, modele réellement utilisé, dossier, position à partir de 1 et, pour migrer, empreinte du marqueur reçu). Relancer la même commande avec ces observations. Si l’ID manque, vérifier aussi les archives. Hors migration, --inventaire-complet confirme une absence vérifiée sur toutes les pages.' };
+  const archive = chat?.archive || chat?.archived;
+  if (migrer && archive) refuser('CHAT ARCHIVÉ', 'vérifier le chat enregistré sur le poste');
+  const suivis = lireRegistreChats(cfg);
+  if (id && (clearEnAttente(cfg) || relaisSuspendu(suivis, id) || (suivis[id] && (suivis[id].role !== 'AIDE' || canalSuivi(suivis[id]) !== canal)))) refuser('SUIVI INCOMPATIBLE', 'vérifier le rôle et la reprise avant de modifier ce chat');
+  const doublons = chats.filter((c) => c.id !== id && suiviCanalActif(suivis[c.id], canal) && !c.archive && !c.archived);
+  if (doublons.length) base.signalements.push('Autres identifiants suivis comme AIDE : ' + doublons.map((c) => c.id).sort().join(', '));
+  if (!id && doublons.length) refuser('REGISTRE À VÉRIFIER', 'rétablir l’identifiant AIDE enregistré avant une création');
+  const position = estAccueil || !autre.chat_id ? 1 : 2;
+  const rangement = { titre, dossier: DOSSIER_AIDE, position };
+  if (recreer || !chat || archive) {
+    const m = modeleAide(cfg, indisponibles, titre);
+    if (m.signalement) base.signalements.push(m.signalement);
+    if (recreer && chat && !archive) base.archiver.push(id);
+    const hash = empreinteSkill(cfg, m.modele, canal);
+    return { ...base, chat_id: null, skill_hash: hash, action: 'creer', raison: recreer ? 'recréation demandée' : archive ? 'archivé' : 'absent',
+      creation: { ...rangement, avant_dossier: '01 Campagnes', position: estAccueil ? 'en tête du dossier' : 'après ACCUEIL', modele: m.modele, modele_catalogue: m.catalogue, hote: 'local', premier_message: messageCanal(cfg, m.modele, hash, canal) },
+      ensuite: 'Créer le chat avec le premier message, le ranger et vérifier son ID, son titre, sa position et sa consigne. Si la création est incertaine, vérifier le premier message et le marqueur dans l’application avant de réessayer. Puis appeler ' + canal + ' enregistrer <id> --modele <modèle observé>' + (id ? ' --remplace ' + id : '') + '. Archiver ensuite les seuls ID listés dans archiver.' };
+  }
+  const aJour = (!effectif || reg.modele === effectif && suivis[id]?.modele === effectif) && reg.skill_hash === empreinte && reg.titre === titre && reg.dossier === DOSSIER_AIDE &&
+    suivis[id]?.role === 'AIDE' && suivis[id]?.titre === titre && titreObserve(chat) === titre;
+  if (aJour && (!migrer || effectif && chat.empreinte === empreinte) && (chat.position === position || (!migrer && chat.position === undefined)) &&
+      (chat.dossier === DOSSIER_AIDE || (!migrer && chat.dossier === undefined))) return { ...base, action: 'ouvrir', raison: 'à jour', ensuite: 'ouvrir le chat enregistré' };
+  if (!effectif) return { ...base, action: 'verifier', raison: 'modèle effectif à relever',
+    ensuite: 'Relire le modèle actuel sur cet ID dans l’application et le fournir dans modele. Conserver ce modèle pendant la migration.' };
+  const placement = estAccueil ? 'Le placer en tête avec move_thread_to_sidebar_section et le beforeThreadId du premier autre chat.' : 'Le ranger dans 00 Accueil après ACCUEIL.';
+  return { ...base, action: 'maj', modele_observe: effectif, raison: 'actualiser le chat enregistré', ...rangement,
+    message: messageCanal(cfg, modele, empreinte, canal),
+    ensuite: 'Conserver le modèle actuel. Sur ce même ID, vérifier le titre et le renommer si nécessaire. Relire la section 00 Accueil. ' + placement + ' Conserver l’ordre relatif de tous les autres chats. Relire le fil : poster message seulement si son marqueur manque. En cas d’erreur, relire avant de réessayer. Après relecture du titre, du rangement et du marqueur reçu, fournir [{id,titre,modele,dossier,position,empreinte}] à ' + canal + ' confirmer ' + id + ' --chats-fichier <observations.json>.' };
+}
+function confirmerCanal(cfg, canal, id, chats) {
+  return verrou(cfg, () => {
+    const reg = registreAccueil(cfg, canal);
+    const titre = CANAUX[canal].titre;
+    const autre = registreAccueil(cfg, autreCanal(canal));
+    if (autre.chat_id === id) refuser('CONFLIT DE CANAUX', 'cet ID appartient à l’autre canal');
+    if (!idAccueilValide(id) || id !== reg.chat_id) refuser('CHAT DIFFÉRENT', 'relire le registre AIDE');
+    const chat = chats?.find((c) => c.id === id);
+    const modele = modeleObserve(chat);
+    if (!modele) refuser('ACCUEIL NON VÉRIFIÉ', 'relire le modèle effectif sur le même ID');
+    const hash = empreinteSkill(cfg, modele, canal);
+    if (!chat || chat.archive || chat.archived || titreObserve(chat) !== titre || chat.dossier !== DOSSIER_AIDE ||
+        chat.position !== (canal === 'accueil' || !autre.chat_id ? 1 : 2) || chat.empreinte !== hash) refuser('ACCUEIL NON VÉRIFIÉ', 'relire le titre, le rangement et le marqueur de la consigne sur le même ID');
+    const suivis = lireObjetAccueil(fichierChats(cfg));
+    const suivi = suivis[id];
+    if (clearEnAttente(cfg) || (suivi && (suivi.role !== 'AIDE' || canalSuivi(suivi) !== canal || !appartientAuWorkflow(suivi) || relaisSuspendu(suivis, id)))) refuser('SUIVI INCOMPATIBLE', 'vérifier le rôle et la reprise de cet ID');
+    if (!suivi || suivi.canal !== canal || suivi.titre !== titre || suivi.dossier !== DOSSIER_AIDE || suivi.modele !== modele) {
+      suivis[id] = suiviChat({ chat_id: id, workflow: '$dev', role: 'AIDE', hote: 'local', statut: 'actif', ...suivi, canal, modele, titre, dossier: DOSSIER_AIDE });
+      ecrireJson(fichierChats(cfg), suivis);
+    }
+    // Écrire l’empreinte en dernier. Une interruption entre les deux écritures se rejoue sur le même ID.
+    if (reg.skill_hash !== hash || reg.modele !== modele || reg.titre !== titre || reg.dossier !== DOSSIER_AIDE) {
+      Object.assign(reg, { modele, titre, dossier: DOSSIER_AIDE, skill_hash: hash });
+      ecrireJson(fichierAide(cfg, canal), reg);
+    }
+    return reg;
+  });
+}
+export const enregistrerAccueil = (cfg, id, modele, remplace) => enregistrerCanal(cfg, 'accueil', id, modele, remplace);
+export const enregistrerAide = (cfg, id, modele, remplace) => enregistrerCanal(cfg, 'aide', id, modele, remplace);
+function enregistrerCanal(cfg, canal, id, modele, remplace) {
+  const titre = CANAUX[canal].titre;
+  if (!idAccueilValide(id)) refuser('CHAT ABSENT', 'usage : pilote.mjs ' + canal + ' enregistrer <chat_id> [--modele <modèle>]');
+  return verrou(cfg, () => {
+    const ancien = registreAccueil(cfg, canal);
+    const autre = registreAccueil(cfg, autreCanal(canal));
+    if (autre.chat_id === id) refuser('CONFLIT DE CANAUX', 'cet ID appartient à l’autre canal');
+    if (ancien.chat_id === id) {
+      if (ancien.skill_hash !== empreinteSkill(cfg, ancien.modele, canal) || ancien.titre !== titre) refuser('CONFIRMATION REQUISE', 'relire le plan puis utiliser ' + canal + ' confirmer');
+      return ancien;
+    }
+    if ((ancien.chat_id || undefined) !== remplace) refuser('CHAT DIFFÉRENT', 'pour remplacer ce canal vérifié, fournir --remplace <id enregistré>');
+    modele ||= cfg.modeles.aide || 'gpt-6-luna';
+    const reg = { chat_id: id, titre, dossier: DOSSIER_AIDE, modele, cree_le: new Date().toISOString(), skill_hash: empreinteSkill(cfg, modele, canal) };
+    const suivis = lireObjetAccueil(fichierChats(cfg));
+    const existant = suivis[id];
+    if (clearEnAttente(cfg) || relaisSuspendu(suivis, id) || relaisSuspendu(suivis, remplace) ||
+        (existant && !suiviCanalActif(existant, canal)) || (remplace && Object.values(suivis).some((x) => x.clear_source === remplace))) {
+      refuser('SUIVI INCOMPATIBLE', 'vérifier le rôle et le relais du chat');
+    }
+    if (Object.entries(suivis).some(([cle, x]) => cle !== id && cle !== remplace && suiviCanalActif(x, canal))) {
+      refuser('CHAT EN DOUBLE', 'un autre identifiant actif est déjà suivi pour ce canal');
+    }
+    if (!existant) inscrireChatSousVerrou(cfg, { chat_id: id, role: 'AIDE', canal, titre, objet: canal === 'aide' ? 'assistance' : 'workflow',
+      projet: 'workflow', dossier: DOSSIER_AIDE, modele, hote: 'local', lien: { type: 'sujet', id: 'workflow' }, statut: 'actif', action: titre + ' enregistré' });
+    if (remplace && suiviCanalActif(suivis[remplace], canal)) {
+      inscrireChatSousVerrou(cfg, { chat_id: remplace, statut: 'clos', clos: true, action: 'remplacement du canal confirmé' });
+    }
+    ecrireJson(fichierAide(cfg, canal), reg);
+    return reg;
+  });
 }
 // $dev nettoyeur : chats ✅ de plus de 7 jours vers 99 Archives ; le chat AIDE n'est jamais archivé.
 export function candidatsNettoyeur(cfg, chats, { maintenant = new Date(), jours = 7 } = {}) {
-  const reg = lireJson(fichierAide(cfg), {}); const suivis = lireRegistreChats(cfg);
+  const proteges = idsCanaux(cfg); const suivis = lireRegistreChats(cfg);
   return chats.filter((c) => { const t = c.titre ?? c.title ?? ''; const m = Date.parse(c.maj || c.updatedAt || 0);
-    return Object.hasOwn(suivis, c.id) && !['AIDE', 'ARCHI'].includes(suivis[c.id].role) && !c.archive && t !== TITRE_AIDE && c.id !== reg.chat_id && (suivis[c.id].prive ? suivis[c.id].statut === 'clos' : /✅\s*$/.test(t)) && maintenant - m > jours * 86400000; }).map((c) => c.id);
+    return Object.hasOwn(suivis, c.id) && !['AIDE', 'ARCHI'].includes(suivis[c.id].role) && !c.archive && !estTitreAide(t) && !proteges.includes(c.id) && (suivis[c.id].prive ? suivis[c.id].statut === 'clos' : /✅\s*$/.test(t)) && maintenant - m > jours * 86400000; }).map((c) => c.id);
     // (le chat 🏛 ARCHI ne porte jamais ✅ : il n'est donc jamais candidat)
 }
 
@@ -2594,7 +2811,11 @@ export function chatsEtat(cfg, { chats = [], local = false } = {}) {
   for (const [id, x] of Object.entries(suivis)) {
     if (vus.has(id) || ['archive', 'a_creer'].includes(x.statut) || id.startsWith('a_creer')) continue;
     const fourni = fournis[id]; const f = fourni?.hote && x.hote && fourni.hote !== x.hote ? null : fourni; const l = lireLigneEtat(f?.dernier_message);
-    if (x.prive) lignes.push(x.titre + ' — ' + (l?.etat || x.etat_ligne || x.statut));
+    if (estAccueil(x)) {
+      const etat = etatAccueil(l?.ligne) || x;
+      const intervention = etat.action_requise && etat.etat_ligne !== 'À TOI' ? ' · Intervention requise' : '';
+      lignes.push(TITRE_ACCUEIL + ' — ' + (etat.derniere_ligne || x.statut || sans) + intervention);
+    } else if (x.prive || x.role === 'AIDE') lignes.push(x.titre + ' — ' + (l?.etat || x.etat_ligne || x.statut));
     else lignes.push((f?.titre || x.titre) + ' — ' + (l?.ligne || x.derniere_ligne || sans));
   }
   return { chats: lignes.length, tableau: lignes };
@@ -2610,9 +2831,16 @@ async function suivreLigne(cfg, s, chat, info, lu) {
   }
   const l = lireLigneEtat(msg);
   if (!l) { if (!info.ligne_absente || nouveauTour) inscrireChat(cfg, { chat_id: chat, ...activite, ligne_absente: true, action: 'dernier message sans ligne d’état' }); return null; }
-  if (nouveauTour || info.derniere_ligne !== (info.prive ? l.etat : l.ligne) || info.ligne_absente) inscrireChat(cfg, { chat_id: chat, ...activite, ...(info.prive ? { etat_ligne: l.etat } : { derniere_ligne: l.ligne }), derniere_ligne_le: new Date().toISOString(), ligne_absente: false, ...(['archive', 'a_creer'].includes(info.statut) ? {} : { statut: l.statut }), action: 'ligne d’état : ' + l.etat });
+  const accueil = estAccueil(info) ? etatAccueil(l.ligne) : null;
+  const suivi = accueil || (info.prive || info.role === 'AIDE'
+    ? { etat_ligne: l.etat, derniere_ligne: l.etat }
+    : { derniere_ligne: l.ligne });
+  if (nouveauTour || info.derniere_ligne !== suivi.derniere_ligne || (accueil && accueil.action_requise !== info.action_requise) || info.ligne_absente) {
+    inscrireChat(cfg, { chat_id: chat, ...activite, ...suivi, derniere_ligne_le: new Date().toISOString(), ligne_absente: false,
+      ...(['archive', 'a_creer'].includes(info.statut) ? {} : { statut: l.statut }), action: 'ligne d’état : ' + l.etat });
+  }
   if (!info.prive && info.role && info.objet && !['AUTO', 'SUP', 'MS', 'AIDE', 'ARCHI'].includes(info.role)) { const voulu = titre(info.role, info.projet || 'general', info.objet, l.suffixe, info.campagne).titre; if (lu?.thread?.name && lu.thread.name !== voulu) await s.call('thread/name/set', { threadId: chat, name: voulu }).catch(() => {}); }
-  return l;
+  return accueil || l;
 }
 export function signalementsPoste(cfg, c) {
   const l = issues(c); const out = []; const vu = lireJson(path.join(cfg.etat, 'poste', 'vu.json'), null); const enFile = l.filter((i) => i.poste === 'en_file');
@@ -2695,8 +2923,8 @@ function executerBrut(argv, cfg = null) {
     case 'fournisseur': return choisirFournisseur(C(), a[0]);
     case 'abonnement': if (a[0] === 'compte') return basculerCompteAnthropic(C(), a[1]); return o.relever ? releverAbonnement(C(), { forcer: true }) : { ...(resumeAbonnement(C()) || {}), releves: relevesAbonnement(C(), Number(o.n || 24)) };
     case 'escalade': return escalade(C(), { criticite: a[0], essai: a[1], nature: a[2] || 'bug', sousAgent: !!o['sous-agent'] });
-    case 'titre': return a[0] === 'campagne' ? titreCampagne(lireCampagne(C(), a[1])) : titre(a[0], a[1], a[2], a[3]);
-    case 'badge': { const v = [o.role ?? a[0], o.issue ?? o.id ?? a[1], o.projet ?? a[2], o.hote ?? a[3], o.modele ?? a[4], o.essai ?? a[5]]; if ([0, 2, 3, 4].some((k) => !v[k] || v[k] === true)) refuser('BADGE INCOMPLET', 'usage : badge <rôle> <ID|-> <projet> <atelier|local> <modèle> [essai], ou --role --issue --projet --hote --modele [--essai]'); return { badge: badge(v[0], v[1] === '-' || v[1] === true ? null : v[1], v[2], v[3], v[4], v[5] === true ? null : v[5]) }; } // v2.8.5 : options nommées, plus de champ undefined
+    case 'titre': return a[0] === 'campagne' ? titreCampagne(lireCampagne(C(), a[1])) : titre(a[0], a[1], a[2], a[3], null, o.canal);
+    case 'badge': { const v = [o.role ?? a[0], o.issue ?? o.id ?? a[1], o.projet ?? a[2], o.hote ?? a[3], o.modele ?? a[4], o.essai ?? a[5]]; if ([0, 2, 3, 4].some((k) => !v[k] || v[k] === true)) refuser('BADGE INCOMPLET', 'usage : badge <rôle> <ID|-> <projet> <atelier|local> <modèle> [essai], ou --role --issue --projet --hote --modele [--essai]'); return { badge: badge(v[0], v[1] === '-' || v[1] === true ? null : v[1], v[2], v[3], v[4], v[5] === true ? null : v[5], o.canal) }; } // v2.8.5 : options nommées, plus de champ undefined
     case 'tour': return parametresTour(C());
     case 'campagne': {
       const [sous, nom, ...r] = a;
@@ -2777,7 +3005,16 @@ function executerBrut(argv, cfg = null) {
     case 'lourde': { const i = argv.indexOf('--'); const avant = i >= 0 ? argv.slice(0, i) : argv; const k = avant.indexOf('--issue'); const r = lourde(C(), a[0], i >= 0 ? argv.slice(i + 1) : a.slice(1), { issue: k >= 0 ? avant[k + 1] : null }); process.exitCode = r.code; return r; }
     case 'desempiler': return desempiler(C(), a[0], a[1]);
     case 'chaine-critique': return { campagne: a[0], chaine: chaineCritique(C(), lireCampagne(C(), a[0])) };
-    case 'aide': { if (a[0] === 'enregistrer') return enregistrerAide(C(), a[1], o.modele); const ch = o['chats-fichier'] ? lireJson(o['chats-fichier'], null) : o.chats ? JSON.parse(o.chats) : []; if (!Array.isArray(ch)) refuser('CHATS ILLISIBLES', 'attendu un tableau JSON [{ id, titre, archive, maj }]'); return aide(C(), { chats: ch, recreer: !!o.recreer, indisponibles: o.indisponible ? String(o.indisponible).split(',') : [] }); }
+    case 'accueil':
+    case 'aide': {
+      if (a[0] === 'enregistrer') return enregistrerCanal(C(), cmd, a[1], o.modele, o.remplace);
+      if (a.length && !['migrer', 'confirmer', 'enregistrer'].includes(a[0])) refuser('COMMANDE INCONNUE', 'accueil [migrer|confirmer|enregistrer]');
+      const chats = o['chats-fichier'] ? lireJson(o['chats-fichier'], null) : o.chats !== undefined ? JSON.parse(o.chats) : undefined;
+      if (chats !== undefined && (!Array.isArray(chats) || chats.some((c) => !idAccueilValide(c?.id)) ||
+          new Set(chats.map((c) => c.id)).size !== chats.length)) refuser('CHATS ILLISIBLES', 'attendu un tableau de chats avec identifiants distincts');
+      if (a[0] === 'confirmer') return confirmerCanal(C(), cmd, a[1], chats);
+      return planCanal(C(), cmd, { chats, migrer: a[0] === 'migrer', inventaireComplet: !!o['inventaire-complet'], recreer: !!o.recreer, indisponibles: o.indisponible ? String(o.indisponible).split(',') : [] });
+    }
     case 'archi': { if (a[0] === 'enregistrer') return enregistrerArchi(C(), a[1], o.modele); refuser('COMMANDE INCONNUE', 'archi ' + (a[0] || '') + ' — usage : pilote.mjs archi enregistrer <chat_id> ; pour ouvrir le chat : pilote.mjs lancer archi'); }
     case 'nettoyer': return nettoyerDisque(C(), { appliquer: !!o.appliquer, tailles: !o.appliquer || !!o.tailles }); // v2.14
     case 'nettoyeur': { if (a[0] !== 'candidats') refuser('COMMANDE INCONNUE', 'nettoyeur ' + a[0]); const ch = o['chats-fichier'] ? lireJson(o['chats-fichier'], []) : JSON.parse(o.chats || '[]'); return { chats: 'hors périmètre : les chats relèvent de $dev menage', ne_jamais_toucher: livrablesProteges(C()), taches_protegees: tachesProtegees(C()) }; }
@@ -2793,7 +3030,17 @@ function executerBrut(argv, cfg = null) {
     case 'livraison-info': return infoLivraison(C(), a[0]);
     case 'livraison-marquer': return marquerLivraison(C(), a[0], JSON.parse(fs.readFileSync(0, 'utf8')));
     case 'poster': return posterSup(C(), a[0], o['texte-stdin'] ? fs.readFileSync(0, 'utf8') : String(o.texte || ''));
-    case 'lancer': return lancerCommande(C(), { commande: a[0], args: a.slice(1), depuisModele: o['depuis-modele'] || null, depuisRole: o['depuis-role'] && o['depuis-role'] !== true ? o['depuis-role'] : null, fiche: o['fiche-stdin'] ? fs.readFileSync(0, 'utf8') : o['fiche-fichier'] ? fs.readFileSync(o['fiche-fichier'], 'utf8') : String(o.fiche || ''), projet: o.projet || null, criticite: o.criticite || null, garder: o.garder || null, nouveau: !!o.nouveau, prive: !!o.prive });
+    case 'lancer': {
+      const args = a.slice(1);
+      if (['accueil', 'aide'].includes(a[0])) {
+        for (const nom of ['recreer', 'inventaire-complet', 'chats-fichier', 'chats', 'indisponible', 'modele', 'remplace']) {
+          if (o[nom] === undefined) continue;
+          args.push('--' + nom);
+          if (o[nom] !== true) args.push(o[nom]);
+        }
+      }
+      return lancerCommande(C(), { commande: a[0], args, depuisModele: o['depuis-modele'] || null, depuisRole: o['depuis-role'] && o['depuis-role'] !== true ? o['depuis-role'] : null, fiche: o['fiche-stdin'] ? fs.readFileSync(0, 'utf8') : o['fiche-fichier'] ? fs.readFileSync(o['fiche-fichier'], 'utf8') : String(o.fiche || ''), projet: o.projet || null, criticite: o.criticite || null, garder: o.garder || null, nouveau: !!o.nouveau, prive: !!o.prive });
+    }
     case 'menage': { const rel = (f) => path.isAbsolute(f) ? f : path.join(C().etat, f); const ch = o['chats-fichier'] ? lireJson(rel(o['chats-fichier']), []) : o.chats ? JSON.parse(o.chats) : null; const lin = o['linear-fichier'] ? lireJson(rel(o['linear-fichier']), {}) : {}; if (o['archive-apres-jours'] !== undefined) { C().chats = { ...(C().chats || {}), archive_apres_jours: Number(o['archive-apres-jours']) }; delete C().chats.archive_apres_heures; } if (o['archive-apres-heures'] !== undefined) C().chats = { ...(C().chats || {}), archive_apres_heures: Number(o['archive-apres-heures']) }; if (a[0] === 'appliquer') return appliquerMenage(C(), a[1] || 'surs', { chats: ch, linear: lin }); return analyserMenage(C(), { chats: ch || [], linear: lin }); }
     case 'clear': { if (a[0] === 'creer') return clearCreerAtelier(C(), a[1], o['fiche-stdin'] ? fs.readFileSync(0, 'utf8') : ''); if (a[0] === 'preparer') return clearPreparer(C(), a[1], a[2]); if (a[0] === 'rattacher') return clearRattacher(C(), a[1], a[2]); if (a[0] === 'archiver') return clearMarquerArchive(C(), a[1], a[2]); if (a[0] === 'recuperer') return clearRecuperer(C()); refuser('COMMANDE INCONNUE', 'usage : pilote.mjs clear creer <ancien> --fiche-stdin ; preparer|rattacher|archiver <ancien> <nouveau> ; recuperer'); }
     case 'chats': return o['deux-hotes'] ? chatsDeuxHotes(C()) : lireRegistreChats(C());
@@ -2807,7 +3054,7 @@ function executerBrut(argv, cfg = null) {
     case 'menage-attente': { const cf = C(); ecrireJson(path.join(cf.etat, 'menage', 'attente.json'), { n: Number(a[0] || 0), le: new Date().toISOString() }); return { attente: Number(a[0] || 0) }; }
     case 'menage-executer': return executerOpsChats(C(), JSON.parse(fs.readFileSync(0, 'utf8')));
     case 'reveil': return reveil(C(), { intervalleMin: Number(o.intervalle || 10) });
-    default: refuser('COMMANDE INCONNUE', String(cmd) + ' — commandes : etat, point, modele, escalade, titre, badge, tour, campagne, pause, reprendre, statut, arret, essai, reprise, decision, contexte, digest, ouvrir, rendre, refus, deployer, contrat, aide, nettoyeur');
+    default: refuser('COMMANDE INCONNUE', String(cmd) + ' — commandes : etat, point, modele, escalade, titre, badge, tour, campagne, pause, reprendre, statut, arret, essai, reprise, decision, contexte, digest, ouvrir, rendre, refus, deployer, contrat, accueil, aide, nettoyeur');
   }
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

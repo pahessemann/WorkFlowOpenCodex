@@ -10,7 +10,7 @@
   const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstElementChild; };
   let periode = 60, restant = 60, enCours = false, version = {}, campagnesInfo = [], releveLe = null, filtres = { hote: null, role: null, attend: false }, filtreJournal = 'tous', chatsCourants = [];
 
-  // Jeton de session : porté par l’URL ouverte depuis AIDE, gardé pour la session de l’onglet, retiré de la barre d’adresse.
+  // Jeton de session : porté par l’URL ouverte depuis ACCUEIL, gardé pour la session de l’onglet, retiré de la barre d’adresse.
   const params = new URLSearchParams(location.search); if (params.get('jeton')) { sessionStorage.setItem('jeton', params.get('jeton')); history.replaceState(null, '', location.pathname); }
   const jeton = () => sessionStorage.getItem('jeton') || '';
 
@@ -39,7 +39,7 @@
 
   // ---------- actions ----------
   async function agir(corps, bouton) {
-    if (!jeton()) { montrer({ ok: false, refus: 'JETON ABSENT', message: 'ouvre le tableau depuis AIDE ($dev tableau)' }, corps.action); return null; }
+    if (!jeton()) { montrer({ ok: false, refus: 'JETON ABSENT', message: 'ouvre le tableau depuis ACCUEIL ($dev tableau)' }, corps.action); return null; }
     if (bouton) { bouton.disabled = true; bouton.dataset.texte = bouton.textContent; bouton.textContent = '…'; }
     try {
       const r = await fetch('/api/action', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Jeton': jeton() }, body: JSON.stringify(corps) });
@@ -71,7 +71,7 @@
     const j = await agir({ action: 'livraison-info', campagne }); if (!j || !j.ok) return;
     const info = j.resultat; const p = el('<div class="go-livraison"></div>');
     if (!info.plan_texte) { p.innerHTML = '<span class="vide">Aucun plan de livraison présenté pour cette campagne.</span>'; apres.after(p); return; }
-    p.innerHTML = '<div class="plan">' + esc(info.plan_texte) + '</div>' + (info.livraison?.go_le ? '<span class="vide">GO déjà enregistré le ' + dateCourte(info.livraison.go_le) + (info.livraison.utilise ? ', utilisé' : '') + '.</span>' : '') + '<label>Recopie au moins 8 caractères de l’empreinte sha256 du plan (donnée par AIDE ou le chat de livraison) <input placeholder="empreinte" maxlength="64"></label>';
+    p.innerHTML = '<div class="plan">' + esc(info.plan_texte) + '</div>' + (info.livraison?.go_le ? '<span class="vide">GO déjà enregistré le ' + dateCourte(info.livraison.go_le) + (info.livraison.utilise ? ', utilisé' : '') + '.</span>' : '') + '<label>Recopie au moins 8 caractères de l’empreinte sha256 du plan (donnée par ACCUEIL ou le chat de livraison) <input placeholder="empreinte" maxlength="64"></label>';
     const b = el('<button type="button" class="danger">Enregistrer le GO</button>'); const annuler = el('<button type="button">Fermer</button>'); annuler.addEventListener('click', () => p.remove());
     b.addEventListener('click', async () => { const emp = p.querySelector('input').value.trim(); if (!emp) return; if (!(await confirmer('Enregistrer le GO de livraison de ' + campagne + ' sur l’empreinte ' + emp + ' ? La livraison sera ensuite jouée depuis le poste par $dev livrer.', b.parentElement))) return; agir({ action: 'livraison-go', campagne, empreinte: emp, plan: info.livraison?.plan || '' }, b).then((r) => { if (r && r.ok) p.remove(); }); });
     const bs = el('<div class="boutons"></div>'); bs.append(b, annuler); p.append(bs); apres.after(p);
@@ -139,7 +139,7 @@
   function preparerFormulaires() {
     $('#f-lancer select[name=commande]').innerHTML = (version.commandes_lanceur || []).map((c) => '<option>' + esc(c) + '</option>').join('');
     $('#f-lancer select[name=projet]').innerHTML = '<option value="">(aucun)</option>' + (version.projets || []).map((p) => '<option>' + esc(p) + '</option>').join('');
-    $('#sans-jeton').hidden = !!jeton(); if (!jeton()) for (const b of $$('#panneau button:not([data-onglet]):not([data-journal])')) { b.disabled = true; b.title = 'Jeton de session absent : ouvre le tableau depuis AIDE'; }
+    $('#sans-jeton').hidden = !!jeton(); if (!jeton()) for (const b of $$('#panneau button:not([data-onglet]):not([data-journal])')) { b.disabled = true; b.title = 'Jeton de session absent : ouvre le tableau depuis ACCUEIL'; }
     $('#f-lancer').addEventListener('submit', (e) => { e.preventDefault(); const f = new FormData(e.target); agir({ action: 'lancer', commande: f.get('commande'), args: f.get('args'), projet: f.get('projet') || undefined, fiche: f.get('fiche'), nouveau: !!f.get('nouveau') }, e.submitter).then((r) => { if (r && r.ok) e.target.reset(); }); });
     $('#f-decision').addEventListener('submit', async (e) => { e.preventDefault(); const f = new FormData(e.target); if (!(await confirmer('Inscrire cette décision au journal de chaque campagne en cours ?', e.submitter))) return; agir({ action: 'decision-globale', texte: f.get('texte') }, e.submitter).then((r) => { if (r && r.ok) e.target.reset(); }); });
     $('#f-compte').addEventListener('submit', (e) => { e.preventDefault(); const f = new FormData(e.target); if (!f.get('compte')) return; agir({ action: 'abonnement-compte', compte: f.get('compte') }, e.submitter); });

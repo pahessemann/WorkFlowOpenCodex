@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 // Tableau de bord du workflow $dev (3.4.0-test) : serveur HTTP local lié à 127.0.0.1, ouvert dans le navigateur intégré
-// du chat ❓ AIDE. Lecture : pilote.mjs point et chats --deux-hotes. Actions (3.4) : POST /api/action, protégé par un jeton
+// du chat 🏠 ACCUEIL. Lecture : pilote.mjs point et chats --deux-hotes. Actions (3.4) : POST /api/action, protégé par un jeton
 // de session ; chaque action n’est qu’une commande existante du pilote, jouée sur le bon hôte, dont la réponse ou le refus
 // est rendu tel quel. Le pilote est toujours exécuté hors du processus pour ne jamais bloquer la page.
 // Usage : node tableau.mjs --servir [--port <n>]   (ou pilote.mjs tableau servir|url|arret)
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path'; import { createHash, randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process'; import { fileURLToPath } from 'node:url';
-import { lireConfig, Refus, VERSION, RACINE } from './pilote.mjs';
+import { lireConfig, suiviAccueil, Refus, VERSION, RACINE } from './pilote.mjs';
 
 const ASSETS = path.join(RACINE, 'assets', 'tableau');
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
@@ -59,8 +59,8 @@ export function memoire(fn, cacheMs) {
 
 export function chatsOuverts(reponse, cfg) {
   const liste = Array.isArray(reponse?.chats) ? reponse.chats : Object.values(reponse || {});
-  return liste.filter((x) => x && x.titre && VIVANTS.includes(x.statut) && !String(x.chat_id || '').startsWith('a_creer'))
-    .map((x) => ({ chat_id: x.chat_id, titre: x.titre, role: x.role || null, hote: x.hote || cfg.hote, dossier: x.dossier || null, statut: x.statut, modele: x.modele || null, ligne_etat: x.derniere_ligne || null, ligne_etat_le: x.derniere_ligne_le || null, derniere_activite: x.derniere_activite || x.cree_le || null }))
+  return liste.map(suiviAccueil).filter((x) => x && x.titre && VIVANTS.includes(x.statut) && !String(x.chat_id || '').startsWith('a_creer'))
+    .map((x) => ({ chat_id: x.chat_id, titre: x.titre, role: x.role || null, hote: x.hote || cfg.hote, dossier: x.dossier || null, statut: x.statut, modele: x.modele || null, ligne_etat: x.derniere_ligne || null, ...(typeof x.action_requise === 'boolean' ? { action_requise: x.action_requise } : {}), ligne_etat_le: x.derniere_ligne_le || null, derniere_activite: x.derniere_activite || x.cree_le || null }))
     .sort((a, b) => String(a.hote).localeCompare(String(b.hote)) || String(a.dossier || '').localeCompare(String(b.dossier || '')) || String(a.titre).localeCompare(String(b.titre)));
 }
 
@@ -122,8 +122,8 @@ export function servir(cfg, { port = null, fichierConfig = null } = {}) {
       if (req.method === 'POST') {
         if (p !== '/api/action') return repondre(res, 404, { refus: 'INCONNU', message: p });
         const origine = String(req.headers.origin || ''); if (origine && !new RegExp('^http://(127\\.0\\.0\\.1|localhost):' + portReel + '$').test(origine)) return repondre(res, 403, { refus: 'ORIGINE REFUSÉE', message: origine });
-        const fourni = String(req.headers['x-jeton'] || ''); if (!fourni) return repondre(res, 403, { refus: 'JETON ABSENT', message: 'ouvrir le tableau depuis AIDE ($dev tableau) : l’URL porte le jeton de session' });
-        if (fourni !== jeton) return repondre(res, 403, { refus: 'JETON INVALIDE', message: 'jeton d’une autre session du serveur : rouvrir le tableau depuis AIDE' });
+        const fourni = String(req.headers['x-jeton'] || ''); if (!fourni) return repondre(res, 403, { refus: 'JETON ABSENT', message: 'ouvrir le tableau depuis ACCUEIL ($dev tableau) : l’URL porte le jeton de session' });
+        if (fourni !== jeton) return repondre(res, 403, { refus: 'JETON INVALIDE', message: 'jeton d’une autre session du serveur : rouvrir le tableau depuis ACCUEIL' });
         const corps = await lireCorps(req); const debut = Date.now();
         try { const resultat = await jouerAction(cfg, corps, { fichierConfig }); lirePoint.vider(); lireChats.vider(); lireCampagnes.vider(); journaliser(cfg, { action: corps.action, params: { ...corps, fiche: corps.fiche ? corps.fiche.split('\n')[0].slice(0, 80) + '…' : undefined }, ok: true, duree_ms: Date.now() - debut, resultat }); return repondre(res, 200, { ok: true, action: corps.action, resultat }); }
         catch (e) { const refus = e.titre || (e instanceof Refus ? e.titre : 'ERREUR'); journaliser(cfg, { action: corps.action, params: { ...corps, fiche: undefined }, ok: false, duree_ms: Date.now() - debut, refus, message: e.message }); return repondre(res, typeof e.code === 'number' && e.code >= 400 && e.code < 600 ? e.code : 409, { ok: false, action: corps.action, refus, message: e.message }); }
@@ -163,7 +163,7 @@ export async function trouverServeur(cfg, delaiMs = 1200) {
   return null;
 }
 
-export const CONSIGNE_OUVERTURE = 'Ouvrir cette URL (elle porte le jeton de session des actions) dans le navigateur intégré du chat AIDE : open_in_codex (browser), sinon cua.createBrowserTab("iab"), sinon URL à cliquer ; jamais Edge ni Chrome.';
+export const CONSIGNE_OUVERTURE = 'Ouvrir cette URL (elle porte le jeton de session des actions) dans le navigateur intégré du chat ACCUEIL : open_in_codex (browser), sinon cua.createBrowserTab("iab"), sinon URL à cliquer ; jamais Edge ni Chrome.';
 // Démarre le serveur détaché s’il ne tourne pas déjà ; idempotent : rend l’URL dans les deux cas.
 export async function demarrer(cfg, { attenteMs = 8000, fichierConfig = null } = {}) {
   const deja = await trouverServeur(cfg);

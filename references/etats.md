@@ -8,6 +8,7 @@
 | Campagne | `brouillon`, `en_cours`, `en_pause`, `close` |
 | Chat (registre) | `actif`, `attente_go`, `bloque`, `clos`, `archive`, `a_creer` |
 | Rôle de chat | `AIDE`, `ARCHI`, `AUTO`, `SUP`, `MS`, `DEV`, `CADRE`, `PROTO`, `TEST`, `RELAIS`, `BILAN`, `PROJET` |
+| Canal du rôle `AIDE` | `accueil` (chat historique 🏠 ACCUEIL), `aide` (assistance ❓ AIDE). Une ancienne entrée sans canal désigne ACCUEIL. |
 | Ligne d'état (§2.3 bis) | `▶ EN COURS`, `⏳ EN ATTENTE`, `⏸ À TOI`, `⛔ BLOQUÉ`, `✅ TERMINÉ` |
 | Issue, champ `poste` | `en_file`, `en_cours`, `retour` (résultat : `ok`, `echec`, `environnement`) |
 | Tâche de la passerelle poste | `en_file`, `en_cours`, `rendu`, `bloque`, `retiree` |

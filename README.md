@@ -4,7 +4,7 @@ WorkFlowOpenCodex est un skill pour piloter des travaux de développement depuis
 
 Pour un correctif isolé, une issue Linear et un chat de développement suffisent. Pour une évolution qui touche plusieurs composants, on regroupe les issues en **campagne**. Un chat en garde la responsabilité du cadrage validé jusqu’au bilan. On peut revenir le lendemain, demander le point et retrouver les blocages sans relire chaque conversation.
 
-La version stable est **4.1.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.1.0`.
+La version stable est **4.2.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.2.0`.
 
 ## Installer avec un agent
 
@@ -59,7 +59,8 @@ Le **cadrage** fixe avec vous le résultat attendu, les critères pour l’accep
 
 - **🟣 CADRE** pour décider *quoi construire*. C’est ici qu’on tranche, par exemple, si le CSV doit contenir la page affichée ou tous les résultats filtrés.
 - **🟢 AUTO** pour suivre *l’ensemble de la campagne*. Un seul chat en est responsable. Il organise le travail, suit les dépendances et rassemble les résultats. Un chat **🔵 DEV**, lorsqu’il en ouvre un, traite une seule issue.
-- **❓ AIDE** pour trouver la bonne commande ou consulter le tableau de bord. Pour savoir ce qui bloque une campagne précise, on peut aussi saisir `$dev point <nom>` depuis un chat du workflow.
+- **❓ AIDE** (`$dev aide`) répond en français aux questions d’usage. Par exemple, « que fait `$dev cadrage` ? » y reçoit une explication. Pour ouvrir un chat, AIDE vous indique ACCUEIL.
+- **🏠 ACCUEIL** (`$dev accueil`) ouvre les chats. Retrouvez-le en tête de `00 Accueil`, à côté d’AIDE. Par exemple, « ouvre un chat libre pour classer trois mots » démarre une conversation ordinaire sans projet. Vous pouvez aussi préciser le projet. [Utiliser ACCUEIL](references/aide.md#ouvrir-depuis-accueil). Pour savoir ce qui bloque une campagne précise, on peut aussi saisir `$dev point <nom>` depuis un chat du workflow.
 
 ### Quand peut-on dire que c’est fini ?
 

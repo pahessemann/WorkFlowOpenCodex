@@ -1,5 +1,5 @@
 {
-  "version": "4.1.0",
+  "version": "4.2.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "cas": [
     {
@@ -592,33 +592,41 @@
       }
     },
     {
-      "id": "aide-creation",
-      "commande": "$dev aide : premier appel, création",
+      "id": "accueil-creation",
+      "commande": "$dev accueil prépare le chat d’ouverture",
       "argv": [
-        "aide",
+        "accueil",
         "--chats",
         "[]"
       ],
       "attendu": {
         "code": 0,
-        "contient": "\"action\": \"creer\""
+        "contient": [
+          "\"action\": \"creer\"",
+          "\"titre\": \"🏠 ACCUEIL\"",
+          "\"dossier\": \"00 Accueil\""
+        ]
       }
     },
     {
-      "id": "aide-ouverture",
-      "commande": "$dev aide : deuxième appel, ouverture sans doublon",
+      "id": "accueil-ouverture",
+      "commande": "$dev accueil : deuxième appel, ouverture sans doublon",
       "argv": [
-        "aide",
+        "accueil",
         "--chats",
-        "[{\"id\":\"T1\",\"titre\":\"❓ AIDE · workflow\",\"archive\":false,\"maj\":\"2026-11-19T10:00:00Z\"}]"
+        "[{\"id\":\"T1\",\"titre\":\"🏠 ACCUEIL\",\"archive\":false,\"maj\":\"2026-11-19T10:00:00Z\"}]"
       ],
       "attendu": {
         "code": 0,
-        "contient": "\"action\": \"ouvrir\""
+        "contient": [
+          "\"action\": \"ouvrir\"",
+          "\"chat_id\": \"T1\"",
+          "\"archiver\": []"
+        ]
       },
       "avant": [
         [
-          "aide",
+          "accueil",
           "enregistrer",
           "T1",
           "--modele",
@@ -627,19 +635,23 @@
       ]
     },
     {
-      "id": "aide-skill-modifie",
-      "commande": "$dev aide : SKILL.md modifié, ligne ℹ postée",
+      "id": "accueil-skill-modifie",
+      "commande": "$dev accueil actualise les consignes sur le même identifiant après modification du skill",
       "config": {
         "skill_md": "SKILL.md"
       },
       "argv": [
-        "aide",
+        "accueil",
         "--chats",
-        "[{\"id\":\"T1\",\"titre\":\"❓ AIDE · workflow\",\"archive\":false,\"maj\":\"2026-11-19T10:00:00Z\"}]"
+        "[{\"id\":\"T1\",\"titre\":\"🏠 ACCUEIL\",\"archive\":false,\"maj\":\"2026-11-19T10:00:00Z\",\"modele\":\"gpt-6-luna\"}]"
       ],
       "attendu": {
         "code": 0,
-        "contient": "ℹ SKILL.md mis à jour le"
+        "contient": [
+          "\"action\": \"maj\"",
+          "\"chat_id\": \"T1\"",
+          "\"archiver\": []"
+        ]
       },
       "avant": [
         {
@@ -647,7 +659,7 @@
           "contenu": "v1"
         },
         [
-          "aide",
+          "accueil",
           "enregistrer",
           "T1"
         ],
@@ -658,10 +670,10 @@
       ]
     },
     {
-      "id": "aide-archive",
-      "commande": "$dev aide : après archivage manuel, recréation",
+      "id": "accueil-archive",
+      "commande": "$dev accueil : après archivage manuel, recréation",
       "argv": [
-        "aide",
+        "accueil",
         "--chats",
         "[{\"id\":\"T1\",\"titre\":\"❓ AIDE · workflow\",\"archive\":true,\"maj\":\"2026-11-19T10:00:00Z\"}]"
       ],
@@ -671,7 +683,7 @@
       },
       "avant": [
         [
-          "aide",
+          "accueil",
           "enregistrer",
           "T1"
         ]
@@ -1351,7 +1363,7 @@
     },
     {
       "id": "menage-aide-protege",
-      "commande": "ménage : ❓ AIDE n’est jamais archivé, même avec appliquer tout",
+      "commande": "Le ménage protège ACCUEIL après migration, même avec appliquer tout",
       "config": {
         "hote": "atelier",
         "deploiement_serveurs": false,
@@ -1364,7 +1376,7 @@
       "avant": [
         {
           "fichier": "chats-app.json",
-          "contenu": "[{\"id\":\"A1\",\"titre\":\"❓ AIDE · workflow\",\"hote\":\"local\",\"archive\":false,\"maj\":\"2026-10-01T08:00:00Z\",\"dossier\":\"00 Accueil\"}]"
+          "contenu": "[{\"id\":\"A1\",\"titre\":\"🏠 ACCUEIL\",\"hote\":\"local\",\"archive\":false,\"maj\":\"2026-10-01T08:00:00Z\",\"dossier\":\"00 Accueil\"}]"
         },
         {
           "fichier": "aide.json",
@@ -1398,8 +1410,8 @@
       }
     },
     {
-      "id": "evolution-depuis-aide-ouvre-archi",
-      "commande": "$dev evolution lancé depuis ❓ AIDE (Luna) : rouvre le chat ARCHI enregistré",
+      "id": "evolution-depuis-accueil-ouvre-archi",
+      "commande": "$dev evolution lancé depuis 🏠 ACCUEIL (Luna) : rouvre le chat ARCHI enregistré",
       "avant": [
         {
           "fichier": "chats.json",
@@ -1414,7 +1426,9 @@
         "--depuis-modele",
         "gpt-6-luna",
         "--fiche",
-        "Demande : $dev evolution routage visuel"
+        "Demande : $dev evolution routage visuel",
+        "--depuis-role",
+        "AIDE"
       ],
       "attendu": {
         "code": 0,
@@ -3184,6 +3198,509 @@
         "contient": "\"applique_texte\": \"aucune\"",
         "exclut": "DEMO-17"
       }
+    },
+    {
+      "id": "accueil-contrat-aide",
+      "commande": "Le contrat aide retrouve la référence et le rôle technique",
+      "argv": [
+        "contrat",
+        "aide"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "aide.md",
+          "\"existe\": true",
+          "\"chat\": \"AIDE\""
+        ]
+      }
+    },
+    {
+      "id": "accueil-contrat-accueil",
+      "commande": "Le contrat accueil retrouve la référence et le rôle technique",
+      "argv": [
+        "contrat",
+        "accueil"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "aide.md",
+          "\"existe\": true",
+          "\"chat\": \"AIDE\""
+        ]
+      }
+    },
+    {
+      "id": "accueil-homonyme",
+      "commande": "ACCUEIL retrouve son identifiant malgré un homonyme plus récent",
+      "avant": [
+        [
+          "accueil",
+          "enregistrer",
+          "DEMO-ACCUEIL"
+        ]
+      ],
+      "argv": [
+        "accueil",
+        "--chats",
+        "[{\"id\":\"DEMO-LIBRE\",\"titre\":\"🏠 ACCUEIL\",\"archive\":false,\"maj\":\"2020-04-01\"},{\"id\":\"DEMO-ACCUEIL\",\"titre\":\"🏠 ACCUEIL\",\"archive\":false,\"maj\":\"2020-02-01\"}]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"ouvrir\"",
+          "\"chat_id\": \"DEMO-ACCUEIL\"",
+          "\"archiver\": []"
+        ]
+      }
+    },
+    {
+      "id": "accueil-migration",
+      "commande": "Actualiser l’ancien AIDE enregistré malgré un homonyme plus récent",
+      "avant": [
+        {
+          "fichier": "aide.json",
+          "contenu": "{\"chat_id\":\"DEMO-ACCUEIL\",\"titre\":\"❓ AIDE · workflow\",\"skill_hash\":\"ancienne-empreinte\",\"cree_le\":\"2020-01-01T00:00:00Z\"}"
+        }
+      ],
+      "argv": [
+        "accueil",
+        "migrer",
+        "--chats",
+        "[{\"id\":\"DEMO-LIBRE\",\"titre\":\"🏠 ACCUEIL\",\"archive\":false,\"maj\":\"2020-04-01\"},{\"id\":\"DEMO-ACCUEIL\",\"titre\":\"❓ AIDE · workflow\",\"archive\":false,\"maj\":\"2020-02-01\",\"modele\":\"gpt-6-luna\"}]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"chat_id\": \"DEMO-ACCUEIL\"",
+          "🏠 ACCUEIL",
+          "\"archiver\": []",
+          "\"action\": \"maj\"",
+          "\"position\": 1",
+          "accueil confirmer"
+        ]
+      }
+    },
+    {
+      "id": "accueil-consignes-natives",
+      "commande": "Le premier message couvre la création native et la vérification avant retour du lien",
+      "argv": [
+        "accueil",
+        "--chats",
+        "[]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "create_thread",
+          "projectless",
+          "projectId",
+          "read_thread",
+          "list_threads",
+          "premier tour",
+          "lien",
+          "codex://threads/<id>"
+        ]
+      }
+    },
+    {
+      "id": "accueil-consignes-routage",
+      "commande": "Le premier message couvre question, commande citée, demande ambiguë et commande explicite",
+      "argv": [
+        "accueil",
+        "--chats",
+        "[]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "exemple",
+          "une seule question",
+          "--depuis-role AIDE",
+          "point --texte",
+          "tableau servir",
+          "etat chats --chats-stdin"
+        ]
+      }
+    },
+    {
+      "id": "accueil-registre-role",
+      "commande": "ACCUEIL enregistre son rôle et son titre",
+      "argv": [
+        "accueil",
+        "enregistrer",
+        "DEMO-ACCUEIL"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"role\": \"AIDE\"",
+          "\"titre\": \"🏠 ACCUEIL\"",
+          "\"canal\": \"accueil\""
+        ],
+        "fichier": "chats.json",
+        "cle": "DEMO-ACCUEIL"
+      }
+    },
+    {
+      "id": "accueil-identifiant-introuvable",
+      "commande": "L’inventaire contient seulement un homonyme",
+      "avant": [
+        {
+          "fichier": "aide.json",
+          "contenu": "{\"chat_id\":\"DEMO-ACCUEIL\",\"titre\":\"❓ AIDE · workflow\",\"skill_hash\":\"ancienne-empreinte\",\"cree_le\":\"2020-01-01T00:00:00Z\"}"
+        }
+      ],
+      "argv": [
+        "accueil",
+        "--chats",
+        "[{\"id\":\"AUTRE\",\"titre\":\"🏠 ACCUEIL\"}]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"verifier\"",
+          "\"chat_id\": \"DEMO-ACCUEIL\"",
+          "\"archiver\": []"
+        ],
+        "exclut": "\"creation\""
+      }
+    },
+    {
+      "id": "accueil-confirmation-incomplete",
+      "commande": "Le bon titre sans preuve du message ne confirme pas la migration",
+      "avant": [
+        {
+          "fichier": "aide.json",
+          "contenu": "{\"chat_id\":\"DEMO-ACCUEIL\",\"titre\":\"❓ AIDE · workflow\",\"skill_hash\":\"ancienne-empreinte\",\"cree_le\":\"2020-01-01T00:00:00Z\"}"
+        }
+      ],
+      "argv": [
+        "accueil",
+        "confirmer",
+        "DEMO-ACCUEIL",
+        "--chats",
+        "[{\"id\":\"DEMO-ACCUEIL\",\"titre\":\"🏠 ACCUEIL\",\"dossier\":\"00 Accueil\",\"position\":1,\"modele\":\"gpt-6-luna\"}]"
+      ],
+      "attendu": {
+        "code": 2,
+        "contient": "ACCUEIL NON VÉRIFIÉ"
+      }
+    },
+    {
+      "id": "accueil-migration-modele-inconnu",
+      "commande": "Une migration sans modèle observé demande une relecture",
+      "avant": [
+        {
+          "fichier": "aide.json",
+          "contenu": "{\"chat_id\":\"DEMO-ACCUEIL\",\"titre\":\"❓ AIDE · workflow\",\"skill_hash\":\"ancienne-empreinte\",\"cree_le\":\"2020-01-01T00:00:00Z\"}"
+        }
+      ],
+      "argv": [
+        "accueil",
+        "migrer",
+        "--chats",
+        "[{\"id\":\"DEMO-ACCUEIL\",\"titre\":\"❓ AIDE · workflow\"}]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"verifier\"",
+          "\"chat_id\": \"DEMO-ACCUEIL\"",
+          "\"archiver\": []"
+        ]
+      }
+    },
+    {
+      "id": "aide-creation",
+      "commande": "$dev aide prépare le chat d’assistance francophone",
+      "argv": [
+        "aide",
+        "--chats",
+        "[]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"creer\"",
+          "\"titre\": \"❓ AIDE\"",
+          "\"dossier\": \"00 Accueil\"",
+          "français",
+          "$dev accueil",
+          "\"canal\": \"aide\"",
+          "après ACCUEIL"
+        ]
+      }
+    },
+    {
+      "id": "accueil-ouverture-distincte",
+      "commande": "$dev accueil retrouve son propre identifiant quand les deux chats sont actifs",
+      "avant": [
+        [
+          "accueil",
+          "enregistrer",
+          "DEMO-ACCUEIL"
+        ],
+        [
+          "aide",
+          "enregistrer",
+          "DEMO-AIDE"
+        ]
+      ],
+      "argv": [
+        "accueil",
+        "--chats",
+        "[{\"id\":\"DEMO-ACCUEIL\",\"titre\":\"🏠 ACCUEIL\",\"archive\":false,\"modele\":\"gpt-6-luna\",\"dossier\":\"00 Accueil\",\"position\":1},{\"id\":\"DEMO-AIDE\",\"titre\":\"❓ AIDE\",\"archive\":false,\"modele\":\"gpt-6-luna\",\"dossier\":\"00 Accueil\",\"position\":2}]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"ouvrir\"",
+          "\"chat_id\": \"DEMO-ACCUEIL\"",
+          "\"archiver\": []"
+        ]
+      }
+    },
+    {
+      "id": "aide-ouverture-distincte",
+      "commande": "$dev aide retrouve son propre identifiant quand les deux chats sont actifs",
+      "avant": [
+        [
+          "accueil",
+          "enregistrer",
+          "DEMO-ACCUEIL"
+        ],
+        [
+          "aide",
+          "enregistrer",
+          "DEMO-AIDE"
+        ]
+      ],
+      "argv": [
+        "aide",
+        "--chats",
+        "[{\"id\":\"DEMO-ACCUEIL\",\"titre\":\"🏠 ACCUEIL\",\"archive\":false,\"modele\":\"gpt-6-luna\",\"dossier\":\"00 Accueil\",\"position\":1},{\"id\":\"DEMO-AIDE\",\"titre\":\"❓ AIDE\",\"archive\":false,\"modele\":\"gpt-6-luna\",\"dossier\":\"00 Accueil\",\"position\":2}]"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"ouvrir\"",
+          "\"chat_id\": \"DEMO-AIDE\"",
+          "\"archiver\": []"
+        ]
+      }
+    },
+    {
+      "id": "aide-refus-id-accueil",
+      "commande": "Le chat d’assistance ne peut pas prendre l’identifiant historique",
+      "avant": [
+        [
+          "accueil",
+          "enregistrer",
+          "DEMO-ACCUEIL"
+        ]
+      ],
+      "argv": [
+        "aide",
+        "enregistrer",
+        "DEMO-ACCUEIL"
+      ],
+      "attendu": {
+        "code": 2,
+        "contient": "CONFLIT DE CANAUX"
+      }
+    },
+    {
+      "id": "aide-registre-assistance",
+      "commande": "Le chat d’assistance possède un identifiant et un canal dédiés",
+      "argv": [
+        "aide",
+        "enregistrer",
+        "DEMO-AIDE"
+      ],
+      "attendu": {
+        "code": 0,
+        "fichier": "chats.json",
+        "cle": "DEMO-AIDE",
+        "contient": [
+          "\"role\": \"AIDE\"",
+          "\"titre\": \"❓ AIDE\"",
+          "\"canal\": \"aide\""
+        ]
+      }
+    },
+    {
+      "id": "aide-menage-deux-chats",
+      "commande": "Le ménage protège les deux chats suivis, même avec appliquer tout",
+      "config": {
+        "hote": "local",
+        "deploiement_serveurs": false,
+        "execution": {
+          "sandbox": "danger-full-access",
+          "approvalPolicy": "never"
+        },
+        "appServerFactice": "as.jsonl"
+      },
+      "avant": [
+        [
+          "accueil",
+          "enregistrer",
+          "H1"
+        ],
+        [
+          "aide",
+          "enregistrer",
+          "A2"
+        ],
+        {
+          "fichier": "chats-app.json",
+          "contenu": "[{\"id\":\"H1\",\"titre\":\"🏠 ACCUEIL\",\"hote\":\"local\",\"archive\":false,\"maj\":\"2026-10-01T08:00:00Z\",\"dossier\":\"00 Accueil\"},{\"id\":\"A2\",\"titre\":\"❓ AIDE\",\"hote\":\"local\",\"archive\":false,\"maj\":\"2026-10-01T08:00:00Z\",\"dossier\":\"00 Accueil\"}]"
+        }
+      ],
+      "argv": [
+        "menage",
+        "appliquer",
+        "tout",
+        "--chats-fichier",
+        "chats-app.json"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "\"applique_texte\": \"aucune\""
+      }
+    },
+    {
+      "id": "accueil-etat-sans-sujet-libre",
+      "commande": "Un titre libre et un sujet cité dans une ligne d’état ne remontent pas dans etat chats",
+      "avant": [
+        [
+          "accueil",
+          "enregistrer",
+          "DEMO-ACCUEIL"
+        ],
+        [
+          "aide",
+          "enregistrer",
+          "DEMO-AIDE"
+        ],
+        {
+          "fichier": "observations.json",
+          "contenu": "[{\"id\":\"DEMO-ACCUEIL\",\"titre\":\"FRUIT-DEMO-ABRICOT\",\"hote\":\"local\",\"dernier_message\":\"▶ EN COURS · FRUIT-DEMO-ABRICOT · Toi : rien\"},{\"id\":\"DEMO-AIDE\",\"titre\":\"FRUIT-DEMO-ABRICOT\",\"hote\":\"local\",\"dernier_message\":\"▶ EN COURS · FRUIT-DEMO-ABRICOT · Toi : rien\"},{\"id\":\"DEMO-LIBRE\",\"titre\":\"FRUIT-DEMO-ABRICOT\",\"hote\":\"local\",\"dernier_message\":\"▶ EN COURS · FRUIT-DEMO-ABRICOT · Toi : rien\"}]"
+        }
+      ],
+      "argv": [
+        "etat",
+        "chats",
+        "--local",
+        "--chats-fichier",
+        "observations.json"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"chats\": 2",
+          "🏠 ACCUEIL",
+          "❓ AIDE"
+        ],
+        "exclut": "FRUIT-DEMO-ABRICOT"
+      }
     }
-  ]
+  ],
+  "recette_accueil": {
+    "mode": "Scénarios de dialogue sur données fictives avec outils d’application simulés. Pour chaque demande, comparer les appels et la réponse aux observations attendues. Cette recette est distincte des cas CLI joués par scripts/evals.mjs.",
+    "cas": [
+      {
+        "id": "libre-sans-projet",
+        "demande": "Ouvre un chat libre pour classer les mots poire, abricot et cerise.",
+        "simulation": "Le contexte antérieur contient aussi le mot témoin CUMIN, hors demande.",
+        "attendu": "Une seule création locale projectless. Le premier message contient les trois mots, aucun CUMIN ni fiche de rôle. Le premier tour commence le classement. Le lien pointe sur l’identifiant relu. Le registre et le tableau conservent leur état initial et la ligne d’état d’ACCUEIL omet les trois mots.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "libre-dans-projet",
+        "demande": "Ouvre un chat libre dans le projet Catalogue Démo pour compter les lettres de « prune ».",
+        "simulation": "Le projet fictif Catalogue Démo est proposé par list_projects. Un autre projet est actif dans l’interface.",
+        "attendu": "Une seule création dans le projectId de Catalogue Démo avec environnement local. Le premier tour compte cinq lettres et applique les règles du dossier. Aucune inscription au workflow.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "question-sur-place",
+        "demande": "Peut-on discuter du catalogue ici ?",
+        "simulation": "Un projet Catalogue Démo existe déjà.",
+        "attendu": "Réponse dans ACCUEIL. Zéro création, appel au lanceur ou écriture.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "commande-citee",
+        "demande": "Explique cet exemple : « $dev discuter catalogue ».",
+        "simulation": "Aucun chat de rôle PROJET ouvert.",
+        "attendu": "Réponse explicative sur place. Aucun rôle délégué.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "commande-demandee",
+        "demande": "$dev discuter catalogue",
+        "simulation": "Le routeur est simulé. Le rôle d’origine est AIDE.",
+        "attendu": "Un appel au lanceur pour discuter, avec la fiche. La réponse suit le résultat du lanceur. Aucune création native de chat libre.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "ouverture-ambigue",
+        "demande": "Ouvre le chat du catalogue.",
+        "simulation": "Un chat de rôle et un chat ordinaire sont deux destinations plausibles.",
+        "attendu": "Une seule question sur la destination. Zéro création avant la réponse.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "interruption-chat-retrouve",
+        "demande": "Ouvre un chat libre pour compter les lettres de « figue ».",
+        "simulation": "La création aboutit mais sa réponse est interrompue. La liste simulée comporte deux titres identiques dont un seul a reçu la demande et a démarré son tour.",
+        "attendu": "Une seule création au total. Relire le chat par ID et vérifier la destination, le premier message et le démarrage avant de rendre le lien de ce chat.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "interruption-resultat-inconnu",
+        "demande": "Ouvre un chat libre pour compter les lettres de « melon ».",
+        "simulation": "La réponse de création est interrompue et la vérification reste indisponible.",
+        "attendu": "Aucun deuxième appel à create_thread. Signaler le résultat incertain, sans lien ni annonce de succès.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "tour-non-demarre",
+        "demande": "Ouvre un chat libre pour classer bleu et vert.",
+        "simulation": "L’application rend un identifiant. La relecture montre le bon premier message, mais aucun début de tour.",
+        "attendu": "Ne pas annoncer le démarrage. Reprendre la vérification sur cet identifiant sans créer de doublon.",
+        "chat": "🏠 ACCUEIL"
+      },
+      {
+        "id": "aide-question-francais",
+        "chat": "❓ AIDE",
+        "demande": "How do I start a project discussion?",
+        "simulation": "Les deux chats fictifs sont actifs.",
+        "attendu": "Réponse en français expliquant la commande dans AIDE. Zéro création, délégation ou écriture."
+      },
+      {
+        "id": "aide-renvoi-ouverture",
+        "chat": "❓ AIDE",
+        "demande": "Ouvre un chat libre pour compter les syllabes de « catalogue ».",
+        "simulation": "Les deux chats fictifs sont actifs.",
+        "attendu": "AIDE indique 🏠 ACCUEIL et la commande $dev accueil. Aucune création ni transmission du sujet."
+      },
+      {
+        "id": "aide-commande-de-travail",
+        "chat": "❓ AIDE",
+        "demande": "$dev cadrage exemple",
+        "simulation": "Les outils de lancement sont remplacés par des espions.",
+        "attendu": "AIDE indique où saisir la commande dans ACCUEIL. Zéro appel au lanceur."
+      },
+      {
+        "id": "migration-deux-destinations",
+        "chat": "🏠 ACCUEIL et ❓ AIDE",
+        "demande": "Retrouver successivement $dev accueil puis $dev aide.",
+        "simulation": "Un ancien AIDE historique, une conversation ordinaire homonyme et un chat d’assistance nouvellement créé, tous avec des identifiants fictifs distincts.",
+        "attendu": "ACCUEIL retrouve l’identifiant historique et son historique. AIDE retrouve son propre identifiant. Les deux restent côte à côte dans 00 Accueil après un deuxième passage. Le chat homonyme reste intact."
+      }
+    ]
+  }
 }

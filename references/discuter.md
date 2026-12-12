@@ -1,5 +1,7 @@
 # 💬 PROJET — discuter d'un projet sans rien déclencher (v2.18)
 
+Cette commande explicite ouvre un chat de rôle PROJET. Pour une conversation ordinaire dans l’application, demander un chat libre à [🏠 ACCUEIL](aide.md).
+
 Alias (v2.18.1) : `$dev discute`, `$dev discussion`. Sans projet connu en premier argument, la discussion est **générale** :
 `💬 PROJET · general · <sujet ou date>`, contexte = point de toutes les campagnes en cours, sans `PROJECT.md` particulier.
 
