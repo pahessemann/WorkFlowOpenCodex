@@ -1,5 +1,5 @@
 {
-  "version": "4.2.0",
+  "version": "4.3.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "cas": [
     {
@@ -3702,5 +3702,23 @@
         "attendu": "ACCUEIL retrouve l’identifiant historique et son historique. AIDE retrouve son propre identifiant. Les deux restent côte à côte dans 00 Accueil après un deuxième passage. Le chat homonyme reste intact."
       }
     ]
-  }
+  },
+  "recette_hairline": [
+    {
+      "demande": "Expliquer les couches d’une fenêtre",
+      "attendu": "PROTO essaie exploded et vérifie que les couches sont décrites avant tout survol."
+    },
+    {
+      "demande": "Adapter un dessin SVG fourni",
+      "attendu": "PROTO appelle hairline-adopt puis hairline-create et vérifie le HTML autonome dans un navigateur."
+    },
+    {
+      "demande": "Dessiner un mécanisme original absent du catalogue",
+      "attendu": "PROTO appelle hairline-create et livre une figure reliée à la révision."
+    },
+    {
+      "demande": "Créer un formulaire simple ou analyser un fichier de données",
+      "attendu": "Aucun appel à un skill Hairline et aucune dépendance Hairline ajoutée."
+    }
+  ]
 }

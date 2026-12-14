@@ -23,6 +23,7 @@ test('Initialisation isolée, aucun écrasement, index et dépendance exacte',as
    const args=[fileURLToPath(new URL('./prototype.mjs',import.meta.url)),'init','--root',root,'--spec',file];
    execFileSync(process.execPath,args);
    const p=JSON.parse(await readFile(join(root,'projets/test/page/package.json')));assert.equal(p.dependencies['@exemple/ui'],'0.3.1');
+   assert.equal('@lucasmarkes/hairline' in p.dependencies, false, 'Un prototype ordinaire garde ses dépendances de base');
    assert.match(await readFile(join(root,'index.html'),'utf8'),/Brouillon r0/);
    assert.throws(()=>execFileSync(process.execPath,args,{stdio:'pipe'}),/Command failed/);
  } finally { await rm(root,{recursive:true,force:true}); } // Fixture /tmp explicitement jetable.

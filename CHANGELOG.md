@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.3.0 — Figures interactives Hairline — 14/12/2026
+
+PROTO peut choisir une figure du catalogue, créer une figure originale ou adapter un SVG fourni. Le projet consommateur décide de la dépendance. La recette couvre le thème, la lecture au repos, le clavier, le tactile et le mouvement réduit. [Parcours de prototype](references/prototype.md).
+
 ## 4.2.0 — Deux chats dans 00 Accueil — 11/12/2026
 
 `$dev accueil` retrouve 🏠 ACCUEIL, le chat historique renommé sur son identifiant. À ses côtés, `$dev aide` retrouve ❓ AIDE, un chat distinct qui répond en français aux questions d’usage et indique ACCUEIL pour les ouvertures. ACCUEIL relaie les commandes explicites. Sur demande, il ouvre un chat libre local et rend son lien après vérification. Le sujet du chat libre reste hors du suivi du pilote. [Parcours et migration](references/aide.md).

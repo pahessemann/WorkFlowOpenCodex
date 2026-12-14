@@ -24,3 +24,7 @@ Les identifiants historiques permettent de retrouver les capacités introduites.
 | P18 | Distinguer les chats ouverts directement et ceux ouverts par une campagne. |
 | P19 | Différer le travail selon les ressources de l’hôte et mettre les commandes lourdes en file. |
 | P20 | Ouvrir ou retrouver l’orchestrateur au lancement, sans double exécution. |
+
+## Hairline · 14 décembre 2026
+
+La 4.3.0 introduit Hairline à la demande dans le parcours UI. Le choix dépend du mécanisme à expliquer et de sa lisibilité au repos. Les critères et la procédure figurent dans les références de prototype, de réalisation et de recette UI.

@@ -4,7 +4,7 @@ WorkFlowOpenCodex est un skill pour piloter des travaux de développement depuis
 
 Pour un correctif isolé, une issue Linear et un chat de développement suffisent. Pour une évolution qui touche plusieurs composants, on regroupe les issues en **campagne**. Un chat en garde la responsabilité du cadrage validé jusqu’au bilan. On peut revenir le lendemain, demander le point et retrouver les blocages sans relire chaque conversation.
 
-La version stable est **4.2.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.2.0`.
+La version stable est **4.3.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.3.0`.
 
 ## Installer avec un agent
 
@@ -115,6 +115,17 @@ Supposons que l’export nécessite une route API et un bouton dans l’applicat
 | **Chat et tableau de bord** | Le travail en cours et les décisions attendues. Le point conserve toutes ses rubriques, même si une action vous revient. Une demande d’intervention indique le problème, la solution proposée et l’action attendue. |
 
 Avec la passerelle Windows et un hôte d’exécution distant, cet hôte peut poursuivre les travaux compatibles pendant que le poste est éteint. Le profil de l’équipe détermine quelles opérations elle y autorise. Le routeur choisit, parmi les modèles configurés sur l’hôte, celui qui convient au développement, à la revue ou au test.
+
+## Installer Hairline pour les travaux UI
+
+Sur chaque hôte de prototypage ou de réalisation UI, cloner [le dépôt Hairline](https://github.com/lucasmarkes/hairline) hors des dossiers de skills, puis lancer depuis un dossier de travail extérieur aux racines de skills. Remplacer le chemin du script par celui de l’installation.
+
+```sh
+git clone https://github.com/lucasmarkes/hairline hairline-source
+node "<chemin du workflow>/scripts/installer-hairline.mjs" hairline-source
+```
+
+Le script lit les objets Git de la révision `034f4bf9902c6adcf3cf39d82f85e6010cb4e094`, installe ensemble `hairline-create` et `hairline-adopt` dans `~/.agents/skills` et désactive leur invocation implicite. Une seconde exécution vérifie les fichiers. Si une copie diffère, la sauvegarder hors des dossiers de skills et vérifier les différences avant son remplacement. Dans un nouveau chat, le rôle appelle le skill retenu par son nom. La dépendance applicative se décide lors de la [réalisation UI](references/ui-realisation.md).
 
 ## Raccorder un premier projet
 

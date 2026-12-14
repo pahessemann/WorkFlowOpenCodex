@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.2.0
+# Orchestrateur de développement · 4.3.0
 
 ## À l’ouverture et à la reprise
 
@@ -79,3 +79,5 @@ Pour raccorder une interface, voir [le cadrage UI](references/ui-cadrage.md), [l
 Lire les limites d’admission et la capacité effective sur l’hôte d’exécution. Pour les commandes lourdes, passer par `node <pilote> lourde <campagne|hors-campagne> --issue <ID> -- <commande>`. La passerelle peut transmettre une tâche avec `pilote.mjs poste deposer` ou une demande avec `pilote.mjs poste demander --shell ssh:<alias>|powershell --objet "<quoi>" --attendre 300 --script-stdin`, si les hôtes sont reliés et la tâche autorisée. Pour une demande `--agent`, la durée d’exécution par défaut vient de `passerelle.delai_max_min`. Un `--delai` explicite s’exprime en secondes. `--attendre` borne seulement l’attente du demandeur. Pour un code, un CAPTCHA ou un choix humain, ouvrir dès le départ un chat interactif sur un poste autorisé. Les variantes et les retours sont décrits dans [le contrat de la passerelle](references/poste.md).
 
 Le développement peut s’appuyer sur Ponytail full. Pour une interface, Unslop et Impeccable apportent une aide ciblée si ces skills sont installés. Un second avis via Claude Advisor nécessite un environnement Claude Code compatible et l’autorisation d’y transmettre le contexte. Dans tous les cas, la recette porte sur le résultat convenu dans le mandat.
+
+Pour une illustration interactive retenue en cadrage, PROTO suit le [parcours Hairline](references/prototype.md#essayer-une-figure-hairline).

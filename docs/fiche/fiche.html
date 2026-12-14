@@ -2,7 +2,7 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>WorkFlowOpenCodex · AIDE, ACCUEIL et conduite du travail · 4.2.0</title>
+  <title>WorkFlowOpenCodex · AIDE, ACCUEIL et conduite du travail · 4.3.0</title>
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
@@ -22,6 +22,8 @@
     code { font: .94em Consolas, monospace; }
     .example { color: #285d56; }
     .content { padding-bottom: 5mm; }
+    .sheet[aria-labelledby="recette"] h2 { margin-top: 3.5mm; }
+    .content p + p { margin-top: 1mm; }
     @media print { body { background: white; } .sheet { margin: 0; break-after: page; } .sheet:last-child { break-after: auto; } }
     @media screen and (max-width: 800px) { .sheet { width: 100%; min-height: auto; margin: 0 auto 1rem; padding: 6vw; } }
   </style>
@@ -29,7 +31,7 @@
 <body>
   <main>
     <section class="sheet" aria-labelledby="accueil">
-      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.2.0</span></header>
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.3.0</span></header>
       <div class="content">
         <h1 id="accueil">Choisir entre AIDE et ACCUEIL</h1>
         <h2><code>$dev aide</code> ouvre ❓ AIDE</h2>
@@ -53,11 +55,14 @@
       <footer><span>AIDE, ACCUEIL et installation</span><span>1 / 2</span></footer>
     </section>
     <section class="sheet" aria-labelledby="recette">
-      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.2.0</span></header>
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.3.0</span></header>
       <div class="content">
         <h1 id="recette">Du mandat à la recette</h1>
         <h2>Cadrer le résultat</h2>
         <p>Pour un export CSV, décider si le fichier doit reprendre les filtres à l’écran. Inscrire le scénario de vérification, la cible et les actes couverts par le GO. Une fusion qui déclenche une livraison engage aussi la cible de livraison.</p>
+        <h2>UI · Hairline à la demande</h2>
+        <p>Pour expliquer une interface par une figure interactive, CADRE précise ce que le lecteur doit comprendre. PROTO essaie le catalogue Hairline, utilise <code>hairline-create</code> pour une figure originale ou <code>hairline-adopt</code> pour adapter un SVG fourni.</p>
+        <p>Si la figure est retenue, DEV intègre <code>@lucasmarkes/hairline</code> en React ou via le DOM. En recette, vérifier les couleurs du projet, l’usage au clavier et au tactile, ainsi que la réduction des animations.</p>
         <h2>Suivre les dépendances</h2>
         <p>Composer la campagne en brouillon. Une fois le mandat validé, le chat responsable suit les issues et avance sur celles qui sont prêtes. Si une décision manque, indiquer qui peut agir, ce qui attend et ce qui peut continuer.</p>
         <h2>Déléguer au bon poste</h2>

@@ -49,3 +49,7 @@ Avec `$dev clear`, le remplaçant reçoit la fiche et attend. Vérifier sa réce
 Pour un chat lancé avec `--prive`, le contexte détaillé reste dans le chat. Le registre et ses vues affichent des libellés neutres pour le titre, l’objet et les textes libres, y compris si l’application fournit un titre ou un dernier message. Après le transfert, vérifier l’identité du remplaçant, son rôle, son état et la conservation du mode privé. Avant de revenir à une version qui ignore ce mode, suspendre le suivi des chats privés.
 
 Les commandes et leurs contrats figurent dans [l’entrée du skill](SKILL.md). Le [parcours d’installation](README.md#installer-avec-un-agent) permet de configurer les décisions propres à une équipe.
+
+## Illustrer un mécanisme
+
+CADRE décrit ce que la personne doit comprendre. Si une figure interactive aide à le montrer, PROTO essaie le catalogue Hairline et confronte le résultat au thème et aux critères du projet. Pour une figure retenue, DEV suit la [réalisation UI](references/ui-realisation.md) et TEST vérifie le parcours au clavier et sur écran tactile. Pour une tâche sans besoin d’illustration, poursuivre sans charger ces skills ni ajouter de paquet.
