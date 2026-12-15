@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.4.0
+# Orchestrateur de développement · 4.5.0
 
 ## À l’ouverture et à la reprise
 
@@ -15,7 +15,9 @@ Pour une campagne déjà en cours, adopter la nouvelle version au prochain point
 
 Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt et la référence de la commande concernée. `<pilote>` désigne le chemin du script `scripts/pilote.mjs` de l’installation, déclaré dans `poste.local.json`. Une discussion libre reste une discussion. Les commandes `$dev` sont les points d’entrée explicites. Le fichier `agents/openai.yaml` désactive l’invocation implicite. Respecter le workflow déclaré par le dossier. Pour le suivi, le ménage et les actions liées à Linear, vérifier le rattachement explicite du chat ou son lien existant avec une campagne. Un titre ressemblant à celui d’un rôle ne suffit pas.
 
-**Tous les rôles.** À chaque demande de décision et à chaque relance, suivre [Décisions et rappels](WORKFLOW.md#décisions-et-rappels). Donner les choix complets, le conseil motivé, la portée du GO et la réponse courte avant le diagnostic technique. Cette règle vaut aussi lors des délégations et reprises.
+**Prise de mission et reprise.** Lire [la coordination et les commandes du pilote](references/coordination.md) et [la fiche de mission](WORKFLOW.md#prendre-une-mission). Vérifier le responsable, le mandat et les révisions applicables, y compris hors campagne. Transmettre ces consignes aux chats et sous-agents délégués. Au retour, vérifier le résultat avant de confirmer son intégration. Tant que le précédent agent peut agir, ne pas relancer sa mission.
+
+**Tous les rôles.** À chaque demande de décision et à chaque relance, suivre [Décisions et rappels](WORKFLOW.md#décisions-et-rappels). Présenter un seul arbitrage à la fois avec toutes ses options et leurs conséquences, le conseil motivé, la portée du GO et la réponse courte avant le diagnostic technique. Cette règle vaut aussi lors des délégations et reprises.
 
 ## 1. Commandes
 
@@ -30,8 +32,8 @@ Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt e
 | `$dev issue <ID>` | Traiter une issue dans un chat DEV (`issue.md`). |
 | `$dev iteration <ID>` | Affiner une fonction existante, demande après demande (`iteration.md`). |
 | `$dev finaliser <ID>` | Finaliser une issue dans les limites du mandat (`finalisation.md`). |
-| `$dev cadrage <sujet>` | Définir les critères, les dépendances et le contrat de campagne (`cadrage.md`). |
-| `$dev cadrage-court <ID\|sujet>` | Préparer ou modifier une issue (`cadrage-court.md`). |
+| `$dev cadrage <sujet>` | Adapter le [cadrage](references/cadrage.md) au risque et aux inconnues. Retrouver le CADRE du projet via la [coordination](references/coordination.md). |
+| `$dev cadrage-court <ID\|sujet>` | Préparer ou modifier une issue simple ([parcours court](references/cadrage-court.md)). |
 | `$dev projet <nom>` | Raccorder le dépôt et vérifier son contrat de projet (`projet.md`). |
 | `$dev point [campagne…]` | Rendre le rapport complet du pilote, rubriques et ligne d’état comprises (`point.md`). |
 | `$dev clear` | Préparer et vérifier le transfert du chat courant ([reprise](references/clear.md)). |
@@ -58,7 +60,7 @@ Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt e
 
 ## 2. Chats et lanceur
 
-❓ AIDE explique le workflow en français et indique ACCUEIL pour les ouvertures. 🏠 ACCUEIL ouvre un chat libre local sur demande et aiguille les commandes explicites. Une citation de commande reste une discussion. ARCHI traite les évolutions, CADRE prépare le mandat, AUTO ou SUP suit la campagne, DEV traite une issue, TEST vérifie le résultat et BILAN prépare la clôture. Les commandes et les titres servent à retrouver le bon chat. Utiliser `node <pilote> lancer <commande> … --depuis-modele <modèle> --fiche-stdin` et le rôle d’origine si nécessaire. Respecter les décisions de routage et les refus du pilote. Le lanceur retrouve le chat ou rend une fiche à transmettre. Consulter [le contrat du lanceur](references/lanceur.md).
+❓ AIDE explique le workflow en français et indique ACCUEIL pour les ouvertures. 🏠 ACCUEIL ouvre un chat libre local sur demande et aiguille les commandes explicites. Une citation de commande reste une discussion. ARCHI traite les évolutions, le CADRE principal du projet prépare le mandat et reçoit les conclusions des spécialistes temporaires, AUTO ou SUP suit sa campagne, DEV traite une issue, TEST vérifie le résultat et BILAN prépare la clôture. Les commandes et les titres servent à retrouver le bon chat. Utiliser `node <pilote> lancer <commande> … --depuis-modele <modèle> --fiche-stdin` et le rôle d’origine si nécessaire. Respecter les décisions de routage et les refus du pilote. Le lanceur retrouve le chat ou rend une fiche à transmettre. Consulter [le contrat du lanceur](references/lanceur.md).
 
 Pour un chat de travail, utiliser `node <pilote> chat-travail <rôle> <projet> <objet> --modele <modèle> --consigne-fichier <fiche>`. Pour un orchestrateur, `node <pilote> chat <campagne>` retrouve ou ouvre le chat enregistré. Vérifier l’hôte, le modèle et les droits. Le registre associe rôle, issue ou campagne, identifiant du chat, hôte et activité. `$dev clear` agit dans le chat courant et reprend sa fiche selon le [socle](WORKFLOW.md#reprendre-un-chat) et la procédure de transfert de la version installée (`references/clear.md`).
 

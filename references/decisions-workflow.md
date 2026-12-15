@@ -32,3 +32,7 @@ La 4.3.0 introduit Hairline à la demande dans le parcours UI. Le choix dépend 
 ## Décisions et rappels · 15 décembre 2026
 
 Chaque demande doit suffire pour répondre après une interruption. La 4.4.0 conserve les options ouvertes lors des relais et distingue la validation des opérations. Voir WORKFLOW.md, scripts/profil.mjs, scripts/pilote.mjs et les contrats de cadrage et de reprise.
+
+## Cadrage progressif · 15 décembre 2026
+
+Pour éviter les pertes de contexte, CADRE conserve la vue du projet et présente un arbitrage à la fois. AUTO pilote l’exécution. Le réveil réutilise le registre, vérifie le dernier propriétaire et conserve les chats interactifs. Cette règle remplace les questions groupées du cadrage et la recréation directe des orchestrateurs. Voir WORKFLOW.md, references/coordination.md, scripts/pilote.mjs, scripts/coordination.mjs et scripts/memoire.mjs.

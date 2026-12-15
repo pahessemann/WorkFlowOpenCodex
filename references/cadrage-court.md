@@ -1,6 +1,8 @@
-# Cadrer une issue unique
+# Cadrer une issue simple
 
-Utiliser ce parcours pour un résultat isolé qui ne nécessite aucune nouvelle décision structurante. Pour un besoin transverse, consulter [cadrage.md](cadrage.md).
+Utiliser ce parcours pour un résultat isolé qui ne nécessite aucune nouvelle décision structurante.
+
+Vérifier la [coordination du pilote](coordination.md) et les acquis du projet avant de préparer le brouillon. Une série de demandes simples peut être examinée par thème dans le même échange. Appliquer les vérifications ci-dessous à chaque issue. Si une inconnue, un risque, une dépendance ou le volume de contexte exige une analyse approfondie, reprendre le [cadrage du sujet](cadrage.md) avec ses repères et ses acquis, même pour une seule issue. Ne créer ni issue ni chat du seul fait de cette transition.
 
 1. Résoudre le projet cible et chercher une issue ouverte équivalente. Si la demande concerne un composant partagé, identifier le projet qui maintient la bibliothèque.
 2. Préparer l’issue à partir de `templates/ISSUE-iteration.md`, `ISSUE-composant.md` ou des sections utiles d’`ISSUE-milestone.md`. Décrire le résultat, les limites, les critères et les contrôles proportionnés.

@@ -1,5 +1,7 @@
 # Exécuter une issue — `$dev issue <ID>`
 
+À la prise de mission et à la reprise, consulter [coordination.md](coordination.md). Vérifier le responsable et la [fiche ciblée](../WORKFLOW.md#prendre-une-mission) avant le préflight. Avant validation, relire les révisions des décisions applicables. Si elles ont changé, suspendre les opérations incompatibles et signaler les éléments à réexaminer. Rendre les preuves au demandeur pour intégration.
+
 1. Lire la fiche dans le suivi raccordé, le mandat et les critères. `ouvrir <campagne> <ID>` vérifie le dépôt, prépare le worktree et la branche, copie les [contrats locaux](worktree-local.md) et peut réserver un [compte de recette](comptes-recette.md). `--a-blanc` permet d’inspecter le préflight. Une carte de dépôt encore à l’état de squelette est signalée dans le digest.
 2. Si le registre contient `sha_reprise` et `branche_reprise`, repartir de la révision validée et examiner le WIP existant. Vérifier qu’aucun autre agent ne travaille sur cette issue.
 3. Choisir les contrôles selon `PROJECT.md`, utiliser le modèle rendu par le routeur et faire vérifier le diff exact. Jouer la [recette développeur](recette-developpeur.md) demandée dans la fiche. Pour les charges lourdes, `lourde <campagne> -- <commande>` applique la file de l’hôte.

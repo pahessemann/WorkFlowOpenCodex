@@ -2,7 +2,9 @@
 
 Depuis [🏠 ACCUEIL](aide.md), seules les commandes de workflow explicitement demandées empruntent ce parcours. Pour une commande de rôle, transmettre `--depuis-role AIDE` avec le modèle réel d’ACCUEIL. Une demande de chat libre passe par la création native locale. Une question, même si elle cite une commande, reçoit sa réponse dans ACCUEIL. ❓ AIDE répond en français et indique `$dev accueil` à qui souhaite ouvrir un chat.
 
-**Règle de délégation.** Le chat courant n'exécute une commande `$dev` que si son modèle est celui que le routeur désigne pour cette commande. Sinon, il délègue :
+**Responsable de la mission.** Consulter la [coordination](coordination.md) avant de choisir un chat. Retrouver le CADRE principal par projet, AUTO ou SUP par campagne. Un spécialiste temporaire a sa propre mission et rend sa conclusion au CADRE du projet. Un nouveau sujet ou un modèle compatible n’autorise pas à remplacer le responsable. Respecter les périmètres privés. En cas d’erreur de destinataire, transmettre par le pilote sous le même identifiant et avec les mêmes limites.
+
+**Règle de délégation.** Pour une commande routée, vérifier le modèle, le rôle et la responsabilité de la mission. Le chat courant ne peut l’exécuter que si ces trois conditions sont remplies. Dans les autres cas, suivre les règles de délégation ci-dessous.
 
 - à un **chat dédié** si la commande a un type de chat (`CADRE`, `PROTO`, `DEV`, `TEST`, `MS`, `BILAN`, `RELAIS`, `PROJET`) ; `discuter` crée toujours un nouveau chat, sans recherche de doublon (v2.18), et un chat `💬 PROJET` délègue toujours (`--depuis-role PROJET`) ;
 - à un **sous-agent** si elle s'exécute inline (`cadrage-court`, `finaliser`, `projet`, `menage`) : le bilan courant tient en 5 lignes. Transmettre en entier les [décisions et rappels](../WORKFLOW.md#décisions-et-rappels) ;
@@ -13,11 +15,11 @@ Le chat lanceur ne fait que lancer : il ne cadre pas et ne code pas. **ARCHI** l
 
 ## `node <pilote> lancer <commande> [arguments] --depuis-modele <modèle du chat> --fiche-stdin [--projet <p>] [--criticite <c>] [--garder <chat> | --nouveau] [--prive]`
 
-1. **Routage** : le routeur donne le modèle de la commande (ex. `cadrage standard`, soit Opus 5.5). S'il est identique au modèle du chat courant, la réponse est `executer_ici`.
-2. **Doublon** : les registres des deux hôtes sont consultés. Un chat vivant (`actif`, `attente_go`, `bloque`, `a_creer`) de même rôle et même objet est rouvert (`action: ouvrir`). Pour un sujet proche (même vocabulaire à 50 % ou plus), une seule question : `--garder <chat>` ou `--nouveau`.
-3. **Fiche de lancement** : Viser 15 lignes. Conserver les décisions ouvertes avec leurs repères et leurs options, même si la fiche dépasse cette longueur. Elle contient la demande mot pour mot, l'essentiel de ce qui a été dit avant, et les issues, fichiers et liens cités. C'est le seul contexte transmis, jamais l'historique brut.
+1. **Routage** : le routeur donne le modèle de la commande (ex. `cadrage standard`, soit Opus 5.5). Respecter `executer_ici` seulement si le rôle, le rattachement et le mandat le permettent.
+2. **Doublon** : consulter les registres des deux hôtes. Pour les commandes qui réutilisent un chat par objet, appliquer les règles suivantes. Un chat vivant (`actif`, `attente_go`, `bloque`, `a_creer`) de même rôle et même objet est rouvert (`action: ouvrir`). Pour un sujet proche (même vocabulaire à 50 % ou plus), une seule question : `--garder <chat>` ou `--nouveau`.
+3. **Fiche de lancement**. Reprendre la demande exacte, les identifiants, les restrictions et la [fiche ciblée](../WORKFLOW.md#prendre-une-mission). Conserver les repères et options utiles sans copier l’historique brut. Si le canal limite la longueur, référencer la fiche complète sur un support autorisé et vérifier sa lecture.
 4. **Création** par `chat-travail` (app-server de l'hôte d'exécution, accès de l'hôte) : titre `pilote.mjs titre`, dossier selon le rôle (rangement automatique sur atelier), modèle du routeur, inscription au registre.
-5. **Premier message** : carte d'identité, règle d'accès, fiche de lancement et commande à exécuter. Le chat reçoit également la consigne de lire `WORKFLOW.md` et le profil privé `ORGANISATION.md` sur son hôte.
+5. **Premier message**. Transmettre l’identité, la règle d’accès, la fiche et la commande. Le destinataire lit `WORKFLOW.md`, `ORGANISATION.md` et [coordination.md](coordination.md) sur son hôte. Il vérifie l’attribution et la révision avant d’agir. L’envoi seul ne prouve pas la réception.
 6. **Réponse au lanceur**, en une ligne : `→ ouvert : 🟣 CADRE · <projet> · <objet> (Opus 5.5, 03 Cadrage & prototypes)`.
 
 **Repli** : si aucun chat ne peut être créé par programme, `lancer` rend un bloc prêt à coller (dossier, titre exact, modèle, premier message). Il inscrit quand même le chat au registre avec le statut `a_creer`, puis rend son identifiant dans `registre`. Un identifiant provisoire `a_creer` ne permet pas de rendre un lien de chat. Après avoir vérifié le chat créé dans l’application, exécuter `node <pilote> chat-rattacher <registre> <chat_id>` sur le même hôte. Pour ARCHI, utiliser `archi enregistrer <chat_id>`.

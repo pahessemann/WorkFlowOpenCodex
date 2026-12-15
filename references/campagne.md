@@ -1,5 +1,9 @@
 # Composer, lancer et reprendre une campagne
 
+**Coordination.** Retrouver l’unique AUTO ou SUP de la campagne et le CADRE principal de chaque projet dans le [suivi du pilote](coordination.md). Un cadreur de déblocage intervient comme spécialiste temporaire. Il transmet ses conclusions à CADRE et à l’orchestrateur sans étendre son mandat. Pendant un arbitrage, poursuivre les travaux indépendants. À chaque délégation ou reprise, vérifier la [fiche de mission](../WORKFLOW.md#prendre-une-mission) et l’activité réelle de l’ancien agent. Une entrée dans `a_relancer` ne prouve pas son arrêt.
+
+Une campagne en cours adopte la règle commune au prochain point stable, sans issue en `preflight`, `en_cours`, `revue` ou `recette`. Vérifier la prise en compte au réveil suivant.
+
 1. Préparer le contrat et le lot d’issues à partir de la source de suivi de l’organisation. `campagne composer <nom> <projet> <MS|ID...> [--depuis <items.json>]` crée le brouillon. Pour chaque issue, préciser l’identifiant, la criticité, les dépendances, la branche et le SHA de départ.
 2. Vérifier la validation du contrat, le mode et l’hôte prévus. `campagne lancer <nom> auto|supervise` exige le contrat validé. Vérifier l’orchestrateur dans le registre. Si son ouverture échoue, reprendre via `chat <nom>`.
 3. Relire `contexte <nom>` à chaque reprise. Vérifier les chats actifs, les dépendances, les fichiers partagés, les ressources et les éventuels comptes réservés avant `ouvrir`. Examiner `sha_reprise` et le WIP si présents. Le mode autonome confie le travail au chat de campagne. Ne pas admettre une seconde fois une issue déjà en cours.
@@ -30,4 +34,4 @@
 - Après fusion de la dépendance (`a_rebaser`) : rebase sur la cible, PR rétablie vers la cible, `pilote.mjs desempiler <c> <ID>`.
 - Charges lourdes : `pilote.mjs lourde <c> --issue <ID> -- <commande>` ; priorité = issues retenues, +1000 sur la chaîne critique.
 
-v2.20 : `$dev reprendre <nom>` relance aussitôt l’orchestrateur (avant : la campagne repassait en cours, mais son chat attendait le réveil). `$dev pause <nom> --economie` marque une pause par économie de quota, reprise seule par le réveil dès qu’un compte offre une fenêtre à consommer.
+v2.20 : `$dev reprendre <nom>` reprend la campagne avec son orchestrateur enregistré, après contrôle de son activité. `$dev pause <nom> --economie` marque une pause par économie de quota, reprise seule par le réveil dès qu’un compte offre une fenêtre à consommer.

@@ -1,5 +1,7 @@
 # Routage des modèles
 
+À la délégation, fournir la [fiche ciblée](../WORKFLOW.md#prendre-une-mission) et les références consultables. Pour préparer un relais, suivre les [seuils de contexte](../WORKFLOW.md#reprendre-un-chat). Les limites de taille des résumés et les seuils de routage ne déterminent pas le remplacement d’un chat.
+
 Le pilote choisit à partir de la tâche, de sa criticité (`leger`, `standard`, `sensible`), du volume de contexte et de la disponibilité. Une issue décrit le résultat et les risques. Les modèles et fournisseurs accessibles, les restrictions d’usage et les arbitrages de coût relèvent de l’installation.
 
 - `node <pilote> modele <tâche> <criticité> compact|large` donne le modèle, le repli et les instructions de contexte. Pour un sous-agent, ajouter `--sous-agent` afin de vérifier sa disponibilité effective. Utiliser le nom du catalogue rendu par le pilote.

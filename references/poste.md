@@ -1,5 +1,7 @@
 # Passerelle de tests et de commandes sur un poste Windows
 
+Pour un relais entre hôtes, suivre la [coordination du pilote](coordination.md). Conserver le même identifiant de demande et le mandat. Un défaut de liaison ne prouve ni l’échec du dépôt ni l’arrêt du travail. Vérifier la file, l’activité et les preuves avant tout nouvel envoi. Le résultat doit encore être intégré par le demandeur.
+
 Cette intégration optionnelle relie un hôte d’exécution au poste capable de jouer un scénario Windows. `ORGANISATION.md` définit les machines, les actions déléguées, les réglages système et les limites. Configurer le registre, le canal de communication, les accès non interactifs, le dossier de travail et les gardes de ressources dans `poste.local.json`. Le pilote utilise les rôles techniques `local` et `atelier`. L’alias SSH est propre à l’installation.
 
 ## Déposer et relever une recette

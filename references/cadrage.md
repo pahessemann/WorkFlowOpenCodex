@@ -1,6 +1,16 @@
 # Cadrer un résultat vérifiable
 
-Partir du besoin, de `PROJECT.md`, des décisions existantes et d’`ORGANISATION.md`. Identifier le livrable, les utilisateurs concernés, le périmètre et les actions déléguées. Regrouper les questions qui changent réellement le résultat. Une réponse manquante reste ouverte.
+Partir du besoin, de `PROJECT.md`, des décisions existantes et d’`ORGANISATION.md`. Identifier le livrable, les utilisateurs concernés, le périmètre et les actions déléguées. Une réponse manquante reste ouverte.
+
+## Conduire le cadrage
+
+Consulter la [coordination du pilote](coordination.md) pour retrouver le CADRE principal du projet, le sujet et sa révision. Partir de la [fiche de mission](../WORKFLOW.md#prendre-une-mission) et du dernier acquis vérifié. Le projet peut être suivi hors campagne, avant tout ticket.
+
+1. Évaluer les risques, les inconnues, les dépendances et le volume de contexte. Pour une correction claire, suivre le [parcours court](cadrage-court.md). Regrouper les demandes simples par thème. Voir les [deux exemples](../WORKFLOW.md#choisir-la-profondeur-du-cadrage).
+2. Si le besoin est complexe, tracer les sujets et leurs dépendances. Décomposer récursivement la seule branche qui le demande, même tardivement et même pour une seule issue. Garder les repères existants. Un sous-sujet n’impose ni issue ni chat supplémentaire. Distinguer le repère lisible (par exemple 2.1) de l’identifiant technique stable (par exemple `s21`).
+3. Instruire sans interruption ce que les sources permettent de résoudre. Si des enquêtes indépendantes le justifient et sont autorisées, confier à chaque spécialiste temporaire une question bornée. CADRE vérifie et intègre les conclusions, preuves et incertitudes. Il reste seul à présenter l’arbitrage du projet.
+4. Présenter un seul arbitrage à la fois selon [Décisions et rappels](../WORKFLOW.md#décisions-et-rappels). En cas de report, préserver son repère et poursuivre les sujets indépendants. À chaque transition, rappeler les acquis utiles, situer le sujet dans le plan et annoncer la suite. Relier la synthèse, la progression, les schémas utiles et les sources à la révision du pilote.
+5. Présenter le périmètre final avec les critères, le découpage justifié, les dépendances et les effets précis du GO. La validation d’un choix ne permet ni publication ni exécution. Respecter les autorisations déjà accordées.
 
 ## Préparer le contrat
 

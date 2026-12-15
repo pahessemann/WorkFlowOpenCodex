@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.5.0 — Cadrage progressif et continuité du contexte — 15/12/2026
+
+Le cadrage s’adapte à la complexité, même pour une seule tâche. Le responsable de cadrage garde la vision globale et présente un arbitrage à la fois. Les missions ciblées disposent d’un historique des décisions, de vues Markdown et d’une fiche de reprise. Le pilote suit les échanges jusqu’à intégration, contrôle les révisions et protège les chats interactifs et les transferts. Voir [le parcours](WORKFLOW.md) et [la coordination](references/coordination.md).
+
 ## 4.4.0 — Décisions et rappels — 15/12/2026
 
 Chaque rôle reprend les options ouvertes, leurs effets et sa recommandation avant les détails techniques. Les numéros restent stables après une réponse partielle. Le GO couvre les opérations indiquées. Le pilote conserve le rappel complet dans le point et la ligne d’état reste courte. [Exemple de décision](WORKFLOW.md#décisions-et-rappels)

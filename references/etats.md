@@ -23,3 +23,8 @@ Ajouts v2.4 : `CHAT ARCHI SUR LE POSTE`, `SUJET ABSENT`. Ajout v2.4.1 : `LIVRAIS
 Ajouts 3.3.0-test (tableau de bord) : `TABLEAU INACTIF`, `TABLEAU NON ARRÊTÉ`, `TABLEAU SANS PID` ; réponses HTTP du serveur : `HÔTE REFUSÉ` (403), `MÉTHODE REFUSÉE` (405), `INCONNU` (404). Ajouts 3.4.0-test (actions) : `JETON ABSENT`, `JETON INVALIDE`, `ORIGINE REFUSÉE` (403), `ACTION INCONNUE`, `PARAMÈTRE INVALIDE` (400), `EMPREINTE DIFFÉRENTE` (409), `PLAN ABSENT`, `DÉLAI DÉPASSÉ` ; un refus du pilote est relayé avec son titre.
 Un outil de supervision peut les lire tels quels.
 
+## États d’une demande de coordination
+
+Le [pilote](coordination.md) distingue `envoyee`, `recue`, `traitement`, `attente` avec motif, `resultat` transmis et `cloturee` après intégration par le demandeur. Une attente peut revenir en traitement. Ces états concernent la demande et ne changent pas le statut de l’issue.
+
+Suivre l’identifiant unique, le responsable, le résultat attendu, la prochaine échéance de contrôle et l’historique. Une émission ne vaut pas accusé de réception. Réutiliser le même identifiant pour retransmettre la même demande. Vérifier le résultat, sa révision et son auteur avant de l’intégrer une seule fois. Écarter les doublons et les résultats périmés.

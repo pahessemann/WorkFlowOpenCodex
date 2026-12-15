@@ -2,94 +2,175 @@
 <html lang="fr">
 <head>
   <meta charset="utf-8">
-  <title>WorkFlowOpenCodex · Décisions et rappels · 4.4.0</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WorkFlowOpenCodex · Commandes, décisions et reprise · 4.5.0</title>
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
-    body { margin: 0; background: #e7ecec; color: #172f39; font: 10.5pt/1.38 "Segoe UI", sans-serif; }
-    .sheet { width: 210mm; min-height: 296mm; padding: 15mm 18mm 12mm; margin: 6mm auto; background: white; display: flex; flex-direction: column; }
-    header, footer { display: flex; justify-content: space-between; gap: 1em; color: #3a5a64; font-size: 9.5pt; }
-    header { padding-bottom: 3mm; border-bottom: 1.5pt solid #25665e; }
-    footer { margin-top: auto; padding-top: 3mm; border-top: .6pt solid #9aafac; }
-    h1 { font-size: 25pt; line-height: 1.15; margin: 7mm 0 3mm; letter-spacing: -.5pt; }
-    h2 { font-size: 15pt; line-height: 1.18; margin: 4mm 0 2mm; color: #185e55; }
-    p, dl, ol, ul { margin: 0; text-wrap: pretty; }
-    dl { margin-top: 3mm; }
-    dt { font-weight: 650; }
-    dd { margin: .8mm 0 2.4mm; }
-    ol, ul { padding-left: 6mm; }
-    li { padding-left: 1mm; margin: 1mm 0; }
-    code { font: .94em Consolas, monospace; }
-    .example { color: #285d56; }
-    .reminder { margin: 2mm 0; padding: 2mm 3mm; border-left: 2pt solid #25665e; background: #eff6f4; }
-    .reminder strong { color: #185e55; }
-    .content { padding-bottom: 5mm; }
-    .sheet[aria-labelledby="recette"] h2 { margin-top: 5mm; }
-    .content p + p { margin-top: 1mm; }
-    @media print { body { background: white; } .sheet { margin: 0; break-after: page; } .sheet:last-child { break-after: auto; } }
-    @media screen and (max-width: 800px) { .sheet { width: 100%; min-height: auto; margin: 0 auto 1rem; padding: 6vw; } }
+    body {
+      margin: 0;
+      background: #e8eeee;
+      color: #172f39;
+      font: 10.5pt/1.32 "Segoe UI", sans-serif;
+      print-color-adjust: exact;
+      -webkit-print-color-adjust: exact;
+    }
+    .sheet {
+      display: flex;
+      flex-direction: column;
+      width: 210mm;
+      min-height: 296mm;
+      padding: 13mm 16mm 11mm;
+      margin: 6mm auto;
+      background: white;
+    }
+    header, footer {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 1em;
+      color: #395660;
+      font-size: 9.5pt;
+    }
+    header { padding-bottom: 3mm; border-bottom: 1.6pt solid #16665c; }
+    header strong { color: #145d54; font-size: 11pt; }
+    footer { margin-top: auto; padding-top: 3mm; border-top: .7pt solid #91ada9; }
+    h1 { margin: 5mm 0 2mm; font-size: 25pt; line-height: 1.15; letter-spacing: -.6pt; }
+    h2 { margin: 4mm 0 1.6mm; font-size: 14.5pt; line-height: 1.2; color: #125d55; }
+    p, dl, dd { margin: 0; text-wrap: pretty; }
+    p + p { margin-top: 1.3mm; }
+    code { font: .95em Consolas, monospace; }
+    .content { padding-bottom: 4mm; }
+    .lead { font-size: 11.5pt; color: #395660; }
+    dl > div {
+      display: grid;
+      grid-template-columns: 67mm 1fr;
+      gap: 4mm;
+      padding: 1.3mm 0;
+      border-top: .5pt solid #c9d9d6;
+    }
+    dt code { font-weight: bold; color: #164b51; }
+    aside { padding: 3mm 4mm; border-left: 2pt solid #16665c; background: #edf6f3; }
+    aside strong { color: #10584e; }
+    .choice { margin: 3.5mm 0; }
+    .choice h2 { margin: 1mm 0 1.5mm; font-size: 13pt; }
+    .count { color: #395660; font-size: 9.5pt; font-weight: 600; }
+    .answer { padding-top: 1.5mm; border-top: .6pt solid #a1c4ba; }
+    @media print {
+      body { background: white; }
+      .sheet { margin: 0; break-after: page; }
+      .sheet:last-child { break-after: auto; }
+    }
+    @media screen and (max-width: 800px) {
+      .sheet { width: 100%; min-height: auto; margin: 0 auto 1rem; padding: 6vw; }
+      dl > div { grid-template-columns: 1fr; gap: .3em; padding: .6em 0; }
+      code { overflow-wrap: anywhere; }
+    }
   </style>
 </head>
 <body>
   <main>
-    <section class="sheet" aria-labelledby="accueil">
-      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.4.0</span></header>
+    <section class="sheet" aria-labelledby="commandes">
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.5.0</span></header>
       <div class="content">
-        <h1 id="accueil">Choisir entre AIDE et ACCUEIL</h1>
-        <h2><code>$dev aide</code> ouvre ❓ AIDE</h2>
-        <p>Pour obtenir de l’assistance sur le workflow, posez votre question dans AIDE. Par exemple, <span class="example">« À quoi sert <code>$dev cadrage</code>&nbsp;? »</span> AIDE explique quand utiliser la commande. La citer dans une question ne la déclenche pas.</p>
-        <h2><code>$dev accueil</code> ouvre 🏠 ACCUEIL</h2>
-        <p>Pour commencer un travail dans un autre chat, indiquez à ACCUEIL ce que vous souhaitez ouvrir.</p>
+        <h1 id="commandes">Quelle commande utiliser&nbsp;?</h1>
+        <p class="lead">Dans ACCUEIL, saisissez la commande en remplaçant les termes entre chevrons. Citer une commande dans une question ne déclenche aucune action.</p>
+
+        <h2>Poser une question ou ouvrir un chat</h2>
         <dl>
-          <dt>Ouvrir un chat libre</dt>
-          <dd><span class="example">« Ouvre un chat libre pour relire ce brouillon. »</span> ACCUEIL crée un chat ordinaire sur le poste, hors projet par défaut ou dans le projet demandé. Son premier message contient la tâche et les seuls éléments que vous désignez. Le chat commence le travail selon les règles du poste et du dossier choisi. Il reste hors du registre et du tableau du pilote.</dd>
-          <dt>Ouvrir un chat du workflow</dt>
-          <dd>Dans ACCUEIL, saisissez par exemple <code>$dev cadrage export CSV</code>. Le lanceur retrouve ou ouvre le chat de cadrage sur l’hôte et dans le projet appropriés. Si plusieurs destinations correspondent à votre demande, ACCUEIL pose une question pour préciser laquelle ouvrir.</dd>
+          <div>
+            <dt><code>$dev aide</code></dt>
+            <dd>Demander à AIDE «&nbsp;À quoi sert <code>$dev cadrage</code>&nbsp;?&nbsp;»</dd>
+          </div>
+          <div>
+            <dt><code>$dev accueil</code></dt>
+            <dd>Retrouver ACCUEIL pour ouvrir le bon chat. En cas de doute, il vous demande de préciser la destination.</dd>
+          </div>
         </dl>
-        <p>Pour un chat libre, ACCUEIL vérifie que le premier tour a démarré, puis vous donne le lien. Si la création a été interrompue, il recherche d’abord le chat pour éviter un doublon.</p>
-        <h2>Installer le workflow dans son équipe</h2>
-        <ol>
-          <li>Suivre le <code>README.md</code>. Conserver le profil privé <code>ORGANISATION.md</code> existant. Sur un poste neuf, reprendre un profil autorisé ou définir avec l’équipe les décideurs, outils, hôtes, validations et actions réservées.</li>
-          <li>Valider la politique avant de l’écrire à la racine du skill, sans secret. Une décision en attente suspend l’action concernée. <code>WORKFLOW.md</code> décrit le socle, <code>PROJECT.md</code> le projet et <code>poste.local.json</code> les outils du poste.</li>
-          <li>Avant une mise à jour, sauvegarder le skill hors des dossiers de découverte et de purge. Vérifier l’unicité de l’installation sur chaque hôte. Suivre <code>SKILL.md</code> et faire reformuler une règle locale après installation ou réinstallation.</li>
-        </ol>
-        <h2>Retrouver le travail</h2>
-        <ul>
-          <li><code>$dev point</code> donne l’avancement, les blocages et l’action attendue. <code>$dev tableau</code> ouvre la vue locale.</li>
-          <li>Avant un suivi, un ménage ou une action Linear, vérifier le rattachement du chat ou son lien de campagne dans le registre.</li>
-          <li>Hors campagne, <code>decision hors-campagne</code> consigne le choix dans le journal privé. <code>pilote.mjs contexte &lt;campagne&gt;</code> retrouve le mandat et l’état d’une campagne.</li>
-          <li><code>$dev clear</code> prépare une fiche de reprise. Vérifier le remplaçant, transférer le suivi, puis archiver le chat précédent. Un seul chat poursuit le travail. Avec <code>--prive</code> au lancement, le remplaçant conserve le suivi sous libellés neutres.</li>
-        </ul>
-      </div>
-      <footer><span>AIDE, ACCUEIL, installation et suivi</span><span>1 / 2</span></footer>
-    </section>
-    <section class="sheet" aria-labelledby="recette">
-      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.4.0</span></header>
-      <div class="content">
-        <h1 id="recette">Du mandat à la recette</h1>
-        <h2>Cadrer le résultat</h2>
-        <p>Pour un export CSV, décider si le fichier doit reprendre les filtres à l’écran. Inscrire le scénario de vérification, la cible et les actes couverts par le GO. Une fusion qui déclenche une livraison engage aussi la cible de livraison.</p>
-        <h2>Décisions et rappels</h2>
-        <p>Chaque rappel doit se comprendre sans relire le chat. Résumez le contexte et, si utile, les décisions déjà prises. Présentez toutes les options encore ouvertes et leurs effets concrets. Gardez les mêmes numéros pour les décisions et les options. Justifiez votre recommandation. Demandez à part le GO pour un périmètre précis. Donnez les détails techniques en dernier.</p>
-        <aside class="reminder" aria-label="Exemple de rappel et de réponse">
-          <p><strong>Décision 2 · Faut-il appliquer les filtres à l’export&nbsp;?</strong> Vous avez choisi le format CSV. Le filtre « En attente » affiche 12 commandes sur 80.</p>
-          <p><strong>2A</strong> · Respecter les filtres pour exporter les 12 commandes affichées.<br>
-          <strong>2B</strong> · Ignorer les filtres pour exporter les 80 commandes.</p>
-          <p><strong>Je recommande 2A</strong> pour éviter d’inclure les 68 commandes hors de votre sélection.</p>
-          <p><strong>GO demandé</strong> · Développer et tester l’export en local, sans fusion ni livraison.</p>
-          <p><strong>Réponse courte</strong> · « 2A. GO pour développer et tester en local. »</p>
+        <aside>
+          <p><strong>Pour un chat libre</strong>, dites à ACCUEIL «&nbsp;Ouvre un chat libre pour relire ce brouillon.&nbsp;» Vous recevez le lien après démarrage. Même rattaché à un projet, ce chat reste hors du suivi du pilote.</p>
         </aside>
-        <h2>UI · Hairline à la demande</h2>
-        <p>Pour expliquer une interface par une figure interactive, CADRE précise ce que le lecteur doit comprendre. PROTO essaie le catalogue Hairline, utilise <code>hairline-create</code> pour une figure originale ou <code>hairline-adopt</code> pour adapter un SVG fourni.</p>
-        <p>Si la figure est retenue, DEV intègre <code>@lucasmarkes/hairline</code> en React ou via le DOM. En recette, vérifier les couleurs du projet, l’usage au clavier et au tactile, ainsi que la réduction des animations.</p>
-        <h2>Suivre les dépendances</h2>
-        <p>Composer la campagne en brouillon. Une fois le mandat validé, le chat responsable suit les issues et avance sur celles qui sont prêtes. Si une décision manque, indiquer qui peut agir, ce qui attend et ce qui peut continuer.</p>
-        <h2>Déléguer au bon poste</h2>
-        <p>Vérifier les outils du chat. Un code, un CAPTCHA ou un choix à l’écran demande un chat interactif. Pour un agent de la passerelle, <code>--delai</code> fixe sa durée en secondes et <code>--attendre</code> borne l’attente du demandeur. Après interruption, lire le retour et les preuves conservées.</p>
-        <h2>Vérifier et livrer</h2>
-        <p>Ouvrir le CSV et comparer son contenu aux lignes attendues. Relever la révision, l’environnement et le résultat. Appliquer la politique de l’équipe pour la fusion, la livraison et le contrôle de la version servie.</p>
+
+        <h2>Préparer et lancer le travail</h2>
+        <dl>
+          <div>
+            <dt><code>$dev cadrage export CSV</code></dt>
+            <dd>Définir avec CADRE le résultat attendu, les critères de réussite, les dépendances et les actions à autoriser.</dd>
+          </div>
+          <div>
+            <dt><code>$dev cadrage-court &lt;ID&gt;</code><br><code>$dev issue &lt;ID&gt;</code></dt>
+            <dd>La première commande prépare ou précise une issue. La seconde confie sa réalisation à DEV.</dd>
+          </div>
+          <div>
+            <dt><code>$dev campagne composer &lt;nom&gt; &lt;projet&gt; &lt;MS|ID…&gt;</code></dt>
+            <dd>Composer un brouillon avec les jalons (MS) ou les issues (ID) et repérer leurs dépendances.</dd>
+          </div>
+          <div>
+            <dt><code>$dev campagne lancer &lt;nom&gt; auto</code></dt>
+            <dd>Après le GO, ouvrir ou retrouver AUTO pour la campagne. Remplacer <code>auto</code> par <code>supervise</code> pour travailler avec SUP.</dd>
+          </div>
+          <div>
+            <dt><code>$dev prototype &lt;sujet&gt;</code><br><code>$dev test &lt;projet&gt;</code></dt>
+            <dd>Prototyper un écran (figure Hairline si utile) ou tester le parcours convenu sur le projet.</dd>
+          </div>
+        </dl>
+
+        <h2>Retrouver le travail</h2>
+        <dl>
+          <div>
+            <dt><code>$dev point</code><br><code>$dev tableau</code></dt>
+            <dd>Lire le rapport complet du pilote, avec les blocages et la ligne d’état, ou ouvrir le tableau de bord local.</dd>
+          </div>
+          <div>
+            <dt><code>$dev clear</code></dt>
+            <dd>Alléger le chat courant en conservant son rôle et son historique. Voir la reprise en page 2.</dd>
+          </div>
+        </dl>
+        <p>Avant un suivi, un ménage ou une action Linear, vérifier le rattachement du chat dans le registre.<br>Retrouver le mandat et l’état avec <code>pilote.mjs contexte &lt;campagne&gt;</code>.<br>Hors campagne, consigner le choix avec <code>pilote.mjs decision hors-campagne &lt;réf&gt; "&lt;décision&gt;"</code>.</p>
+
+        <p>Pour un agent de la passerelle, <code>--delai</code> fixe la durée d’exécution en secondes et <code>--attendre</code> limite l’attente du demandeur. Si elle expire, consulter <code>poste resultat &lt;tâche&gt;</code> avant toute relance.</p>
+
+        <h2>Installer le workflow dans son équipe</h2>
+        <p>Suivre le <code>README.md</code>. Conserver le profil privé <code>ORGANISATION.md</code> ou le créer après validation, sans secret. Voir <code>WORKFLOW.md</code> pour le socle, <code>PROJECT.md</code> pour le projet et <code>poste.local.json</code> pour le poste.</p>
+        <p>Avant une mise à jour, sauvegarder le skill hors des dossiers de découverte et de purge. Vérifier ensuite qu’une seule installation est active par hôte et faire reformuler une règle locale.</p>
       </div>
-      <footer><span>Décisions et conduite du travail</span><span>2 / 2</span></footer>
+      <footer><span>Commandes et installation</span><strong>1 / 2</strong></footer>
+    </section>
+
+    <section class="sheet" aria-labelledby="reprise">
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.5.0</span></header>
+      <div class="content">
+        <h1 id="reprise">Décider et reprendre le travail</h1>
+        <p class="lead">Un seul CADRE principal suit le projet et présente un choix à la fois. AUTO coordonne la campagne et poursuit les travaux indépendants dans les limites du mandat.</p>
+
+        <h2>Adapter le cadrage au risque</h2>
+        <p>Pour une correction simple, un échange peut suffire. Même pour une seule issue, CADRE peut faire étudier les filtres et les droits d’accès en parallèle. Il réunit les conclusions des spécialistes, rappelle les acquis et annonce la prochaine étape.</p>
+
+        <h2>Répondre à partir du dernier message</h2>
+        <p>Chaque rappel garde les mêmes repères et reprend toutes les options ouvertes, leurs effets et le conseil motivé. Le GO précise les actions et la cible. Les détails techniques viennent en dernier.</p>
+        <aside class="choice" aria-labelledby="choix">
+          <p class="count">Exemple de reprise · 1 décision et 1 validation en attente</p>
+          <h2 id="choix">2. Faut-il appliquer les filtres à l’export&nbsp;?</h2>
+          <p>Vous avez choisi le CSV (1A). Le filtre «&nbsp;En attente&nbsp;» affiche 12 commandes sur 80. Le contenu du fichier reste à définir. La préparation des données de test peut continuer.</p>
+          <p><strong>2A · Appliquer les filtres.</strong> Le fichier contient les 12 commandes visibles.<br>
+          <strong>2B · Ignorer les filtres.</strong> Le fichier contient les 80 commandes, même celles que vous avez masquées.</p>
+          <p><strong>Je recommande 2A</strong> pour éviter d’inclure les 68 commandes hors de votre sélection.</p>
+          <p><strong>GO demandé</strong> pour développer et tester cet export en local, sans fusion ni livraison.</p>
+          <p class="answer"><strong>Réponse courte</strong> · «&nbsp;2A. GO pour développer et tester en local.&nbsp;»</p>
+        </aside>
+        <p><strong>Un choix seul ne vaut pas GO.</strong> CADRE signale toute contradiction avant d’agir. Si vous confirmez le changement, il conserve l’historique et réexamine uniquement les travaux concernés.</p>
+
+        <h2>Transmettre une mission et vérifier son résultat</h2>
+        <p>Le pilote transmet la demande au bon chat en gardant son identifiant et ses limites. Le responsable accuse réception. Le demandeur vérifie le résultat et confirme son intégration avant la clôture.</p>
+        <p>Pour 2A, comparer les 12 commandes du CSV à celles affichées. Noter la révision, la cible et le résultat. Si une fusion déclenche une livraison, le GO doit couvrir les deux. Vérifier ensuite la version servie.</p>
+
+        <h2>Reprendre sans lancer deux fois la mission</h2>
+        <p>Avant d’agir, vérifier dans le registre du pilote le responsable, les dépendances et les révisions. La fiche de reprise précise l’objectif, le mandat, les décisions utiles, les fichiers modifiés, les essais et les preuves. Elle indique la dernière action vérifiée et la suivante.</p>
+        <p><strong>Un silence ne prouve pas l’arrêt.</strong> Ne jamais relancer une mission tant que l’ancien agent peut agir. Seuls les agents d’exécution peuvent être remplacés automatiquement.</p>
+        <p>Si la mesure du contexte est fiable, consolider les acquis à 50&nbsp;%, préparer la fiche à 70&nbsp;% et organiser la reprise au prochain point stable dès 85&nbsp;%. Sinon, suivre les jalons sans annoncer de pourcentage.</p>
+        <p>Dans un chat interactif, vous décidez quand lancer <code>$dev clear</code>. Vérifier la réception de la fiche, transférer le suivi à un seul remplaçant, puis archiver le chat précédent. Avec <code>--prive</code>, le suivi conserve des libellés neutres.</p>
+      </div>
+      <footer><span>Cadrage, décisions et reprise</span><strong>2 / 2</strong></footer>
     </section>
   </main>
 </body>

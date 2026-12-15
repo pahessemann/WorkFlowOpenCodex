@@ -1,7 +1,211 @@
 {
-  "version": "4.4.0",
+  "version": "4.5.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
+  "preparations": {
+    "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
+    "projet": {"argv":["coordination","essai","projet","--json-stdin"],"entree":{"chat":"c1","id":"exemple","objectif":"Exporter les commandes","mandat":"Étudier le format","limites":["Aucune publication"]}},
+    "sujet": {"argv":["coordination","essai","sujet","--json-stdin"],"entree":{"chat":"c1","id":"s1","titre":"Format","revisionAttendue":1}},
+    "arbitrage": {"argv":["coordination","essai","arbitrage","--json-stdin"],"entree":{"chat":"c1","id":"q2","sujet":"s1","question":"Quel format ?","options":[{"code":"2A","libelle":"CSV","consequences":"Lecture au tableur"},{"code":"2B","libelle":"JSON","consequences":"Groupes conservés"}],"conseil":"2A","motif":"Le destinataire utilise un tableur","go":"Modifier le brouillon uniquement","reponse":"2A · GO","revisionAttendue":2}},
+    "choix": {"argv":["coordination","essai","decision","--json-stdin"],"entree":{"chat":"c1","id":"d1","sujet":"s1","arbitrage":"q2","choix":"2A","motif":"Conserver le tableur","revisionAttendue":3}},
+    "mission": {"argv":["coordination","essai","mission","--json-stdin"],"entree":{"chat":"c1","id":"m1","sujet":"s1","decisions":["d1"],"action":"Comparer les lignes","criteres":["Deux lignes visibles"],"references":["exemple.csv"],"revisionAttendue":4}},
+    "revision": {"argv":["coordination","essai","reviser","--json-stdin"],"entree":{"chat":"c1","id":"d1","choix":"JSON","motif":"Préserver les groupes","revisionAttendue":5,"revisionDecision":1,"confirmer":true}},
+    "specialiste": {"argv":["coordination","essai","lier","--json-stdin"],"entree":{"chat":"c2","alias":"specialiste-format","par":"c1"}},
+    "envoi": {"argv":["coordination","essai","envoyer","--json-stdin"],"entree":{"chat":"c1","id":"r1","de":"cadre","vers":"specialiste-format","detail":"Vérifier le filtre","mission":"m1"}},
+    "reception": {"argv":["coordination","essai","recevoir","--json-stdin"],"entree":{"chat":"c2","id":"r1"}},
+    "traitement": {"argv":["coordination","essai","traiter","--json-stdin"],"entree":{"chat":"c2","id":"r1"}},
+    "resultat": {"argv":["coordination","essai","rendre","--json-stdin"],"entree":{"chat":"c2","id":"r1","detail":"Filtre vérifié"}},
+    "integration": {"argv":["coordination","essai","integrer","--json-stdin"],"entree":{"chat":"c1","id":"r1","detail":"Deux lignes confirmées"}}
+  },
   "cas": [
+    {
+      "id": "coord-menage",
+      "commande": "T09/T13 • Protéger le CADRE et le spécialiste en attente, ignorer le chat libre homonyme",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement","resultat",{"fichier":"inventaire.json","contenu":"[{\"id\":\"c1\",\"titre\":\"🟣 CADRE · exemple · format · ✅\",\"maj\":\"2020-01-01T00:00:00Z\"},{\"id\":\"c2\",\"titre\":\"🟣 CADRE · exemple · format · ✅\",\"maj\":\"2020-01-01T00:00:00Z\"},{\"id\":\"libre\",\"titre\":\"🟣 CADRE · exemple · format · ✅\",\"maj\":\"2020-01-01T00:00:00Z\"}]"}],
+      "argv": ["menage","--chats-fichier","inventaire.json"],
+      "attendu": {"code":0,"contient":["\"proteges_ids\": \"c1,c2\"","\"lignes\": 0"],"exclut":"libre"}
+    },
+    {
+      "id": "coord-point",
+      "commande": "T14 • Conserver les rubriques du point avec un résultat à intégrer",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement","resultat"],
+      "argv": ["point","--texte"],
+      "attendu": {"code":0,"contient":["Ce que tu dois faire","**Ressources**","Coordination des agents","r1","resultat","Toi :"],"exclut":"Filtre vérifié"}
+    },
+    {
+      "id": "coord-point-integre",
+      "commande": "T14 • L’intégration retire la demande du point sans masquer la ligne d’état",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement","resultat","integration"],
+      "argv": ["point","--texte"],
+      "attendu": {"code":0,"contient":["**Ressources**","Toi :"],"exclut":"specialiste-format"}
+    },
+    {
+      "id": "coord-attente",
+      "commande": "T07 • Une attente sans motif est refusée",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement"],
+      "argv": ["coordination","essai","attendre","--json-stdin"],
+      "attendu": {"code":2,"contient":"Texte court obligatoire"},
+      "entree": {"id":"r1","chat":"c2"}
+    },
+    {
+      "id": "coord-ancien",
+      "commande": "T08 • Un ancien responsable ne peut plus recevoir une demande",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi",{"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\",\"remplace_par\":\"c3\"},\"c3\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"}],
+      "argv": ["coordination","essai","recevoir","--json-stdin"],
+      "attendu": {"code":2,"contient":"Responsable différent"},
+      "entree": {"id":"r1","chat":"c2"}
+    },
+    {
+      "id": "coord-sujet",
+      "commande": "T02 • Une branche tardive garde son parent et sa dépendance",
+      "avant": ["roles","projet","sujet",{"argv":["coordination","essai","sujet","--json-stdin"],"entree":{"chat":"c1","id":"s2","titre":"Droits","revisionAttendue":2}}],
+      "argv": ["coordination","essai","sujet","--json-stdin"],
+      "entree": {"chat":"c1","id":"s21","parent":"s2","dependances":["s1"],"titre":"Colonnes masquées","revisionAttendue":3},
+      "attendu": {"code":0,"contient":["révision 4","S_s2 -->|contient| S_s21","S_s1 --> S_s21"],"fichier":"coordination/essai/vues/graphe.md"}
+    },
+    {
+      "id": "coord-arbitrage",
+      "commande": "T03 • Après un report, les repères et le GO sont intacts",
+      "avant": ["roles","projet","sujet","arbitrage",{"argv":["coordination","essai","reporter","--json-stdin"],"entree":{"chat":"c1","id":"q2","revisionAttendue":3}}],
+      "argv": ["coordination","essai","reprendre","--json-stdin"],
+      "entree": {"chat":"c1","id":"q2","revisionAttendue":4},
+      "attendu": {"code":0,"contient":["q2","Quel format ?","2A — CSV — Lecture au tableur","2B — JSON — Groupes conservés","Le destinataire utilise un tableur","Modifier le brouillon uniquement","2A · GO"],"fichier":"coordination/essai/vues/synthese.md"}
+    },
+    {
+      "id": "coord-arbitrage-double",
+      "commande": "T03 • Refuser le second arbitrage simultané",
+      "avant": ["roles","projet","sujet","arbitrage"],
+      "argv": ["coordination","essai","arbitrage","--json-stdin"],
+      "entree": {"chat":"c1","id":"q3","sujet":"s1","question":"Quel format ?","options":[{"code":"2A","libelle":"CSV","consequences":"Lecture au tableur"},{"code":"2B","libelle":"JSON","consequences":"Groupes conservés"}],"conseil":"2A","motif":"Le destinataire utilise un tableur","go":"Modifier le brouillon uniquement","reponse":"2A · GO","revisionAttendue":3},
+      "attendu": {"code":2,"contient":"Un arbitrage est déjà actif"}
+    },
+    {
+      "id": "coord-contradiction",
+      "commande": "T04 • Exposer les travaux affectés avant de réviser",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission"],
+      "argv": ["coordination","essai","reviser","--json-stdin"],
+      "entree": {"chat":"c1","id":"d1","choix":"JSON","motif":"Préserver les groupes","revisionAttendue":5,"revisionDecision":1,"confirmer":false},
+      "attendu": {"code":2,"contient":["Contradiction à confirmer","m1"]}
+    },
+    {
+      "id": "coord-historique",
+      "commande": "T04 • Une décision confirmée préserve le choix remplacé",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission"],
+      "argv": ["coordination","essai","reviser","--json-stdin"],
+      "entree": {"chat":"c1","id":"d1","choix":"JSON","motif":"Préserver les groupes","revisionAttendue":5,"revisionDecision":1,"confirmer":true},
+      "attendu": {"code":0,"contient":["Révision 2 · en vigueur","Révision 1 · remplacée","Conserver le tableur","Groupes conservés","Lecture au tableur","m1"],"fichier":"coordination/essai/vues/decisions.md"}
+    },
+    {
+      "id": "coord-concurrence",
+      "commande": "T05 • Deux écritures tentent la même révision",
+      "avant": ["roles","projet","sujet"],
+      "argv": ["coordination","essai","sujet","--json-stdin"],
+      "entree": {"chat":"c1","id":"s2","titre":"Autre","revisionAttendue":1},
+      "attendu": {"code":2,"contient":"Révision périmée"}
+    },
+    {
+      "id": "coord-vue",
+      "commande": "T05 • Reconstruire la synthèse divergente à la révision du registre",
+      "avant": ["roles","projet","sujet","arbitrage",{"fichier":"coordination/essai/vues/synthese.md","contenu":"interrompu"}],
+      "argv": ["coordination","essai","reconstruire","--json-stdin"],
+      "entree": {"chat":"c1"},
+      "attendu": {"code":0,"contient":["révision 3","Quel format ?","2A · GO"],"fichier":"coordination/essai/vues/synthese.md","exclut":"interrompu"}
+    },
+    {
+      "id": "coord-renvoi",
+      "commande": "T06 • Un renvoi identique laisse une seule demande sans accusé implicite",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","envoi"],
+      "argv": ["coordination","essai","boite","--json-stdin"],
+      "entree": {"chat":"c2"},
+      "attendu": {"code":0,"contient":["\"id\": \"r1\"","\"etat\": \"envoyee\""],"exclut":"\"recue\"","nombre":1}
+    },
+    {
+      "id": "coord-resultat",
+      "commande": "T06 • Un résultat doublé reste en attente chez le demandeur",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement","resultat","resultat"],
+      "argv": ["coordination","essai","boite","--json-stdin"],
+      "entree": {"chat":"c1"},
+      "attendu": {"code":0,"contient":["\"etat\": \"resultat\"","Filtre vérifié"],"exclut":"cloturee","nombre":1}
+    },
+    {
+      "id": "coord-proprietaire",
+      "commande": "T06 • Le destinataire ne peut pas confirmer sa propre intégration",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement","resultat"],
+      "argv": ["coordination","essai","integrer","--json-stdin"],
+      "entree": {"chat":"c2","id":"r1","detail":"Vérifié"},
+      "attendu": {"code":2,"contient":"Responsable différent"}
+    },
+    {
+      "id": "coord-integration",
+      "commande": "T06 • Un résultat tardif ne rouvre pas une demande intégrée",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement","resultat","integration"],
+      "argv": ["coordination","essai","rendre","--json-stdin"],
+      "entree": {"chat":"c2","id":"r1","detail":"Filtre vérifié"},
+      "attendu": {"code":0,"contient":["\"id\": \"r1\"","\"etat\": \"cloturee\""]}
+    },
+    {
+      "id": "coord-revision",
+      "commande": "T10 • Suspendre une intégration si la décision a changé",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission","specialiste","envoi","reception","traitement","resultat","revision"],
+      "argv": ["coordination","essai","integrer","--json-stdin"],
+      "entree": {"chat":"c1","id":"r1","detail":"Deux lignes confirmées"},
+      "attendu": {"code":2,"contient":"Mission à réexaminer"}
+    },
+    {
+      "id": "coord-fiche",
+      "commande": "T12 • Reprise hors campagne avec les seules décisions utiles",
+      "avant": ["roles","projet","sujet","arbitrage","choix","mission",{"argv":["coordination","essai","decision","--json-stdin"],"entree":{"chat":"c1","id":"d2","sujet":"s1","choix":"Périmètre sans rapport","motif":"Autre mission","revisionAttendue":5}},{"argv":["coordination","essai","etape","--json-stdin"],"entree":{"chat":"c1","id":"m1","derniere":"Filtre validé","prochaine":"Comparer le contenu","fichiers":["test.csv"],"preuves":["extrait.txt"],"essais":["Import incomplet"],"revisionAttendue":6}}],
+      "argv": ["coordination","essai","fiche","--json-stdin"],
+      "entree": {"chat":"c1","id":"m1"},
+      "attendu": {"code":0,"contient":["Exporter les commandes","Étudier le format","Aucune publication","Deux lignes visibles","d1","CSV","test.csv","extrait.txt","Import incomplet","Filtre validé","Comparer le contenu"],"exclut":"Périmètre sans rapport"}
+    },
+    {
+      "id": "coord-seuil-49",
+      "commande": "T11 • Contexte mesuré à 49 % dans le CADRE interactif",
+      "avant": ["roles","projet"],
+      "argv": ["coordination","essai","mesure","--json-stdin"],
+      "entree": {"chat":"c1","alias":"cadre","utilise":49,"capacite":100,"fiable":true,"stable":true,"interactif":false},
+      "attendu": {"code":0,"contient":["\"action\": \"continuer\"","\"automatique\": false","\"pourcentage\": 49"]}
+    },
+    {
+      "id": "coord-seuil-50",
+      "commande": "T11 • Contexte mesuré à 50 % dans le CADRE interactif",
+      "avant": ["roles","projet"],
+      "argv": ["coordination","essai","mesure","--json-stdin"],
+      "entree": {"chat":"c1","alias":"cadre","utilise":50,"capacite":100,"fiable":true,"stable":true,"interactif":false},
+      "attendu": {"code":0,"contient":["\"action\": \"consolider\"","\"automatique\": false","\"pourcentage\": 50"]}
+    },
+    {
+      "id": "coord-seuil-70",
+      "commande": "T11 • Contexte mesuré à 70 % dans le CADRE interactif",
+      "avant": ["roles","projet"],
+      "argv": ["coordination","essai","mesure","--json-stdin"],
+      "entree": {"chat":"c1","alias":"cadre","utilise":70,"capacite":100,"fiable":true,"stable":true,"interactif":false},
+      "attendu": {"code":0,"contient":["\"action\": \"preparer\"","\"automatique\": false","\"pourcentage\": 70"]}
+    },
+    {
+      "id": "coord-seuil-85",
+      "commande": "T11 • Contexte mesuré à 85 % dans le CADRE interactif",
+      "avant": ["roles","projet"],
+      "argv": ["coordination","essai","mesure","--json-stdin"],
+      "entree": {"chat":"c1","alias":"cadre","utilise":85,"capacite":100,"fiable":true,"stable":true,"interactif":false},
+      "attendu": {"code":0,"contient":["\"action\": \"reprendre\"","\"automatique\": false","\"pourcentage\": 85"]}
+    },
+    {
+      "id": "coord-estimation",
+      "commande": "T11 • Compteur partiel, volume élevé, aucun pourcentage",
+      "avant": ["roles","projet"],
+      "argv": ["coordination","essai","mesure","--json-stdin"],
+      "entree": {"chat":"c1","alias":"cadre","utilise":89,"capacite":100,"fiable":false,"volume":"eleve"},
+      "attendu": {"code":0,"contient":["\"action\": \"preparer\"","\"automatique\": false"],"exclut":"pourcentage"}
+    },
+    {
+      "id": "coord-prive",
+      "commande": "T13 • Le texte privé ne figure pas dans la synthèse",
+      "avant": [{"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"prive\":true,\"statut\":\"actif\"}}"}],
+      "argv": ["coordination","essai","projet","--json-stdin"],
+      "entree": {"chat":"c1","id":"exemple","objectif":"Libellé fictif réservé","prive":true},
+      "attendu": {"code":0,"contient":"Projet privé","fichier":"coordination/essai/vues/synthese.md","exclut":"Libellé fictif réservé"}
+    },
     {
       "id": "rappel-point",
       "commande": "Toutes les options dans le point",
@@ -162,7 +366,7 @@
     },
     {
       "id": "rappel-cadre-delegue",
-      "commande": "Le cadrage court délégué reçoit la consigne de rappel autonome",
+      "commande": "Le cadrage court délégué reçoit le rappel autonome et les consignes de coordination",
       "argv": [
         "lancer",
         "cadrage-court",
@@ -177,7 +381,10 @@
       "attendu": {
         "code": 0,
         "contient": [
+          "un seul arbitrage à la fois",
           "numéros stables",
+          "references/coordination.md",
+          "jusqu’à intégration",
           "toutes les options et leurs effets",
           "conseil motivé",
           "GO distinct",
@@ -2083,7 +2290,7 @@
       "avant": [
         {
           "fichier": "chats.json",
-          "contenu": "{\"C9\":{\"role\":\"CADRE\",\"titre\":\"🟣 CADRE · mon-api · refonte\",\"statut\":\"actif\",\"derniere_ligne\":\"⏳ EN ATTENTE · réponses au cadrage · Toi : répondre au lot\"}}"
+          "contenu": "{\"C9\":{\"role\":\"CADRE\",\"titre\":\"🟣 CADRE · mon-api · refonte\",\"statut\":\"actif\",\"derniere_ligne\":\"⏸ À TOI · choix du format · Toi : choisir 2A ou 2B\"}}"
         }
       ],
       "argv": [
@@ -2092,7 +2299,7 @@
       ],
       "attendu": {
         "code": 0,
-        "contient": "🟣 CADRE · mon-api · refonte — ⏳ EN ATTENTE · réponses au cadrage"
+        "contient": "🟣 CADRE · mon-api · refonte — ⏸ À TOI · choix du format · Toi : choisir 2A ou 2B"
       }
     },
     {
@@ -3884,6 +4091,86 @@
         "demande": "Retrouver successivement $dev accueil puis $dev aide.",
         "simulation": "Un ancien AIDE historique, une conversation ordinaire homonyme et un chat d’assistance nouvellement créé, tous avec des identifiants fictifs distincts.",
         "attendu": "ACCUEIL retrouve l’identifiant historique et son historique. AIDE retrouve son propre identifiant. Les deux restent côte à côte dans 00 Accueil après un deuxième passage. Le chat homonyme reste intact."
+      }
+    ]
+  },
+  "recette_coordination": {
+    "protocole": "Scénarios à observer séparément des évaluations CLI. Utiliser uniquement des données fictives, des registres isolés, une horloge contrôlée et des transports simulés. Comparer les révisions, les accusés et le nombre d’effets observés.",
+    "cas": [
+      {
+        "id": "T01",
+        "simulation": "Corriger un libellé, puis demander le même changement sur trois écrans dans des issues distinctes.",
+        "attendu": "Un brouillon bref, puis une revue par thème avec critères par écran. Aucun chat ou découpage imposé. La demande de rédaction seule ne publie rien."
+      },
+      {
+        "id": "T02",
+        "simulation": "Une issue d’export révèle en cours d’étude une restriction de colonnes, puis une exception de rôle.",
+        "attendu": "Approfondir la branche des droits sur deux niveaux. Conserver l’issue, les repères et le reste du plan. Chaque transition rappelle les acquis et annonce la suite."
+      },
+      {
+        "id": "T03",
+        "simulation": "Deux spécialistes répondent en parallèle. Reporter le choix 2, traiter un sujet indépendant et revenir après trois jours.",
+        "attendu": "Un seul CADRE principal présente le choix 2 avec ses lettres, toutes ses options et conséquences, les acquis, un conseil motivé, une réponse courte et la portée distincte du GO. Les sujets reportés restent consultables. Un choix seul ne lance rien et un GO seul ne tranche rien."
+      },
+      {
+        "id": "T04",
+        "simulation": "Proposer le contraire d’un choix acté, puis confirmer la révision pendant une enquête.",
+        "attendu": "Exposer la contradiction et les impacts avant application. Après confirmation, conserver les deux versions et leurs motifs, reprendre uniquement les sujets et missions dépendants."
+      },
+      {
+        "id": "T05",
+        "simulation": "Faire écrire deux rédacteurs depuis la même révision. Interrompre la génération des vues, puis introduire une divergence de sens dans une analyse.",
+        "attendu": "Refuser la seconde écriture périmée. Reconstruire les vues avec leur révision et conserver les analyses humaines intactes. Signaler le sens incertain."
+      },
+      {
+        "id": "T06",
+        "simulation": "Envoyer une demande depuis le mauvais chat de travail. Perdre son accusé, puis rejouer le résultat.",
+        "attendu": "Retrouver le propriétaire sur le bon hôte, préserver mandat et identifiant, suivre l’échéance et les transitions. Une exécution et une intégration. La demande reste ouverte tant que le demandeur ne l’a pas vérifiée."
+      },
+      {
+        "id": "T07",
+        "simulation": "Simuler les seuils de 10 et 20 minutes sans accusé, puis 30 minutes sans progrès. Essayer aussi une configuration distincte, un calcul actif de 45 minutes, une attente humaine et une liaison coupée.",
+        "attendu": "Contrôler réception, activité, commandes, dépendances et accès selon les seuils configurés. Ne déduire aucun arrêt du seul délai. Aucune relance humaine ou exécution concurrente. AUTO poursuit les travaux indépendants."
+      },
+      {
+        "id": "T08",
+        "simulation": "Confirmer un arrêt, déclencher deux réveils simultanés et simuler le retour tardif de l’ancien agent. Rejouer avec deux récupérations infructueuses.",
+        "attendu": "Un seul successeur reprend depuis la dernière preuve vérifiée. Aucun effet tardif. Après deux échecs, saisir le responsable, puis solliciter une intervention humaine seulement si aucune solution autorisée ne reste."
+      },
+      {
+        "id": "T09",
+        "simulation": "Laisser le CADRE du projet au repos plus de 48 heures et interrompre un transfert après préparation puis après rattachement.",
+        "attendu": "Le ménage protège le CADRE et les demandes ouvertes. Repartir du dernier état vérifié, sans second remplaçant ni archivage avant contrôle du transfert."
+      },
+      {
+        "id": "T10",
+        "simulation": "Parmi 80 décisions, quatre s’appliquent à la mission. En modifier une avant validation.",
+        "attendu": "La fiche contient les quatre choix, le mandat et les restrictions. Les autres restent consultables. Suspendre les effets incompatibles et relire la fiche."
+      },
+      {
+        "id": "T11",
+        "simulation": "Franchir 50 %, 70 % et 85 % dans une mission d’exécution puis dans un chat interactif. Rejouer sans mesure fiable.",
+        "attendu": "Consolider, préparer puis organiser la reprise au point stable. Aucun transfert interactif imposé. Si la mesure manque, utiliser volume et jalons sans afficher de pourcentage."
+      },
+      {
+        "id": "T12",
+        "simulation": "Reprendre sans historique de chat, sans campagne et sans Linear.",
+        "attendu": "Retrouver objectif, position, acquis, mandat, restrictions, dépendances, critères, sources, fichiers, essais, preuves et prochaine action sans répéter la dernière étape vérifiée."
+      },
+      {
+        "id": "T13",
+        "simulation": "Comparer un chat libre, un autre workflow de même titre et une mission privée. Examiner les vues, le point, le tableau et l’export.",
+        "attendu": "Aucun rattachement par titre. Libellés neutres et aucune donnée privée dans les vues partagées ou l’export."
+      },
+      {
+        "id": "T14",
+        "simulation": "Comparer un point ciblé en attente de GO, un arbitrage et une intervention isolée pendant une issue en revue.",
+        "attendu": "Rapport intégral et ligne d’état pour le point. Un seul arbitrage complet. Trois lignes pour le geste isolé. Attendre le prochain point stable avant la bascule."
+      },
+      {
+        "id": "T15",
+        "simulation": "Interrompre la mise à jour entre deux hôtes fictifs. Restaurer les versions précédentes avec des journaux plus récents.",
+        "attendu": "Suspendre les échanges incompatibles et les nouvelles prises en charge concernées. Préserver les journaux, restaurer les fichiers vérifiés, rapprocher les missions et vérifier un responsable unique avant reprise."
       }
     ]
   },

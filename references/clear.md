@@ -2,6 +2,10 @@
 
 La commande s’exécute dans le chat à transférer. Le registre conserve le rôle, la campagne et l’identité du chat responsable. Garder l’historique accessible.
 
+Consulter [coordination.md](coordination.md) et les [règles de reprise](../WORKFLOW.md#reprendre-un-chat). Relever les identifiants de sujet, mission et demandes ouvertes avec leurs états et révisions. Compléter la fiche avec les fichiers modifiés, les essais infructueux, la dernière action vérifiée et la prochaine action. Une conversation interactive reste sous le contrôle de son utilisateur. Le renouvellement automatique est réservé aux agents d’exécution admissibles au point stable.
+
+Avant rattachement, vérifier que l’ancien agent n’exécute plus de travail et qu’aucune commande ne peut encore produire d’effet concurrent. Après rattachement, contrôler les liens du CADRE de projet, de l’orchestrateur et des missions concernées. Reprendre le transfert au dernier état vérifié sans recréer de successeur. Ne jamais archiver sur la seule foi d’un délai.
+
 1. Relever l’identifiant réel du chat, son hôte, son rôle, le projet, le titre, le modèle, le dossier et le répertoire de travail. Comparer ces informations au registre du pilote. En cas d’ambiguïté, garder le chat courant et préciser quelle identité reste à vérifier.
 2. Transmettre dans la fiche les choix actés et, pour chaque décision ouverte, le numéro, les options exactes, leurs effets, le conseil motivé et la portée du GO restant. À la prochaine demande, appliquer [Décisions et rappels](../WORKFLOW.md#décisions-et-rappels). Préparer une fiche compacte avec le mandat, les décisions, le résultat acquis, les preuves, le blocage éventuel et la prochaine action. Transmettre uniquement les informations autorisées. Le nouveau chat attend la confirmation du transfert.
 3. Sur l’hôte équipé de l’app-server, utiliser `pilote.mjs clear creer <ancien> --fiche-stdin`. Sur le poste, créer le remplaçant avec l’application, vérifier que la fiche lui est parvenue puis jouer `pilote.mjs clear preparer <ancien> <nouveau>`.

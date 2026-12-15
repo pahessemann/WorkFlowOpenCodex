@@ -29,13 +29,14 @@ commentaire Linear, ni note Obsidian, ni commande `pilote.mjs` qui modifie l'ét
 ## Relais par le lanceur
 
 Quand la discussion débouche sur une action **et qu’elle est autorisée selon `ORGANISATION.md`** (« lance-le », « cadre ça », une commande `$dev`), le chat la
-confie au lanceur avec une fiche de 15 lignes au plus (demande mot pour mot, ce qui a été établi, issues et fichiers cités) :
-`node <pilote> lancer <commande> [arguments] --depuis-role PROJET --projet <projet> --nouveau --fiche-stdin`.
+confie au [lanceur](lanceur.md) avec une fiche ciblée (demande exacte, acquis, limites, repères et références). Retrouver le responsable existant via la [coordination](coordination.md).
+
+`node <pilote> lancer <commande> [arguments] --depuis-role PROJET --projet <projet> --fiche-stdin`.
 
 | Besoin | Commande relayée |
 |---|---|
 | Décider, découper, écrire des issues | `cadrage <sujet>` |
-| Issue à ajouter à une campagne en cours | `cadrage <sujet>` : le cadreur l'inscrit (`campagne ajouter`) |
+| Issue à ajouter à une campagne en cours | `cadrage <sujet>` : le cadreur vérifie le mandat avant `campagne ajouter` |
 | Maquette ou prototype | `prototype <sujet>` |
 | Changer le workflow lui-même | `evolution <sujet>` (vers 🏛 ARCHI) |
 
@@ -45,5 +46,4 @@ son modèle est celui du routeur pour la commande.
 ## Ligne d'état
 
 Chaque message final se termine par une ligne seule : `⏳ EN ATTENTE · discussion sur <sujet> · Toi : <ta réponse attendue ou rien>`,
-ou `✅ TERMINÉ · <ce qui a été conclu ou relayé> · Toi : rien` quand le responsable clôt la discussion. Au-delà d'environ 100 k tokens de contexte,
-proposer un nouveau `$dev discuter`.
+ou `✅ TERMINÉ · <ce qui a été conclu ou relayé> · Toi : rien` quand le responsable clôt la discussion. Suivre les [seuils de contexte](../WORKFLOW.md#reprendre-un-chat) et laisser le choix du transfert à la personne qui conduit la discussion.
