@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.4.0 — Décisions et rappels — 15/12/2026
+
+Chaque rôle reprend les options ouvertes, leurs effets et sa recommandation avant les détails techniques. Les numéros restent stables après une réponse partielle. Le GO couvre les opérations indiquées. Le pilote conserve le rappel complet dans le point et la ligne d’état reste courte. [Exemple de décision](WORKFLOW.md#décisions-et-rappels)
+
 ## 4.3.0 — Figures interactives Hairline — 14/12/2026
 
 PROTO peut choisir une figure du catalogue, créer une figure originale ou adapter un SVG fourni. Le projet consommateur décide de la dépendance. La recette couvre le thème, la lecture au repos, le clavier, le tactile et le mouvement réduit. [Parcours de prototype](references/prototype.md).

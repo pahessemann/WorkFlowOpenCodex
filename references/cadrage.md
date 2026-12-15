@@ -13,7 +13,7 @@ Partir du besoin, de `PROJECT.md`, des décisions existantes et d’`ORGANISATIO
 
 Utiliser `templates/MILESTONE.md` pour le résultat commun et `templates/ISSUE-milestone.md` pour chaque delta qui peut être vérifié isolément. Lier les dépendances réelles. Indiquer pour chaque issue les critères observables, la recette requise ou sa dispense motivée, les preuves et les conditions de blocage. Prévoir la revue du résultat intégré et les responsabilités de fusion et de livraison.
 
-Présenter ensemble le périmètre, le découpage et les points à décider. Publier dans l’outil de suivi prévu, uniquement avec le mandat nécessaire. Pour l’intégration Linear, vérifier les identifiants, les liens de dépendance et le projet cible après écriture. Si une documentation est raccordée, consigner les décisions durables dans les destinations autorisées.
+Présenter les [décisions et rappels](../WORKFLOW.md#décisions-et-rappels) en premier, puis le périmètre et le découpage. Publier dans l’outil de suivi prévu, uniquement avec le mandat nécessaire. Pour l’intégration Linear, vérifier les identifiants, les liens de dépendance et le projet cible après écriture. Si une documentation est raccordée, consigner les décisions durables dans les destinations autorisées.
 
 ## Préparer une campagne
 

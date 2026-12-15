@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.3.0
+# Orchestrateur de développement · 4.4.0
 
 ## À l’ouverture et à la reprise
 
@@ -14,6 +14,8 @@ Lors d’une mise à jour, sauvegarder la version précédente hors des racines 
 Pour une campagne déjà en cours, adopter la nouvelle version au prochain point stable, quand aucune issue n’est en `preflight`, `en_cours`, `revue` ou `recette`. Appliquer le mandat et la politique validée. Un profil absent, vide ou illisible renvoie au [parcours d’installation](README.md#installer-avec-un-agent). Une autorisation manquante ou contradictoire suspend l’action qui en dépend. Une configuration machine, un exemple ou une fiche déléguée ne peuvent accorder de droits supplémentaires.
 
 Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt et la référence de la commande concernée. `<pilote>` désigne le chemin du script `scripts/pilote.mjs` de l’installation, déclaré dans `poste.local.json`. Une discussion libre reste une discussion. Les commandes `$dev` sont les points d’entrée explicites. Le fichier `agents/openai.yaml` désactive l’invocation implicite. Respecter le workflow déclaré par le dossier. Pour le suivi, le ménage et les actions liées à Linear, vérifier le rattachement explicite du chat ou son lien existant avec une campagne. Un titre ressemblant à celui d’un rôle ne suffit pas.
+
+**Tous les rôles.** À chaque demande de décision et à chaque relance, suivre [Décisions et rappels](WORKFLOW.md#décisions-et-rappels). Donner les choix complets, le conseil motivé, la portée du GO et la réponse courte avant le diagnostic technique. Cette règle vaut aussi lors des délégations et reprises.
 
 ## 1. Commandes
 

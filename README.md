@@ -4,7 +4,9 @@ WorkFlowOpenCodex est un skill pour piloter des travaux de développement depuis
 
 Pour un correctif isolé, une issue Linear et un chat de développement suffisent. Pour une évolution qui touche plusieurs composants, on regroupe les issues en **campagne**. Un chat en garde la responsabilité du cadrage validé jusqu’au bilan. On peut revenir le lendemain, demander le point et retrouver les blocages sans relire chaque conversation.
 
-La version stable est **4.3.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.3.0`.
+La version stable est **4.4.0**. La branche de référence est `main`. Pour installer cette version précise, utiliser l’étiquette Git `v4.4.0`.
+
+Lorsqu’une décision vous revient, chaque rappel reprend les options, leurs conséquences et une recommandation motivée. Vous pouvez répondre en une ligne, par exemple `1A · 2B · GO`. Le GO couvre les opérations annoncées. [Exemple après une réponse partielle](WORKFLOW.md#décisions-et-rappels)
 
 ## Installer avec un agent
 

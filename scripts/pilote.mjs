@@ -17,7 +17,7 @@ export const ETATS_ISSUE = ['en_attente', 'preflight', 'en_cours', 'revue', 'rec
 export const ETATS_CAMPAGNE = ['brouillon', 'en_cours', 'en_pause', 'close'];
 export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
-export const VERSION = '4.2.0';
+export const VERSION = '4.4.0';
 const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '🏠', ARCHI: '🏛', PROJET: '💬' };
 // v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par le responsable.
 const PASTILLE_DEV_CAMPAGNE = '🤖';
@@ -352,16 +352,16 @@ export function verifierPreuveAutonome(id, preuve) {
   if (contenu.length < 15) refuser('PREUVE INSUFFISANTE', 'Le compte rendu doit préciser les vérifications et leur résultat.', 5);
   return 1;
 }
-export function statutIssue(cfg, nom, id, statut, preuve, { attend = null, quoi = null, sansFusion = null, irreversible = null } = {}) {
+export function statutIssue(cfg, nom, id, statut, preuve, { attend = null, quoi = null, rappel, sansFusion = null, irreversible = null } = {}) {
   if (attend === 'responsable') attend = 'paul'; // format du registre existant
   nom = redirigerCampagne(cfg, nom, id);
   if (!ETATS_ISSUE.includes(statut)) refuser('STATUT INCONNU', statut + ' (liste fermée : ' + ETATS_ISSUE.join(', ') + ')');
-  if (attend) verifierArret(statut, attend, quoi);
+  if (attend || rappel !== undefined) verifierArret(statut, attend, quoi, rappel);
   if (attend === 'paul' && cfg.workflow_autonome !== true) verifierCadreur(cfg, nom, id, irreversible); // v2.9
   if (statut === 'close') { const c0 = lireCampagne(cfg, nom); const i0 = issues(c0).find((x) => x.linear_id === id); if (i0?.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c0); const att = i0.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } if (i0) { const fu = verifierFusion(cfg, c0, i0, { sansFusion }); if (fu.motif && sansFusion) decision(cfg, nom, id, 'Clôture sans fusion (v2.8.4) : ' + fu.motif); } } // v2.8-2.8.4
   const nbCriteres = statut === 'close' ? (cfg.workflow_autonome === true ? verifierPreuveAutonome(id, preuve) : verifierPreuveRecette(id, preuve)) : 0;
   let favLevee = false; const res = modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); const avant = i.statut; if (i.revue_favorable && avant !== statut && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { delete i.revue_favorable; favLevee = true; } if (statut === 'close' && i.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c); const att = i.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } i.statut = statut; if (i.poste === 'retour') { delete i.poste; delete i.poste_tache; delete i.poste_resultat; delete i.poste_retour; } if (statut === 'close') { i.close_le = new Date().toISOString(); i.preuve_recette = path.resolve(preuve); i.criteres_couverts = nbCriteres; } else if (statut !== 'fusionnee') { delete i.close_le; delete i.preuve_recette; }
-    if (attend) i.arret = { attend, quoi: net(quoi).slice(0, 240), le: new Date().toISOString(), ...(attend === 'paul' && irreversible && irreversible !== true ? { irreversible: net(irreversible).slice(0, 160) } : {}) }; else if (avant !== statut) delete i.arret; // un changement de statut sans --attend lève l'arrêt (v2.6)
+    if (attend) i.arret = creerArret(attend, quoi, rappel, irreversible); else if (avant !== statut) delete i.arret; // un changement de statut sans --attend lève l'arrêt (v2.6)
     return { campagne: nom, issue: id, statut, avant, ...(i.arret ? { arret: i.arret } : {}), ...avancement(c) }; });
   if ((['recette', 'fusionnee'].includes(res.avant) || favLevee) && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { const d = desempilerEnfants(cfg, nom, id, 'la dépendance ' + id + ' repasse en ' + statut); if (d.length) res.desempilees = d; } // v2.8
   return res;
@@ -1026,13 +1026,13 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
   const r = router(cfg, { tache: spec.tache, criticite: spec.criticite || criticite || 'standard' });
   const ici = !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\//, '') === r.modele && !['AIDE', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
   if (ici) return { action: 'executer_ici', commande: ligneCommande, modele: r.modele, consigne: 'le modèle du chat courant est celui du routeur : exécuter ici' };
-  const resume = String(fiche || '').split('\n').filter((l) => l.trim()).slice(0, 15).join('\n');
+  const resume = String(fiche || '').trim();
   if (spec.inline) {
-    const consigne = lectureProfil + '\n\n' + 'Fiche de lancement (seul contexte transmis) :\n' + resume + '\n\nExécute ' + ligneCommande + ' selon le skill ' + path.join(RACINE, 'SKILL.md') + ' (pilote : ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + '). Réponds en 5 lignes au maximum : fait, preuve, suite.';
+    const consigne = lectureProfil + '\n\n' + 'Fiche de lancement (seul contexte transmis) :\n' + resume + '\n\nExécute ' + ligneCommande + ' selon le skill ' + path.join(RACINE, 'SKILL.md') + ' (pilote : ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + '). Résume le bilan en cinq lignes maximum. Si une décision ou un GO reste nécessaire, rends la demande complète selon WORKFLOW.md, même au-delà de cinq lignes.';
     if (!cfg.codexExecutable) return { action: 'sous_agent', modele: r.modele, catalogue: r.catalogue, execute: false, consigne };
     const sortie = path.join(os.tmpdir(), 'lanceur-' + process.pid + '.md'); const e = cfg.execution || {};
     const x = spawnSync(cfg.codexExecutable, ['exec', '--ephemeral', '--skip-git-repo-check', '-s', e.sandbox || 'workspace-write', '-c', 'approval_policy="' + (e.approvalPolicy || 'never') + '"', '-m', r.catalogue, '-C', cfg.etat, '-o', sortie], { input: consigne, encoding: 'utf8', windowsHide: true, timeout: 30 * 60000 });
-    const res = fs.existsSync(sortie) ? fs.readFileSync(sortie, 'utf8').trim().split('\n').slice(0, 5).join('\n') : ''; fs.rmSync(sortie, { force: true });
+    const res = fs.existsSync(sortie) ? fs.readFileSync(sortie, 'utf8').trim() : ''; fs.rmSync(sortie, { force: true });
     return { action: 'sous_agent', modele: r.modele, execute: true, code: x.status, resultat: res || 'aucune réponse du sous-agent (code ' + x.status + ')' };
   }
   if (spec.nouveau) return lancerDiscussion(cfg, { args, projet, resume, ligneCommande, r, prive });
@@ -1090,7 +1090,7 @@ export function premierMessageArchi(cfg, modele) {
 function lancerArchi(cfg, { commande, args = [], fiche = '', prive = false }) {
   const ligne = '$dev ' + [commande, ...args].join(' ');
   if (commande === 'evolution' && !args.join(' ').trim()) refuser('SUJET ABSENT', 'usage : $dev evolution <sujet>');
-  const resume = String(fiche || '').split('\n').filter((l) => l.trim()).slice(0, 15).join('\n');
+  const resume = String(fiche || '').trim();
   const message = commande === 'evolution' ? (resume ? 'Fiche de lancement (seul contexte transmis) :\n' + resume + '\n\n' : '') + ligne : null;
   const vivants = Object.values(registresFusionnes(cfg)).filter((x) => x.role === 'ARCHI' && ['actif', 'attente_go', 'bloque', 'a_creer'].includes(x.statut || 'actif'))
     .sort((a, b) => (a.statut === 'a_creer') - (b.statut === 'a_creer') || String(b.derniere_activite || '').localeCompare(String(a.derniere_activite || '')));
@@ -1211,7 +1211,7 @@ async function executerOpsChats(cfg, ops) {
     else if (o.type === 'proposer_clear') {
       await s.call('turn/start', { threadId: o.chat, model: x.modele, effort: 'low', ...parametresTour(cfg), input: [{ type: 'text', text: REPRISE_PRIVEE }] });
     }
-    else if (o.type === 'recreer') { const reg = lireRegistreChats(cfg)[o.chat] || {}; await s.call('turn/start', { threadId: o.chat, model: reg.modele, effort: 'low', ...parametresTour(cfg), input: [{ type: 'text', text: 'Ménage : ce chat est trop lourd. Écris une fiche de reprise de 15 lignes au plus dans ' + path.join(cfg.etat, 'reprises', o.chat + '.md') + ', puis arrête-toi ; il sera recréé à partir de cette fiche.' }] }).catch(() => null); }
+    else if (o.type === 'recreer') { const reg = lireRegistreChats(cfg)[o.chat] || {}; await s.call('turn/start', { threadId: o.chat, model: reg.modele, effort: 'low', ...parametresTour(cfg), input: [{ type: 'text', text: 'Ménage : ce chat est trop lourd. Écris une fiche de reprise concise avec les numéros et options des choix ouverts dans ' + path.join(cfg.etat, 'reprises', o.chat + '.md') + ', puis arrête-toi ; il sera recréé à partir de cette fiche.' }] }).catch(() => null); }
     res.push({ ...o, fait: true });
   } catch (e) { res.push({ ...o, fait: false, erreur: x.prive ? 'opération impossible' : e.message }); } } } finally { s.fermer(); }
   for (const o of res.filter((x) => x.fait)) { const st = { archiver: 'archive', cloturer: 'clos' }[o.type]; inscrireChat(cfg, { chat_id: o.chat, ...(st ? { statut: st } : {}), ...(o.type === 'renommer' || o.type === 'cloturer' ? { titre: o.titre } : {}), action: 'ménage : ' + o.type }); }
@@ -1399,9 +1399,9 @@ function consigneOrchestrateur(cfg, c, modele) {
   if (cfg.workflow_autonome === true) return 'Campagne ' + c.id + ' ; modèle ' + modele + '. Lis ' + RACINE + '/SKILL.md et le contrat ; utilise les règles applicables au dépôt et au mandat ; puis pilote.mjs contexte ' + c.id + '. ' + consigneAutonome(cfg, c) + '\n' + regleAcces(cfg, c.chat || '<id de ce chat>');
   const a = avancement(c); const t = titreCampagne(c);
   const carte = ['▣ ' + t.titre, 'Mandat     : ' + (c.mandat || 'voir le contrat'), 'Campagne   : ' + c.id + ' (' + (c.mode === 'supervise' ? 'SUP' : 'AUTO') + ')  ·  ' + c.items.length + ' éléments, ' + a.total + ' issues', 'Hôte       : ☁ ' + c.hote_execution + (c.hote_livraison === 'local' ? '  ·  livraison : 💻 poste local' : ''), 'Modèle     : ' + modele + ' (pilotage · standard · compact)', 'Essais     : 3 par issue'].join('\n');
-  return carte + '\n\nTu es l\'orchestrateur de cette campagne (workflow $dev v2.2). Lis dans l\'ordre : ' + RACINE + '/SKILL.md, references/campagne.md, puis ' + c.contrat + ' et la carte ' + path.join(cfg.etat, 'carte') + ' du dépôt concerné. ' + (c.fiche_reprise ? 'Fiche de reprise de l\'ancien chat, à lire avant tout : ' + c.fiche_reprise + '. ' : '') + 'Ensuite : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + '.\n' +
+  return carte + '\n\nTu es l\'orchestrateur de cette campagne (workflow $dev v' + VERSION + '). Lis dans l\'ordre : ' + RACINE + '/SKILL.md, references/campagne.md, puis ' + c.contrat + ' et la carte ' + path.join(cfg.etat, 'carte') + ' du dépôt concerné. ' + (c.fiche_reprise ? 'Fiche de reprise de l\'ancien chat, à lire avant tout : ' + c.fiche_reprise + '. ' : '') + 'Ensuite : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + '.\n' +
     'Admets les issues éligibles (dépendances fusionnées dans la branche de Milestone ou closes, au plus ' + cfg.admission.dev_max + ' développements dont ' + cfg.admission.lourdes_max + ' charge lourde) et confie chacune à un sous-agent dev, avec le modèle de pilote.mjs modele dev <criticite> <volumetrie> ' + c.id + ' --sous-agent (champ catalogue). Revue : sous-agent démarré à neuf (pilote.mjs modele revue ... --sous-agent). Tests : sous-agent Haiku. CHARGE LOURDE : toute suite complète, build complet, Docker, runtime de recette ou migration SQL se lance UNIQUEMENT par node ' + RACINE + '/scripts/pilote.mjs lourde ' + c.id + ' -- <commande> (au plus ' + cfg.admission.lourdes_max + ' en parallèle pour cette campagne' + (cfg.admission.lourdes_max_hote ? ', ' + cfg.admission.lourdes_max_hote + ' sur l\'hôte' : '') + ' ; au-delà, la commande attend son tour). Les sous-agents reçoivent cette consigne mot pour mot. Statuts uniquement via pilote.mjs statut ; échecs via pilote.mjs essai. CLÔTURE : pilote.mjs statut <campagne> <ID> close <matrice.json> ; la matrice de couverture est dressée par un sous-agent démarré à neuf à partir de la fiche Linear (une ligne par critère, scénario de recette et décision, chacune jouée réellement ; voir references/test.md). Une issue sans matrice complète n\'est pas close. Une issue avec sha_reprise repart du SHA validé et examine son WIP.\n' +
-    'Termine chaque message final par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte (bloc d’état puis ligne d’état), recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), sans rien après ; sauf si le responsable doit agir (applique alors la règle des trois lignes) ; au-dessus, 5 lignes au plus sous « Depuis le dernier tour ». Aucune action du responsable en dehors de la rubrique 👤 Toi du bloc (v2.10). Une recette qu’atelier ne peut pas faire (Windows) part au poste par pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f>. ' + reglePoste(cfg) + ' Chaque rapport de sous-agent commence par son badge (pilote.mjs badge <rôle> <ID|-> <projet> <atelier|local> <modèle> [essai]). Décisions prises seul : pilote.mjs decision <campagne> <ID|GLOBAL> <texte>. Un choix qui reste dans le mandat (règle de recette, règle d\'admission, conformité à une règle écrite du projet, outil de test) n\'est PAS un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue. Ne termine jamais un tour sur une question tant que du travail reste admissible. Tu ne t\'arrêtes que pour les 3 motifs (irréversible, hors mandat, circuit-breaker)' + (c.mode === 'supervise' ? ', plus un arrêt unique ⏸ GO juste avant toute actualisation de serveur, à exécuter depuis le poste' : '') + '. Réponds en français, format compact. ' + CONSIGNE_POINT + '\n' + regleAcces(cfg, c.chat || '<id de ce chat>');
+    'Termine chaque message final par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte (bloc d’état puis ligne d’état), recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), sans rien après. Avant le bloc, présente les décisions qui manquent encore dans le rapport, puis au plus cinq lignes de bilan. Pour un arbitrage en campagne, joins les options complètes à --rappel selon references/blocages.md. Une recette qu’atelier ne peut pas faire (Windows) part au poste par pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f>. ' + reglePoste(cfg) + ' Chaque rapport de sous-agent commence par son badge (pilote.mjs badge <rôle> <ID|-> <projet> <atelier|local> <modèle> [essai]). Décisions prises seul : pilote.mjs decision <campagne> <ID|GLOBAL> <texte>. Un choix qui reste dans le mandat (règle de recette, règle d\'admission, conformité à une règle écrite du projet, outil de test) n\'est PAS un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue. Ne termine jamais un tour sur une question tant que du travail reste admissible. Tu ne t\'arrêtes que pour les 3 motifs (irréversible, hors mandat, circuit-breaker)' + (c.mode === 'supervise' ? ', plus un arrêt unique ⏸ GO juste avant toute actualisation de serveur, à exécuter depuis le poste' : '') + '. Réponds en français, format compact. ' + CONSIGNE_POINT + '\n' + regleAcces(cfg, c.chat || '<id de ce chat>');
 }
 // v3.6.7 : campagne lancer ouvre aussi le chat d'orchestration ; une campagne lancée sans chat restait inerte.
 export async function lancerCampagne(cfg, nom, mode) {
@@ -1527,7 +1527,7 @@ export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 
         res.push({ campagne: c.id, action: 'reprise (campagne autonome, v3.1)', tour: tA.turn?.id, restant: restant.length, ...(dr ? { raison: dr.raison } : {}) }); continue; }
       if (etatChat !== 'idle' || (!restant.length && !digestDu) || (!digestDu && !dr?.relancer)) { res.push({ campagne: c.id, chat: etatChat, action: 'aucune', restant: restant.length, ...(dr ? { raison: dr.raison } : {}) }); continue; }
       const texte = cfg.workflow_autonome === true ? ('Reprise de la campagne ' + c.id + '. ' + consigneAutonome(cfg, c)) : digestDu ? 'Digest quotidien : produis le digest des dernières 24 h (node ' + RACINE + '/scripts/pilote.mjs digest ' + c.id + ', 15 lignes maximum, rubrique « À confirmer » comprise), puis reprends la campagne. ' + limitesTexte(cfg) + ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>) (v2.10).' : 'Reprise automatique : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + ', puis admets les issues éligibles et poursuis. Rappel : charges lourdes uniquement via pilote.mjs lourde ' + c.id + ' -- <commande>. Aucun agent concurrent : relance seulement les issues listées dans a_relancer. Les issues de a_relancer sont déjà admises et gardent leur place : relance chacune tout de suite (sous-agent dev, revue ou recette selon son statut), sans attendre de place libre ; des places toutes occupées n’empêchent que les nouvelles admissions. Une passe qui ne relance rien alors que a_relancer n’est pas vide est une erreur. Les issues de a_recetter reçoivent chacune leur recette propre, puis passent à close. Un choix dans le mandat n\'est pas un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue ; ne termine jamais un tour sur une question tant que du travail reste admissible. ' + limitesTexte(cfg) + ' Une recette qu’atelier ne peut pas faire part au poste Windows : node ' + RACINE + '/scripts/pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f> (l’issue sort du quota) ; les retours arrivent dans retours_poste. Avant de passer une issue en bloquee (hors action irréversible), cherche une solution ou une décision avec un cadreur : node ' + RACINE + '/scripts/pilote.mjs lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin (fiche de 15 lignes : blocage, essais, options ; le cadreur conclut par pilote.mjs decision <campagne> <ID> "Conclusion du cadreur : … ; réservé au responsable : oui|non") ; dans les limites du mandat validé, le cadreur propose une décision et, si autorisé, publie une issue corrective (pilote.mjs campagne ajouter) et écrit sa conclusion au journal ; l’issue reste en_attente (pilote.mjs arret … --attend agents --quoi "cadrage de déblocage") et ne passe bloquee --attend responsable que si le cadreur conclut à un motif réservé au responsable, avec sa réponse proposée. v2.9 : --attend responsable est refusé sans cette conclusion (CADREUR REQUIS) ; motif réservé au responsable d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>". Ne demande jamais une décision au responsable dans ton texte : seule la ligne d’état lui parle. Une issue qui attend le responsable, le poste ou l’environnement ne compte plus dans tes places : continue d’admettre tant que dev_max et ouvertes_max le permettent. Si la campagne ne bouge plus pendant 2 h, le réveil lance lui-même les cadreurs. v2.11 : une action réservée au responsable que conclut un cadreur (root dans atelier : root-atelier ; CLI du déployeur sur le serveur : serveur-cli ; livraison sous GO ou mandat anticipé : livraison) se demande par pilote.mjs executant demander <campagne> <type> --issue <ID> (…) ; l’exécutant de l’hôte la traite en 5 min, même poste éteint, et inscrit le résultat au journal (pilote.mjs executant etat <campagne>). Ne la mets pas --attend responsable : dépose toujours la demande d’abord (v2.14.1) ; seul un refus « aucun mandat » de l’exécutant justifie --attend responsable. Termine ton tour par la ligne rendue par node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' (champ ligne), seule en dernière ligne.';
-      const t = await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte + (digestDu ? '' : ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), avec au plus 5 lignes « Depuis le dernier tour » au-dessus (v2.10).') }] });
+      const t = await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte + (digestDu ? '' : ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), avec les décisions manquantes puis au plus cinq lignes de bilan au-dessus.') }] });
       modifierCampagne(cfg, c.id, (cc) => { cc.dernier_reveil = maintenant.toISOString(); if (digestDu) cc.dernier_digest = jour; cc.empreinte_repos = null; delete cc.repos_le; });
       res.push({ campagne: c.id, action: digestDu ? 'digest' : 'reprise', tour: t.turn?.id, restant: restant.length, ...(dr ? { raison: dr.raison } : {}) });
     }
@@ -1918,7 +1918,7 @@ export function premierMessageAccueil(cfg, modele) {
     '▣ ' + TITRE_ACCUEIL, 'Rôle technique AIDE · workflow $dev v' + VERSION + ' · poste local · ' + modele,
     lectureProfil, 'Lis ' + cheminSkill(cfg) + ' et references/aide.md.',
     'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si une ouverture demandée est ambiguë, pose une seule question sur sa destination.',
-    'Pour une commande $dev explicitement demandée, utilise le lanceur avec une fiche de 15 lignes au plus et respecte sa décision :',
+    'Pour une commande $dev explicitement demandée, utilise le lanceur avec une fiche concise qui conserve tous les choix ouverts et respecte sa décision :',
     'node ' + pilote + ' lancer <commande> <arguments> --depuis-role AIDE --depuis-modele ' + modele + ' --fiche-stdin',
     '$dev accueil retrouve ce chat. $dev aide ouvre le chat distinct ❓ AIDE pour les questions d’usage. $dev discuter ouvre le rôle PROJET. Une demande de chat libre suit la procédure native ci-dessous.',
     'Garde les consultations sur place. Pour $dev point, restitue tout le rapport de point --texte. Pour $dev tableau, exécute tableau servir et ouvre son URL dans le navigateur intégré, ou donne le lien.',
@@ -2106,7 +2106,7 @@ export const ETATS_LIGNE = { '▶': 'EN COURS', '⏳': 'EN ATTENTE', '⏸': 'À 
 const STATUT_PAR_LIGNE = { 'EN COURS': 'actif', 'EN ATTENTE': 'actif', 'À TOI': 'attente_go', 'BLOQUÉ': 'bloque', 'TERMINÉ': 'clos' };
 const SUFFIXE_PAR_LIGNE = { 'À TOI': '⏸ GO', 'BLOQUÉ': '⛔ BLOQUÉ', 'TERMINÉ': '✅' };
 const CONSIGNE_POINT = 'Pour $dev point, recopie intégralement le rapport du pilote avec toutes ses rubriques et sa ligne d’état. Précise la décision attendue en cas de blocage.';
-export const REGLE_LIGNE_ETAT = 'Ligne d’état : termine CHAQUE message final par une ligne seule, la dernière, au format exact « <icône> <ÉTAT> · <ce que tu fais ou attends, en une phrase> · Toi : <rien | action exacte pour le responsable> », avec un seul de ces états : ▶ EN COURS (tu travailles, ou tes sous-agents, avec reprise automatique prévue), ⏳ EN ATTENTE (poste, créneau, dépendance, réveil), ⏸ À TOI (un des 3 motifs d’interruption), ⛔ BLOQUÉ, ✅ TERMINÉ. ' + CONSIGNE_POINT;
+export const REGLE_LIGNE_ETAT = 'Pour un arbitrage, suis la rubrique Décisions et rappels de WORKFLOW.md, y compris au retour d’une délégation. Ligne d’état : termine CHAQUE message final par une ligne seule, la dernière, au format exact « <icône> <ÉTAT> · <ce que tu fais ou attends, en une phrase> · Toi : <rien | action exacte pour le responsable> », avec un seul de ces états : ▶ EN COURS (tu travailles, ou tes sous-agents, avec reprise automatique prévue), ⏳ EN ATTENTE (poste, créneau, dépendance, réveil), ⏸ À TOI (un des 3 motifs d’interruption), ⛔ BLOQUÉ, ✅ TERMINÉ. ' + CONSIGNE_POINT;
 const net = (s) => String(s ?? '').replace(/\s+/g, ' ').trim();
 export function formatLigne(icone, quoi, toi = 'rien') { if (!ETATS_LIGNE[icone]) refuser('ÉTAT INCONNU', icone); return icone + ' ' + ETATS_LIGNE[icone] + ' · ' + net(quoi) + ' · Toi : ' + net(toi || 'rien'); }
 const RE_LIGNE = /^(▶|⏳|⏸|⛔|✅)\uFE0F?\s+(EN COURS|EN ATTENTE|À TOI|BLOQUÉ|TERMINÉ)\s+·\s+(.+?)\s+·\s+Toi\s*:\s*(.+)$/u;
@@ -2166,8 +2166,12 @@ export function ligneEtat(cfg, nom) {
     ...exKo.map((x) => x.issue + ' · exécutant ' + x.type + (x.statut === 'refus' ? ' refusé : ' : ' en échec : ') + court(x.message || 'voir le journal', 90))];
   const icone = ligne.split(' ')[0]; const av = avancement(c); const attenteExt = dehors.filter((i) => i.arret.attend !== 'paul'); const bloqueesV = bloquees.filter((i) => i.arret?.attend !== 'paul'); // v2.21.1 : une bloquée qui t’attend est déjà dans 👤 Toi
   const agents = [...travail, ...l.filter((i) => i.statut === 'fusionnee' && !auPoste(i) && i.poste !== 'retour' && !i.poste_exclu)]; // v2.11.2 : les issues fusionnées à recetter restent visibles
+  const rappels = pourResponsable
+    .filter(i => i.arret.rappel)
+    .map(i => '**' + i.linear_id + '**\n' + i.arret.rappel);
   const bloc = ['**' + nom + '** · ' + av.closes + '/' + l.length + ' closes · ' + icone + ' ' + ETATS_LIGNE[icone],
     ...(toi.length ? ['- 👤 **À toi (' + toi.length + ')** :', ...toi.map((t, k) => '  ' + (k + 1) + '. ' + t)] : []), // v2.21.2 : une action par ligne
+    ...rappels,
     ...(ex.length ? ['- 🛠 Exécutant (' + ex.length + ') : ' + six(ex, (x) => x.issue + ' ' + x.type + ' (' + ({ en_attente: 'en attente', fait: 'fait', refus: 'refusé', echec: 'échec' }[x.statut] || x.statut) + ')')] : []),
     ...(agents.length ? ['- 🤖 Agents (' + agents.length + ') : ' + six(agents, (i) => i.linear_id + ' ' + (MOTS[i.statut] || i.statut))] : []),
     ...(poste.length || retours.length ? ['- 🪟 Poste Windows (' + poste.length + ')' + (poste.length ? ' : ' + six(poste, (i) => i.linear_id) : '') + (retours.length ? ' · retour à lire : ' + six(retours, (i) => i.linear_id) : '') + (posteAbsent ? ' · poste éteint' + (vu?.le ? ' depuis ' + new Date(vu.le).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '') : '')] : []), // v2.11
@@ -2183,17 +2187,30 @@ export function ligneEtat(cfg, nom) {
 // ---------- v2.6 : $dev point (references/point.md) ----------
 export const ATTENTES = { paul: 'Toi', agents: 'agents', poste: 'poste', env: 'environnement' };
 const STATUTS_ARRET = ['bloquee', 'revue', 'recette', 'en_attente', 'fusionnee', 'preflight', 'en_cours'];
-function verifierArret(statut, attend, quoi) {
+function creerArret(attend, quoi, rappel, irreversible) {
+  const arret = { attend, quoi: net(quoi).slice(0, 240), le: new Date().toISOString() };
+  if (attend === 'paul' && irreversible && irreversible !== true) arret.irreversible = net(irreversible).slice(0, 160);
+  if (rappel) arret.rappel = rappel.trim().replace(/\r\n?/g, '\n');
+  return arret;
+}
+
+function verifierArret(statut, attend, quoi, rappel) {
+  if (rappel !== undefined && (attend !== 'paul' || typeof rappel !== 'string' || !rappel.trim())) {
+    refuser('RAPPEL INVALIDE', 'Fournir le texte des choix ouverts avec une attente humaine.');
+  }
   if (!ATTENTES[attend]) refuser('ATTENTE INCONNUE', String(attend) + ' (liste fermée : ' + Object.keys(ATTENTES).join(', ') + ')');
   if (!net(quoi) || quoi === true) refuser('CAUSE ABSENTE', 'usage : --attend ' + attend + ' --quoi "<cause courte ; pour le responsable, l\'action exacte et la réponse proposée>"');
   if (statut && !STATUTS_ARRET.includes(statut)) refuser('STATUT SANS ARRÊT', statut + ' : --attend s\'emploie avec ' + STATUTS_ARRET.join(', '));
 }
 // Qualifie un arrêt sans changer le statut (ni solder un retour du poste).
-export function qualifierArret(cfg, nom, id, { attend, quoi, lever = false, irreversible = null } = {}) {
+export function qualifierArret(cfg, nom, id, { attend, quoi, rappel, lever = false, irreversible = null } = {}) {
   if (attend === 'responsable') attend = 'paul';
   return modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id);
+    if (lever && rappel !== undefined) refuser('RAPPEL INVALIDE', 'Un arrêt levé ne peut recevoir de rappel.');
     if (lever) { delete i.arret; return { campagne: nom, issue: id, statut: i.statut, arret: null }; }
-    verifierArret(i.statut, attend, quoi); if (attend === 'paul') verifierCadreur(cfg, nom, id, irreversible); i.arret = { attend, quoi: net(quoi).slice(0, 240), le: new Date().toISOString(), ...(attend === 'paul' && irreversible && irreversible !== true ? { irreversible: net(irreversible).slice(0, 160) } : {}) };
+    verifierArret(i.statut, attend, quoi, rappel);
+    if (attend === 'paul') verifierCadreur(cfg, nom, id, irreversible);
+    i.arret = creerArret(attend, quoi, rappel, irreversible);
     return { campagne: nom, issue: id, statut: i.statut, arret: i.arret }; });
 }
 // v2.9 : pas d'attente du responsable sans conclusion d'un cadreur de déblocage au journal (sauf action irréversible ou root)
@@ -2299,7 +2316,7 @@ export function point(cfg, noms = [], { maintenant = Date.now() } = {}) {
       else if (aDebloquerPoste(cfg, i)) { attend = 'paul'; quoi = 'débloquer le poste Windows : ' + (i.poste_env_cause || 'voir le retour du poste'); }
       else if (auPoste(i)) { attend = 'poste'; quoi = 'recette Windows ' + (i.poste === 'en_cours' ? 'en cours' : 'en file') + ' à la passerelle'; }
       else if (i.statut === 'bloquee') { attend = 'a_qualifier'; quoi = derniereDecision(cfg, c.id, i.linear_id) || 'aucune ligne au journal'; }
-      if (attend) arrets.push({ issue: i.linear_id, statut: i.statut, attend, qui: ATTENTES[attend] || 'à qualifier', quoi, retient: dependants(i.linear_id) }); }
+      if (attend) arrets.push({ issue: i.linear_id, statut: i.statut, attend, qui: ATTENTES[attend] || 'à qualifier', quoi, ...(i.arret?.rappel ? { rappel: i.arret.rappel } : {}), retient: dependants(i.linear_id) }); }
     const attenteResponsable = new Set();
     for (const a of arrets.filter((x) => x.attend === 'paul')) { attenteResponsable.add(a.issue); a.retient.forEach((d) => attenteResponsable.add(d));
       const cle = net(a.quoi).toLowerCase(); const ex = actions.get(cle) || { action: net(a.quoi), issues: [], retenues: new Set(), campagnes: new Set() };
@@ -2940,9 +2957,9 @@ function executerBrut(argv, cfg = null) {
     }
     case 'pause': return mettreEnPause(C(), a[0], { economie: !!o.economie }); // v2.20
     case 'reprendre': return reprendreCampagne(C(), a[0], o.motif && o.motif !== true ? o.motif : 'reprise décidée par le responsable'); // v2.20 : l’orchestrateur est relancé aussitôt
-    case 'statut': return statutIssue(C(), a[0], a[1], a[2], a[3], { attend: o.attend && o.attend !== true ? o.attend : (o.attend === true ? 'inconnue' : null), quoi: o.quoi, sansFusion: o['sans-fusion'] ?? null, irreversible: o.reserve ?? o.irreversible ?? null });
+    case 'statut': return statutIssue(C(), a[0], a[1], a[2], a[3], { attend: o.attend && o.attend !== true ? o.attend : (o.attend === true ? 'inconnue' : null), quoi: o.quoi, rappel: o.rappel, sansFusion: o['sans-fusion'] ?? null, irreversible: o.reserve ?? o.irreversible ?? null });
     case 'revue': return revueIssue(C(), a[0], a[1], a[2], { sha: o.sha }); // v2.21
-    case 'arret': return qualifierArret(C(), a[0], a[1], { attend: o.attend, quoi: o.quoi, lever: !!o.lever, irreversible: o.reserve ?? o.irreversible ?? null });
+    case 'arret': return qualifierArret(C(), a[0], a[1], { attend: o.attend, quoi: o.quoi, rappel: o.rappel, lever: !!o.lever, irreversible: o.reserve ?? o.irreversible ?? null });
     case 'point': { const r = point(C(), a); return o.texte ? { __texte: r.rendu } : r; }
     case 'essai': return essai(C(), a[0], a[1], a[2]);
     case 'reprise': return reprise(C(), a[0], a[1], a[2], a[3]);

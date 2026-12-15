@@ -28,3 +28,7 @@ Les identifiants historiques permettent de retrouver les capacités introduites.
 ## Hairline · 14 décembre 2026
 
 La 4.3.0 introduit Hairline à la demande dans le parcours UI. Le choix dépend du mécanisme à expliquer et de sa lisibilité au repos. Les critères et la procédure figurent dans les références de prototype, de réalisation et de recette UI.
+
+## Décisions et rappels · 15 décembre 2026
+
+Chaque demande doit suffire pour répondre après une interruption. La 4.4.0 conserve les options ouvertes lors des relais et distingue la validation des opérations. Voir WORKFLOW.md, scripts/profil.mjs, scripts/pilote.mjs et les contrats de cadrage et de reprise.

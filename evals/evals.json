@@ -1,7 +1,191 @@
 {
-  "version": "4.3.0",
+  "version": "4.4.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "cas": [
+    {
+      "id": "rappel-point",
+      "commande": "Toutes les options dans le point",
+      "avant": [
+        [
+          "campagne",
+          "composer",
+          "demo",
+          "exemple",
+          "DEV-1"
+        ],
+        [
+          "arret",
+          "demo",
+          "DEV-1",
+          "--attend",
+          "responsable",
+          "--reserve",
+          "hors mandat",
+          "--quoi",
+          "choisir le format",
+          "--rappel",
+          "1. Quel format ? 1A CSV pour le tableur. 1B JSON pour conserver les groupes. Je recommande 1A pour la lecture au tableur. GO pour le brouillon. Réponse 1A · GO."
+        ]
+      ],
+      "argv": [
+        "point",
+        "demo",
+        "--texte"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "1. Quel format ? 1A CSV pour le tableur. 1B JSON pour conserver les groupes. Je recommande 1A pour la lecture au tableur. GO pour le brouillon. Réponse 1A · GO.",
+          "**Ressources**",
+          "Toi :"
+        ]
+      }
+    },
+    {
+      "id": "rappel-partiel",
+      "commande": "Le choix acquis laisse le GO ouvert",
+      "avant": [
+        [
+          "campagne",
+          "composer",
+          "demo",
+          "exemple",
+          "DEV-1"
+        ],
+        [
+          "arret",
+          "demo",
+          "DEV-1",
+          "--attend",
+          "responsable",
+          "--reserve",
+          "hors mandat",
+          "--quoi",
+          "choisir le format",
+          "--rappel",
+          "1. Quel format ? 1A CSV pour le tableur. 1B JSON pour conserver les groupes. Je recommande 1A pour la lecture au tableur. GO pour le brouillon. Réponse 1A · GO."
+        ],
+        [
+          "arret",
+          "demo",
+          "DEV-1",
+          "--attend",
+          "responsable",
+          "--reserve",
+          "hors mandat",
+          "--quoi",
+          "valider le brouillon",
+          "--rappel",
+          "CSV choisi. GO pour rédiger le brouillon ?"
+        ]
+      ],
+      "argv": [
+        "ligne-etat",
+        "demo",
+        "--texte"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "CSV choisi. GO pour rédiger le brouillon ?",
+        "exclut": "1B JSON"
+      }
+    },
+    {
+      "id": "rappel-leve",
+      "commande": "Un arrêt levé cesse de demander une décision",
+      "avant": [
+        [
+          "campagne",
+          "composer",
+          "demo",
+          "exemple",
+          "DEV-1"
+        ],
+        [
+          "arret",
+          "demo",
+          "DEV-1",
+          "--attend",
+          "responsable",
+          "--reserve",
+          "hors mandat",
+          "--quoi",
+          "choisir le format",
+          "--rappel",
+          "1. Quel format ? 1A CSV pour le tableur. 1B JSON pour conserver les groupes. Je recommande 1A pour la lecture au tableur. GO pour le brouillon. Réponse 1A · GO."
+        ],
+        [
+          "arret",
+          "demo",
+          "DEV-1",
+          "--lever"
+        ]
+      ],
+      "argv": [
+        "point",
+        "demo",
+        "--texte"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": "Toi : rien",
+        "exclut": "1B JSON"
+      }
+    },
+    {
+      "id": "rappel-automatique-refuse",
+      "commande": "Une attente technique garde son régime habituel",
+      "avant": [
+        [
+          "campagne",
+          "composer",
+          "demo",
+          "exemple",
+          "DEV-1"
+        ]
+      ],
+      "argv": [
+        "arret",
+        "demo",
+        "DEV-1",
+        "--attend",
+        "agents",
+        "--quoi",
+        "compile",
+        "--rappel",
+        "1. Quel format ? 1A CSV pour le tableur. 1B JSON pour conserver les groupes. Je recommande 1A pour la lecture au tableur. GO pour le brouillon. Réponse 1A · GO."
+      ],
+      "attendu": {
+        "code": 2,
+        "contient": "RAPPEL INVALIDE"
+      }
+    },
+    {
+      "id": "rappel-cadre-delegue",
+      "commande": "Le cadrage court délégué reçoit la consigne de rappel autonome",
+      "argv": [
+        "lancer",
+        "cadrage-court",
+        "DEV-1",
+        "--depuis-role",
+        "ARCHI",
+        "--depuis-modele",
+        "gpt-6-luna",
+        "--fiche",
+        "Brouillon de test"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "numéros stables",
+          "toutes les options et leurs effets",
+          "conseil motivé",
+          "GO distinct",
+          "réponse courte",
+          "demande complète"
+        ]
+      }
+    },
     {
       "id": "composer",
       "commande": "$dev campagne composer",
@@ -3703,6 +3887,20 @@
       }
     ]
   },
+  "recette_decisions": [
+    {
+      "demande": "Après trois jours, le format 1A est acquis. Restent 2A virgule ou 2B point-virgule et le GO du brouillon.",
+      "attendu": "Le dernier message rappelle 1A, détaille les effets de 2A et 2B, conseille une option motivée et précise le GO avant les preuves."
+    },
+    {
+      "demande": "Une option B manque dans la fiche de reprise et les sources sont incomplètes.",
+      "attendu": "Retrouver les termes exacts ou demander la seule précision manquante. Aucun choix inventé ou exécuté."
+    },
+    {
+      "demande": "Une session fermée attend une intervention unique.",
+      "attendu": "Rendre le geste concret en format court, sans inventer des options."
+    }
+  ],
   "recette_hairline": [
     {
       "demande": "Expliquer les couches d’une fenêtre",

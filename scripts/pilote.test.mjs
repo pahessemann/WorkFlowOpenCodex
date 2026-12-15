@@ -1786,3 +1786,49 @@ test('le profil accompagne aussi les fiches locales et le sous-agent sans app-se
     assert.match(message, /restrictions du rôle/);
   }
 });
+
+test('4.4 : une décision reste lisible dans le point après reprise et disparaît à la levée', (t) => {
+  const cfg = configTest({ hote: 'atelier', gh: false, deploiement_serveurs: false });
+  t.after(() => fs.rmSync(cfg.etat, { recursive: true, force: true }));
+  P.executer(['campagne', 'composer', 'demo', 'exemple', 'DEV-1'], cfg);
+  const action = ['--attend', 'paul', '--quoi', 'choisir 2A ou 2B puis valider', '--reserve', 'hors mandat'];
+  const rappel = [
+    '1A retenu. Le fichier sera lu par une équipe qui utilise un tableur.',
+    '2. Quel séparateur choisir ?',
+    '2A Virgule préserve le traitement quotidien.',
+    '2B Point-virgule permet une ouverture directe mais impose une adaptation du traitement.',
+    'Je recommande 2A pour conserver le traitement existant.',
+    'Le GO autorise la rédaction du brouillon. Réponse possible 2A · GO.'
+  ].join('\n');
+  P.executer(['statut', 'demo', 'DEV-1', 'bloquee', ...action, '--rappel', rappel], cfg);
+  const etat = P.ligneEtat(cfg, 'demo');
+  for (const phrase of rappel.split('\n')) assert.ok(etat.bloc.includes(phrase));
+  assert.doesNotMatch(etat.ligne, /tableur|traitement|\n/);
+  const point = P.point(cfg, ['demo']);
+  assert.equal(point.campagnes[0].arrets[0].rappel, rappel);
+  assert.match(point.rendu, /Réponse possible 2A · GO/);
+  assert.ok(point.rendu.endsWith(point.ligne_etat));
+  const arret = ['arret', 'demo', 'DEV-1'];
+  P.executer([...arret, '--attend', 'paul', '--quoi', 'valider le brouillon', '--reserve', 'hors mandat',
+    '--rappel', '2A retenu. GO pour le brouillon ?'], cfg);
+  assert.doesNotMatch(P.ligneEtat(cfg, 'demo').bloc, /2B/);
+  for (const args of [[...action, '--rappel'], ['--attend', 'agents', '--quoi', 'test', '--rappel', rappel],
+                      ['--lever', '--rappel', rappel]]) {
+    assert.equal(code(() => P.executer([...arret, ...args], cfg)), 'RAPPEL INVALIDE');
+  }
+  assert.match(P.ligneEtat(cfg, 'demo').bloc, /2A retenu/);
+  P.executer([...arret, '--lever'], cfg);
+  assert.doesNotMatch(P.point(cfg, ['demo']).rendu, /2A retenu/);
+});
+
+test('4.4 : les canaux, la campagne et le cadrage délégué reçoivent la règle commune', async (t) => {
+  const cfg = configTest();
+  t.after(() => fs.rmSync(cfg.etat, { recursive: true, force: true }));
+  const fiche = 'Contexte de test\n'.repeat(15) + '2B conserver le format existant';
+  const relais = await P.lancerCommande(cfg, { commande: 'cadrage-court', args: ['DEV-1'], fiche, depuisRole: 'ARCHI' });
+  assert.match(relais.consigne, /2B conserver le format existant/);
+  for (const message of [relais.consigne, P.premierMessageAccueil(cfg, 'modele'),
+      P.premierMessageAide(cfg, 'modele'), P.consigneAutonome(cfg, { id: 'demo' })]) {
+    assert.match(message, /À chaque relance.*numéros stables.*toutes les options.*GO distinct/);
+  }
+});

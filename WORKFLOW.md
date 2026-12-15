@@ -34,6 +34,27 @@ Quand une action dépasse le mandat, qu’une validation manque ou qu’un envir
 
 Pour une décision prise hors campagne, utiliser `pilote.mjs decision hors-campagne <référence> "<décision>"`. La référence permet de retrouver la décision dans le journal privé de l’hôte.
 
+### Décisions et rappels
+
+Dans tous les rôles, la première demande et **chaque relance** doivent permettre de répondre à partir du dernier message seul. Appliquer cette règle aussi après une délégation, une interruption ou une reprise. Un rappel accompagne la prochaine demande de décision, sans déclencher de notification périodique.
+
+1. Commencer par le nombre de décisions ouvertes et de validations attendues. Rappeler l’objectif en une phrase et les choix déjà actés qui influencent la suite. Expliquer ce qui reste bloqué et ce qui peut avancer.
+2. Poser chaque question en langage courant avec un numéro stable. Redonner **toutes les options réelles** avec leurs lettres, un intitulé explicite et les conséquences concrètes de chacune. Recommander une option et dire pourquoi, en fonction des priorités convenues. Signaler les incompatibilités entre choix.
+3. Distinguer les choix du **GO**. Préciser les opérations, les objets et la cible couverts par la validation, y compris les changements de statut. Proposer une réponse courte, par exemple `1A · 2B · GO`. Le lecteur peut aussi répondre en toutes lettres. Placer les détails techniques et les preuves après les décisions.
+4. Après une réponse partielle, acter ce qui est clair et reprendre seulement les points ouverts, avec leurs numéros et lettres d’origine. Un choix seul ne vaut pas GO. Un GO seul ne complète pas une réponse manquante. Respecter les autorisations déjà accordées et poursuivre le travail indépendant.
+5. Avant un rappel, vérifier la dernière proposition, les réponses, le mandat et les sources autorisées. Si une option manque, la rechercher. Si elle reste inconnue, préciser ce qui manque et demander seulement l’information nécessaire. Ne jamais inventer une option ou réaffecter un ancien code. Si les effets changent, expliquer la différence avant de demander une nouvelle décision sur le changement.
+
+**Exemple après trois jours.** Une décision et une validation restent ouvertes. Vous avez choisi le CSV (1A). Le fichier sera lu par une équipe francophone.
+
+**2. Quel séparateur utiliser ?**
+
+- **2A — Virgule.** L’import existant fonctionne directement. L’équipe doit choisir le séparateur dans son tableur.
+- **2B — Point-virgule.** Le tableur de l’équipe ouvre les colonnes directement. Il faut ajuster l’import existant.
+
+Je recommande **2A** pour préserver l’import quotidien. Le **GO** autorise la mise à jour du brouillon d’export et de ses critères de test. Vous pouvez répondre `2A · GO`.
+
+Pour un geste isolé sans arbitrage ou une question ciblée sur un souci, garder le format court prévu par l’installation. Pour `$dev point`, restituer le rapport intégral du pilote. En campagne, joindre le [rappel à l’arrêt humain](references/blocages.md#rappeler-un-choix-en-campagne). En mode privé, transmettre les détails directement dans le chat autorisé et conserver des libellés neutres dans le suivi.
+
 ## Faire la recette et rendre le résultat
 
 Jouer le parcours convenu sur la révision et dans l’environnement autorisés. Conserver le scénario, la commande ou le geste effectué, le résultat observé et les limites, sans donnée sensible. Dans l’exemple du CSV, ouvrir le fichier téléchargé et comparer ses lignes aux commandes attendues. Une suite de tests réussie et un export réellement téléchargé répondent à deux questions différentes.
