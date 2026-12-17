@@ -1,5 +1,7 @@
 # Cadrer un résultat vérifiable
 
+Dans un [fil neuf](lanceur.md#ouvrir-un-cadreur), partir de la demande et de la fiche utile. Vérifier qui tient déjà le dossier. Si un autre CADRE en est responsable, limiter le travail à une mission distincte ou attendre un transfert vérifié avant de reprendre son mandat.
+
 Partir du besoin, de `PROJECT.md`, des décisions existantes et d’`ORGANISATION.md`. Identifier le livrable, les utilisateurs concernés, le périmètre et les actions déléguées. Une réponse manquante reste ouverte.
 
 ## Conduire le cadrage

@@ -1,5 +1,10 @@
 # Changelog du socle public
 
+## 4.5.1 — Ouverture des cadreurs — 17/12/2026
+
+- `--nouveau` crée un fil CADRE distinct, même pour une demande identique. Le profil peut activer cette règle par défaut.
+- `--garder <chat>` retrouve le fil demandé. Le responsable du dossier et les contrôles des déblocages automatiques restent en place.
+
 ## 4.5.0 — Cadrage progressif et continuité du contexte — 15/12/2026
 
 Le cadrage s’adapte à la complexité, même pour une seule tâche. Le responsable de cadrage garde la vision globale et présente un arbitrage à la fois. Les missions ciblées disposent d’un historique des décisions, de vues Markdown et d’une fiche de reprise. Le pilote suit les échanges jusqu’à intégration, contrôle les révisions et protège les chats interactifs et les transferts. Voir [le parcours](WORKFLOW.md) et [la coordination](references/coordination.md).

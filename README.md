@@ -2,7 +2,7 @@
 
 Avec `$dev`, vous pilotez un projet de développement depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous reprenez le travail, vous retrouvez les choix validés, les preuves des tests et la prochaine action.
 
-[Installer avec un agent](#installer-avec-un-agent) · [Voir un exemple](#exemple--ajouter-un-export-csv) · [Consulter les commandes](SKILL.md) · [Lire la fiche PDF](docs/fiche/fiche-dev-v4.5.0.pdf)
+[Installer avec un agent](#installer-avec-un-agent) · [Voir un exemple](#exemple--ajouter-un-export-csv) · [Consulter les commandes](SKILL.md) · [Lire la fiche PDF](docs/fiche/fiche-dev-v4.5.1.pdf)
 
 ## Ce que vous installez et ce que vous personnalisez
 
@@ -26,13 +26,13 @@ Le socle demande de vérifier le mandat avant de livrer. Une équipe peut écrir
 
 ## Installer avec un agent
 
-Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. Vous pouvez [télécharger la version 4.5.0](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/tags/v4.5.0.zip) ou laisser l’agent la récupérer. La branche de référence est `main`.
+Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. Vous pouvez [télécharger la version 4.5.1](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/tags/v4.5.1.zip) ou laisser l’agent la récupérer. La branche de référence est `main`.
 
 Dans un chat privé de votre organisation, copiez cette consigne.
 
 ```text
 Installe WorkFlowOpenCodex depuis https://github.com/pahessemann/WorkFlowOpenCodex
-(version v4.5.0) dans ~/.agents/skills/dev/. Suis la procédure du README.
+(version v4.5.1) dans ~/.agents/skills/dev/. Suis la procédure du README.
 
 Vérifie d’abord si le poste possède déjà un profil ORGANISATION.md.
 Conserve les fichiers privés et les réglages existants.
@@ -110,6 +110,8 @@ Le [cadrage](WORKFLOW.md#choisir-la-profondeur-du-cadrage) dépend des risques e
 À chaque [demande de décision](WORKFLOW.md#décisions-et-rappels), CADRE rappelle les acquis et présente les options, leurs conséquences et sa recommandation. **Choisir une option fixe le plan. Donner le GO autorise uniquement les opérations annoncées sur les cibles indiquées.**
 
 ## Quelle commande utiliser ?
+
+**Ouvrir un cadreur.** Pour démarrer chaque cadrage dans un fil neuf, ajoutez la ligne `cadreur_neuf_par_defaut: true` dans votre `ORGANISATION.md`. Sans cette ligne, le lanceur peut retrouver un chat existant. Vous pouvez toujours demander un nouveau fil ou désigner le fil à rouvrir. Une ouverture conserve le responsable du projet. [Détails du lanceur](references/lanceur.md#ouvrir-un-cadreur).
 
 | Votre besoin | À saisir dans le chat Codex |
 | --- | --- |

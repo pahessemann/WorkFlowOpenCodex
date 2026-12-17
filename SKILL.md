@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.5.0
+# Orchestrateur de développement · 4.5.1
 
 ## À l’ouverture et à la reprise
 
@@ -32,7 +32,7 @@ Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt e
 | `$dev issue <ID>` | Traiter une issue dans un chat DEV (`issue.md`). |
 | `$dev iteration <ID>` | Affiner une fonction existante, demande après demande (`iteration.md`). |
 | `$dev finaliser <ID>` | Finaliser une issue dans les limites du mandat (`finalisation.md`). |
-| `$dev cadrage <sujet>` | Adapter le [cadrage](references/cadrage.md) au risque et aux inconnues. Retrouver le CADRE du projet via la [coordination](references/coordination.md). |
+| `$dev cadrage <sujet>` | Adapter le [cadrage](references/cadrage.md) au risque et aux inconnues. Appliquer la [préférence d’ouverture](references/lanceur.md#ouvrir-un-cadreur) du profil. Vérifier le responsable via la [coordination](references/coordination.md). |
 | `$dev cadrage-court <ID\|sujet>` | Préparer ou modifier une issue simple ([parcours court](references/cadrage-court.md)). |
 | `$dev projet <nom>` | Raccorder le dépôt et vérifier son contrat de projet (`projet.md`). |
 | `$dev point [campagne…]` | Rendre le rapport complet du pilote, rubriques et ligne d’état comprises (`point.md`). |

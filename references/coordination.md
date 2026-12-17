@@ -1,4 +1,8 @@
-# Coordination des missions · 4.5.0
+# Coordination des missions · 4.5.1
+
+## Ouvrir un fil sans transférer la mission
+
+Le [lanceur](lanceur.md#ouvrir-un-cadreur) peut créer un autre fil pour le même sujet. Vérifier le dossier avant de travailler. Seul un transfert vérifié change le responsable. Une ouverture ne relance ni le dossier ni sa campagne.
 
 ## Quand l’utiliser
 

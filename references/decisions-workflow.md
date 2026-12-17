@@ -36,3 +36,7 @@ Chaque demande doit suffire pour répondre après une interruption. La 4.4.0 con
 ## Cadrage progressif · 15 décembre 2026
 
 Pour éviter les pertes de contexte, CADRE conserve la vue du projet et présente un arbitrage à la fois. AUTO pilote l’exécution. Le réveil réutilise le registre, vérifie le dernier propriétaire et conserve les chats interactifs. Cette règle remplace les questions groupées du cadrage et la recréation directe des orchestrateurs. Voir WORKFLOW.md, references/coordination.md, scripts/pilote.mjs, scripts/coordination.mjs et scripts/memoire.mjs.
+
+## Ouverture des cadreurs · 4.5.1
+
+17/12/2026 — Pour éviter de rouvrir un ancien échange sur un sujet identique, distinguer création de fil et attribution de mission. Préférence locale facultative, reprise explicite et déblocages automatiques préservés. Voir `scripts/pilote.mjs`, `WORKFLOW.md` et les références du lanceur, d’ACCUEIL, de cadrage et de coordination.

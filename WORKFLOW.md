@@ -27,6 +27,8 @@ Pour un sujet complexe, conserver une synthèse du projet et décomposer le suje
 
 ### Coordonner le projet et la campagne
 
+Pour une demande de cadreur, appliquer le [choix du profil](references/lanceur.md#ouvrir-un-cadreur). Distinguer « reprendre un sujet » et « rouvrir ce chat ». L’ouverture d’un fil neuf laisse l’attribution des missions intacte.
+
 Un seul **CADRE principal par projet** garde la synthèse, rapproche les conclusions et présente un seul arbitrage à la fois. Les spécialistes temporaires peuvent enquêter en parallèle dans les limites de leur mission. Ils rendent leurs conclusions et leurs preuves à CADRE. **AUTO** (ou SUP en mode supervisé) coordonne une campagne et poursuit les travaux indépendants pendant une attente. Une mission peut exister sans campagne et sans Linear.
 
 Pour une demande de travail reçue dans le mauvais chat du workflow, retrouver le responsable par identifiant et utiliser le [relais du pilote](references/coordination.md), y compris entre hôtes. Transmettre la demande avec son identifiant et les limites du mandat. Le demandeur vérifie le résultat avant de [confirmer son intégration](references/etats.md#états-dune-demande-de-coordination). Ne pas exécuter la même action dans le chat d’origine. Respecter les restrictions des chats de lecture et d’aide.

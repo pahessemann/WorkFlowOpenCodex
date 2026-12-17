@@ -16,6 +16,10 @@ Demandez par exemple « Que fait `$dev discuter catalogue` ? ». AIDE répond en
 | `$dev cadrage catalogue de démonstration` ou `$dev discuter catalogue` | Transmettre la commande explicite au [lanceur](lanceur.md) avec `--depuis-role AIDE` et le modèle effectif. Suivre la destination qu’il indique. |
 | « Ouvre le chat pour le catalogue » avec plusieurs destinations plausibles | Poser une seule question sur la destination et attendre la réponse avant toute ouverture. |
 
+### Demander un cadreur
+
+Pour une demande explicite de cadreur dans le workflow, utiliser le [lanceur](lanceur.md#ouvrir-un-cadreur) et afficher le fil qu’il renvoie par son identifiant. « Ouvre un cadreur pour reprendre le catalogue » désigne le sujet. Avec la préférence de fil neuf, ouvrir un nouveau chat directement. « Rouvre le cadreur précédent du catalogue » demande une réouverture explicite via `--garder`. La création d’un chat seule n’autorise aucun travail supplémentaire.
+
 ### Ouvrir un chat libre
 
 Utiliser la création native `create_thread` avec un premier message autonome dans `prompt`. Inclure la tâche et les seuls éléments désignés pour ce chat. Omettre l’historique d’ACCUEIL, son profil de rôle, sa fiche et ses consignes de suivi. Choisir `target.type = projectless` par défaut. Pour un projet explicitement choisi, retrouver son `projectId` avec `list_projects`, puis utiliser cet identifiant, `target.type = project` et `environment.type = local`. Si ce projet est introuvable, le signaler avant de créer le chat.

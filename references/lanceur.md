@@ -2,6 +2,16 @@
 
 Depuis [🏠 ACCUEIL](aide.md), seules les commandes de workflow explicitement demandées empruntent ce parcours. Pour une commande de rôle, transmettre `--depuis-role AIDE` avec le modèle réel d’ACCUEIL. Une demande de chat libre passe par la création native locale. Une question, même si elle cite une commande, reçoit sa réponse dans ACCUEIL. ❓ AIDE répond en français et indique `$dev accueil` à qui souhaite ouvrir un chat.
 
+## Ouvrir un cadreur
+
+Le pilote lit la ligne exacte `cadreur_neuf_par_defaut: true` dans `ORGANISATION.md` à côté du fichier de configuration actif. Si elle est présente, toute demande de cadreur crée un fil neuf, même si le projet, l’objet ou le modèle correspondent à un chat ouvert. Aucun choix entre des sujets proches. Sans cette ligne, la recherche habituelle s’applique.
+
+- `node <pilote> lancer cadrage <sujet> --nouveau --fiche-stdin` force un fil neuf avec ou sans préférence. Y afficher le nouvel identifiant renvoyé et ouvrir ce fil dans l’application. En cas de création manuelle, suivre la fiche reçue.
+- `--garder <chat>` permet de rouvrir explicitement un fil identifié. Si la destination est ambiguë, demander laquelle. Les deux options sont incompatibles.
+- Transmettre uniquement la fiche utile. Conserver les anciens fils sans les relancer ni les archiver. Les déblocages automatiques gardent leur contrôle des doublons.
+
+## Attribution et délégation
+
 **Responsable de la mission.** Consulter la [coordination](coordination.md) avant de choisir un chat. Retrouver le CADRE principal par projet, AUTO ou SUP par campagne. Un spécialiste temporaire a sa propre mission et rend sa conclusion au CADRE du projet. Un nouveau sujet ou un modèle compatible n’autorise pas à remplacer le responsable. Respecter les périmètres privés. En cas d’erreur de destinataire, transmettre par le pilote sous le même identifiant et avec les mêmes limites.
 
 **Règle de délégation.** Pour une commande routée, vérifier le modèle, le rôle et la responsabilité de la mission. Le chat courant ne peut l’exécuter que si ces trois conditions sont remplies. Dans les autres cas, suivre les règles de délégation ci-dessous.

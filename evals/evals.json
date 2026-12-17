@@ -1,5 +1,5 @@
 {
-  "version": "4.5.0",
+  "version": "4.5.1",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -17,6 +17,122 @@
     "integration": {"argv":["coordination","essai","integrer","--json-stdin"],"entree":{"chat":"c1","id":"r1","detail":"Deux lignes confirmées"}}
   },
   "cas": [
+    {
+      "id": "cadreur-neuf-profil",
+      "commande": "Le profil demande un fil neuf à chaque ouverture",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl"
+      },
+      "avant": [
+        {
+          "fichier": "ORGANISATION.md",
+          "contenu": "cadreur_neuf_par_defaut: true\n"
+        },
+        [
+          "lancer",
+          "cadrage",
+          "catalogue",
+          "--projet",
+          "demo",
+          "--depuis-role",
+          "ARCHI"
+        ]
+      ],
+      "argv": [
+        "lancer",
+        "cadrage",
+        "catalogue",
+        "--projet",
+        "demo",
+        "--depuis-role",
+        "ARCHI"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"cree\"",
+          "\"chat\": \"factice-2\""
+        ]
+      }
+    },
+    {
+      "id": "cadreur-neuf-explicite",
+      "commande": "--nouveau ouvre un fil distinct à sujet identique",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl"
+      },
+      "avant": [
+        [
+          "lancer",
+          "cadrage",
+          "catalogue",
+          "--projet",
+          "demo",
+          "--depuis-role",
+          "ARCHI"
+        ]
+      ],
+      "argv": [
+        "lancer",
+        "cadrage",
+        "catalogue",
+        "--projet",
+        "demo",
+        "--depuis-role",
+        "ARCHI",
+        "--nouveau"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"cree\"",
+          "\"chat\": \"factice-2\""
+        ]
+      }
+    },
+    {
+      "id": "cadreur-neuf-reouverture",
+      "commande": "--garder retrouve le fil demandé malgré la préférence",
+      "config": {
+        "hote": "atelier",
+        "appServerFactice": "as.jsonl"
+      },
+      "avant": [
+        {
+          "fichier": "ORGANISATION.md",
+          "contenu": "cadreur_neuf_par_defaut: true\n"
+        },
+        [
+          "lancer",
+          "cadrage",
+          "catalogue",
+          "--projet",
+          "demo",
+          "--depuis-role",
+          "ARCHI"
+        ]
+      ],
+      "argv": [
+        "lancer",
+        "cadrage",
+        "catalogue",
+        "--projet",
+        "demo",
+        "--depuis-role",
+        "ARCHI",
+        "--garder",
+        "factice-1"
+      ],
+      "attendu": {
+        "code": 0,
+        "contient": [
+          "\"action\": \"ouvrir\"",
+          "\"chat\": \"factice-1\""
+        ]
+      }
+    },
     {
       "id": "coord-menage",
       "commande": "T09/T13 • Protéger le CADRE et le spécialiste en attente, ignorer le chat libre homonyme",

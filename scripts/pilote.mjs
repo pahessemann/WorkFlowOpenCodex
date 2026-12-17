@@ -18,7 +18,7 @@ export const ETATS_ISSUE = ['en_attente', 'preflight', 'en_cours', 'revue', 'rec
 export const ETATS_CAMPAGNE = ['brouillon', 'en_cours', 'en_pause', 'close'];
 export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
-export const VERSION = '4.5.0';
+export const VERSION = '4.5.1';
 const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '🏠', ARCHI: '🏛', PROJET: '💬' };
 // v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par le responsable.
 const PASTILLE_DEV_CAMPAGNE = '🤖';
@@ -34,6 +34,8 @@ export function lireConfig(fichier = process.env.PILOTE_CONFIG || path.join(RACI
   if (!fs.existsSync(fichier)) refuser('CONFIGURATION ABSENTE', 'poste.local.json introuvable : ' + fichier);
   const c = JSON.parse(fs.readFileSync(fichier, 'utf8').replace(/^\uFEFF/, ''));
   for (const k of ['hote', 'modeles', 'etat']) if (c[k] === undefined) refuser('CONFIGURATION INCOMPLÈTE', 'clé manquante : ' + k);
+  const profil = path.join(path.dirname(path.resolve(fichier)), 'ORGANISATION.md');
+  c.cadreur_neuf_par_defaut = fs.existsSync(profil) && /^cadreur_neuf_par_defaut: true[ \t]*\r?$/m.test(fs.readFileSync(profil, 'utf8').replace(/^\uFEFF/, ''));
   c.etat = c.etat.replace(/^~(?=$|[\\/])/, os.homedir());
   c.admission ||= { dev_max: 4, lourdes_max: 1 };
   for (const v of Object.values(c.projets || {})) if (v.chemin && !path.isAbsolute(v.chemin)) v.chemin = path.join(c.etat, v.chemin);
@@ -1016,7 +1018,7 @@ function registresFusionnes(cfg) {
   if (!cfg.registre_distant) return local;
   try { const d = viaAtelier(cfg, ['chats']); return { ...Object.fromEntries(Object.entries(d).filter(([, v]) => appartientAuWorkflow(v)).map(([k, v]) => [k, { ...suiviChat(v), chat_id: k, hote: v.hote || 'atelier' }])), ...local }; } catch { return local; }
 }
-export async function lancerCommande(cfg, { commande, args = [], depuisModele = null, depuisRole = null, fiche = '', projet = null, criticite = null, garder = null, nouveau = false, prive = false }) {
+export async function lancerCommande(cfg, { commande, args = [], depuisModele = null, depuisRole = null, fiche = '', projet = null, criticite = null, garder = null, nouveau = false, prive = false, deblocageAutomatique = false }) {
   const spec = LANCEUR[commande]; if (!spec) refuser('COMMANDE INCONNUE', '$dev ' + commande);
   if (spec.clear) return { action: 'executer_ici', commande: '$dev clear', consigne: avecProfil('Reprendre le chat courant selon references/clear.md ; ne pas déléguer, ne pas archiver tant que le relais et le registre ne sont pas vérifiés. Vérifier la confirmation de réception de la fiche avant le rattachement.') };
   if (prive && (spec.direct || spec.inline)) refuser('CHAT DÉDIÉ REQUIS', '--prive accompagne la création d’un chat dédié');
@@ -1027,7 +1029,11 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
   if (spec.direct && !['poste', 'campagne', 'livrer'].includes(commande)) { try { return { action: 'executer_ici', commande: ligneCommande, resultat: executer([commande, ...args], cfg), consigne: 'commande déterministe exécutée par le lanceur : recopie resultat (ou son champ rendu/__texte) tel quel' }; } catch (e) { if (e instanceof Refus) throw e; } } // v2.19.2
   if (spec.direct) return { action: 'executer_ici', commande: ligneCommande, consigne: 'commande déterministe : node <pilote> ' + [commande, ...args].join(' ') + (commande === 'point' ? ' --texte, puis recopier la sortie telle quelle (lecture seule)' : '') + ', aucun modèle requis' };
   const r = router(cfg, { tache: spec.tache, criticite: spec.criticite || criticite || 'standard' });
-  if (spec.role==='CADRE' && projet && !prive && !nouveau && !garder) {
+  const cadre = spec.role === 'CADRE';
+  if (cadre && garder && nouveau) refuser('CHOIX INCOMPATIBLES', 'Choisir --garder <chat> ou --nouveau');
+  // Un déblocage interne conserve son identité stable, y compris après une interruption.
+  const cadreNeuf = cadre && !garder && !deblocageAutomatique && (nouveau || cfg.cadreur_neuf_par_defaut === true);
+  if (cadre && projet && !prive && !nouveau && !garder && !cadreNeuf) {
     const dossiers=demandeCoordination(cfg,[projet,'trouver'],{});
     if (dossiers.length) {
       const id=dossiers[0].cadre, x=registresFusionnes(cfg)[id];
@@ -1035,7 +1041,7 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
       return {action:'ouvrir',chat:id,hote:x.hote,titre:x.titre,modele:x.modele,dossiers,ligne:'→ '+x.titre,poster:ligneCommande+'\n'+fiche};
     }
   }
-  const ici = !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\//, '') === r.modele && !['AIDE', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
+  const ici = !cadreNeuf && !(cadre && garder) && !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\//, '') === r.modele && !['AIDE', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
   if (ici) return { action: 'executer_ici', commande: ligneCommande, modele: r.modele, consigne: 'le modèle du chat courant est celui du routeur : exécuter ici' };
   const resume = String(fiche || '').trim();
   if (spec.inline) {
@@ -1049,7 +1055,8 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
   if (spec.nouveau) return lancerDiscussion(cfg, { args, projet, resume, ligneCommande, r, prive });
   const objet = args.join(' ').trim() || commande;
   projet ||= Object.keys(cfg.projets || {}).find((p) => normaliserObjet(objet + ' ' + resume).includes(normaliserObjet(p))) || 'general';
-  const t = prive ? identitePrivee(spec.role) : titre(spec.role, projet, objet); const reg = registresFusionnes(cfg);
+  const t = prive ? identitePrivee(spec.role) : titre(spec.role, projet, objet);
+  const reg = cadreNeuf ? {} : registresFusionnes(cfg);
   const vivants = Object.values(reg).filter((x) => x.role === spec.role && !relaisSuspendu(reg, x.chat_id) && ['actif', 'attente_go', 'bloque', 'a_creer'].includes(x.statut || 'actif'));
   const ouvrirExistant = (x) => ({ action: 'ouvrir', chat: x.chat_id, hote: x.hote, titre: x.titre, modele: x.modele, ligne: '→ déjà ouvert : ' + x.titre + ' (' + nomCourt(x.modele) + ', ' + sectionDe(x.dossier) + ')' });
   if (garder) { const x = reg[garder]; if (!vivants.includes(x) || (prive && !x.prive)) refuser('CHAT INCONNU', 'vérifier l’identifiant et le mode privé'); return ouvrirExistant(x); }
@@ -1061,7 +1068,8 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
     dejaPosees[spec.role + ':' + normaliserObjet(objet)] = new Date().toISOString(); ecrireJson(qf, dejaPosees);
     return { action: 'question', candidats: proches.map((x) => ({ chat: x.chat_id, titre: x.titre })), question: 'Sujet proche d’un chat existant : lequel garder ? Relancer avec --garder <chat> pour le reprendre, ou --nouveau pour en créer un.' };
   }
-  const consigne = 'Fiche de lancement (rédigée par le chat lanceur, à compléter par la fiche ciblée du pilote si la mission est suivie) :\n' + resume + '\n\nCommande à exécuter : ' + ligneCommande + ' (lis ' + path.join(RACINE, 'SKILL.md').replace(/\\/g, '/') + ' et la référence de la commande).';
+  const ouverture = cadreNeuf ? 'Fil CADRE neuf. Utiliser uniquement la fiche utile. Vérifier la coordination avant toute action. Le responsable en place conserve sa mission jusqu’à un transfert vérifié. Ne relancer ni archiver aucun ancien fil.\n' : '';
+  const consigne = ouverture + 'Fiche de lancement (rédigée par le chat lanceur, à compléter par la fiche ciblée du pilote si la mission est suivie) :\n' + resume + '\n\nCommande à exécuter : ' + ligneCommande + ' (lis ' + path.join(RACINE, 'SKILL.md').replace(/\\/g, '/') + ' et la référence de la commande).';
   try {
     const c = await ouvrirChatTravail(cfg, { role: spec.role, projet, objet, modele: r.modele, consigne, prive });
     return { action: 'cree', chat: c.chat, hote: c.delegue_a || cfg.hote, titre: c.titre, dossier: sectionDe(c.dossier), modele: r.modele, range: c.range ?? null, ligne: '→ ouvert : ' + c.titre + ' (' + nomCourt(r.modele) + ', ' + sectionDe(c.dossier) + ')' };
@@ -2249,7 +2257,7 @@ export async function cadreursAuto(cfg, c, { maintenant = new Date(), lanceur = 
   const lances = [];
   for (const i of choix) { const id = i.linear_id;
     const fiche = ['Cadreur de déblocage lancé par le réveil (v2.9) : la campagne ' + c.id + ' n’a pas bougé depuis ' + Math.round(immobileMin) + ' min.', 'Issue : ' + id + ' (' + (i.titre || '') + '), statut ' + i.statut + (i.arret ? ', arrêt ' + i.arret.attend + ' : ' + i.arret.quoi : '') + '.', 'Dernière ligne au journal : ' + (derniereDecision(cfg, c.id, id) || 'aucune') + '.', 'Contexte : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + ' ; journal ' + path.join(dossierCampagnes(cfg), c.id + '.decisions.md') + '.', 'Dans les limites du mandat validé : tu décides et publies, si le mandat le permet, une issue corrective (pilote.mjs campagne ajouter).', 'Conclusion obligatoire : node ' + RACINE + '/scripts/pilote.mjs decision ' + c.id + ' ' + id + ' "Conclusion du cadreur : <décision et suite> ; réservé au responsable : oui|non".', 'Réservé au responsable seulement pour une action irréversible, root ou hors mandat, avec la réponse proposée.'].join('\n');
-    try { const r = await lanceur(cfg, { commande: 'cadrage', args: ['deblocage-' + id], depuisRole: 'AUTO', projet: i.projet || c.projet, nouveau: true, fiche });
+    try { const r = await lanceur(cfg, { commande: 'cadrage', args: ['deblocage-' + id], depuisRole: 'AUTO', projet: i.projet || c.projet, nouveau: true, deblocageAutomatique: true, fiche });
       const chat = r.chat || r.registre || null; modifierCampagne(cfg, c.id, (cc) => { trouverIssue(cc, id).cadreur = { le: maintenant.toISOString(), chat, action: r.action }; });
       decision(cfg, c.id, id, 'Cadreur de déblocage lancé par le réveil (v2.9) : campagne immobile depuis ' + Math.round(immobileMin) + ' min ; ' + (r.action === 'ouvrir' ? 'cadreur déjà ouvert ' : 'chat ') + (chat || r.action) + '.'); lances.push({ issue: id, action: r.action, chat });
     } catch (e) { lances.push({ issue: id, erreur: e.message }); } }
