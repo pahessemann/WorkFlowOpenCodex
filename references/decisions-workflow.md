@@ -1,5 +1,7 @@
 # Journal des choix de conception du socle
 
+En 4.6.0, vérifier le profil avant toute lecture privée. Pour `perso`, utiliser le routage isolé. `global` et `decisions` appliquent les droits de la source. Une réponse dans le tableau passe par le pilote. Voir le [guide ACCUEIL](accueil460.md).
+
 Les identifiants historiques permettent de retrouver les capacités introduites. Les mandats, outils retenus et seuils d’une installation figurent dans son `ORGANISATION.md` et sa configuration locale. Les versions correspondantes sont recensées dans le [changelog](../CHANGELOG.md).
 
 | Repère | Capacité publique |
@@ -40,3 +42,7 @@ Pour éviter les pertes de contexte, CADRE conserve la vue du projet et présent
 ## Ouverture des cadreurs · 4.5.1
 
 17/12/2026 — Pour éviter de rouvrir un ancien échange sur un sujet identique, distinguer création de fil et attribution de mission. Préférence locale facultative, reprise explicite et déblocages automatiques préservés. Voir `scripts/pilote.mjs`, `WORKFLOW.md` et les références du lanceur, d’ACCUEIL, de cadrage et de coordination.
+
+## 17 décembre 2026 · 4.6.0 · Réserves de recette
+
+Les deux hôtes peuvent être décalés. Pour les nouvelles liaisons, vérifier la fraîcheur par défi signé à usage unique et refuser le mélange de protocoles. Éprouver le quorum hors des disques partagés, contrôler la copie distante après dépôt et vérifier l’origine exacte de l’interface. Voir `transport-ateliers.mjs`, `continuite-rpc.mjs`, `secours460.mjs`, `tableau.mjs`, `migration460.mjs` et les essais T03, T10–12, T21, T25–30, T36 et T43–45. Le GO couvre la recette sur copies. L’activation reste distincte.

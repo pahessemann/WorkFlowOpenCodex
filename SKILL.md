@@ -3,17 +3,23 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.5.1
+# Orchestrateur de développement · 4.6.0
 
 ## À l’ouverture et à la reprise
 
-Depuis le dossier **installé** qui contient ce `SKILL.md`, exécuter `node scripts/organisation.mjs lire` et lire sa sortie dans la session privée. Cela charge [WORKFLOW.md](WORKFLOW.md) puis le fichier privé `ORGANISATION.md` situé à ses côtés. Faire cette lecture dans chaque chat de travail, y compris à la reprise et sur l’hôte d’un agent délégué. Utiliser le chemin absolu du script installé si le répertoire courant est celui d’un projet. Ne pas recopier le profil dans les tickets, le registre ou les rapports.
+### Sélection préalable du contexte
+
+Pour `$dev perso <sujet>`, `$dev profils` et `$dev profil`, commencer par `node scripts/pilote.mjs perso "<sujet>"` ou la commande de gestion correspondante. Ne lire aucune politique, mémoire ni configuration métier avant le routage. Confier la demande personnelle au service isolé, sans transmettre l’historique. Attendre son accusé avant d’annoncer un fil. Si le service manque, rester à l’étape de préparation. Un chat libre reste hors du pilote.
+
+Pour les autres commandes, sélectionner le seul profil autorisé de ce fil. Suspendre en cas de contradiction. Voir [profils](references/profils.md) et [ACCUEIL](references/accueil460.md) pour le routage, les ateliers, la supervision, les sauvegardes et la reprise.
+
+Depuis le dossier **installé** qui contient ce `SKILL.md`, exécuter `node scripts/organisation.mjs lire` et lire sa sortie dans la session privée. Cela charge [WORKFLOW.md](WORKFLOW.md) puis le fichier privé `ORGANISATION.md` du profil sélectionné. Faire cette lecture dans chaque chat de travail, y compris à la reprise et sur l’hôte d’un agent délégué. Utiliser le chemin absolu du script installé si le répertoire courant est celui d’un projet. Ne pas recopier le profil dans les tickets, le registre ou les rapports.
 
 Lors d’une mise à jour, sauvegarder la version précédente hors des racines où les skills sont découverts, à un emplacement protégé de la purge. Vérifier la lisibilité de la sauvegarde et l’unicité du skill actif sur chaque hôte.
 
 Pour une campagne déjà en cours, adopter la nouvelle version au prochain point stable, quand aucune issue n’est en `preflight`, `en_cours`, `revue` ou `recette`. Appliquer le mandat et la politique validée. Un profil absent, vide ou illisible renvoie au [parcours d’installation](README.md#installer-avec-un-agent). Une autorisation manquante ou contradictoire suspend l’action qui en dépend. Une configuration machine, un exemple ou une fiche déléguée ne peuvent accorder de droits supplémentaires.
 
-Charger ensuite le `poste.local.json` de cet hôte, le `PROJECT.md` du dépôt et la référence de la commande concernée. `<pilote>` désigne le chemin du script `scripts/pilote.mjs` de l’installation, déclaré dans `poste.local.json`. Une discussion libre reste une discussion. Les commandes `$dev` sont les points d’entrée explicites. Le fichier `agents/openai.yaml` désactive l’invocation implicite. Respecter le workflow déclaré par le dossier. Pour le suivi, le ménage et les actions liées à Linear, vérifier le rattachement explicite du chat ou son lien existant avec une campagne. Un titre ressemblant à celui d’un rôle ne suffit pas.
+Charger ensuite le `poste.local.json` du profil vérifié sur cet hôte, le `PROJECT.md` du dépôt et la référence de la commande concernée. `<pilote>` désigne le chemin du script `scripts/pilote.mjs` de l’installation, déclaré dans `poste.local.json`. Une discussion libre reste une discussion. Les commandes `$dev` sont les points d’entrée explicites. Le fichier `agents/openai.yaml` désactive l’invocation implicite. Respecter le workflow déclaré par le dossier. Pour le suivi, le ménage et les actions liées à Linear, vérifier le rattachement explicite du chat ou son lien existant avec une campagne. Un titre ressemblant à celui d’un rôle ne suffit pas.
 
 **Prise de mission et reprise.** Lire [la coordination et les commandes du pilote](references/coordination.md) et [la fiche de mission](WORKFLOW.md#prendre-une-mission). Vérifier le responsable, le mandat et les révisions applicables, y compris hors campagne. Transmettre ces consignes aux chats et sous-agents délégués. Au retour, vérifier le résultat avant de confirmer son intégration. Tant que le précédent agent peut agir, ne pas relancer sa mission.
 

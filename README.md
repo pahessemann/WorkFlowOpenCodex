@@ -1,8 +1,30 @@
-# WorkFlowOpenCodex
+# WorkFlowOpenCodex · 4.6.0
 
-Avec `$dev`, vous pilotez un projet de développement depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous reprenez le travail, vous retrouvez les choix validés, les preuves des tests et la prochaine action.
+Avec `$dev`, vous pilotez un projet depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous revenez, vous retrouvez les choix validés, les tests effectués et la prochaine action.
 
-[Installer avec un agent](#installer-avec-un-agent) · [Voir un exemple](#exemple--ajouter-un-export-csv) · [Consulter les commandes](SKILL.md) · [Lire la fiche PDF](docs/fiche/fiche-dev-v4.5.1.pdf)
+[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.6.0.pdf) · [Notes de version](CHANGELOG.md)
+
+## Par où commencer ?
+
+Dans Codex, ouvrez **ACCUEIL** avec `$dev accueil`. Indiquez le résultat souhaité ou utilisez directement une commande.
+
+| Votre besoin | Comment commencer |
+| --- | --- |
+| Obtenir une réponse ou confier une tâche ponctuelle | Demandez un **chat libre**. Il reste hors du pilote et des campagnes. |
+| Travailler sur un projet personnel | `$dev perso <sujet>` transmet le seul sujet à un nouveau fil personnel isolé. Le cadrage s’adapte à la complexité. Les procédures et la documentation de l’entreprise restent à l’écart. |
+| Travailler pour une organisation | `$dev profils` liste les espaces accessibles. `$dev profil <id>` ouvre un nouveau fil rattaché à l’espace choisi. |
+| Retrouver les arbitrages en attente | `$dev decisions` rappelle les options, leurs conséquences et la portée du GO. |
+| Suivre plusieurs travaux | `$dev global` résume les interventions autorisées. `$dev tableau` ouvre la vue interactive. |
+
+**Pour essayer le tableau sans installation**, téléchargez et décompressez [la version 4.6.0](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/tags/v4.6.0.zip), puis ouvrez `assets/accueil/demo.html` dans votre navigateur. Les neuf vues utilisent des données fictives, hors ligne. Dans *Décisions*, sélectionnez une option pour voir ce que sa validation autorise.
+
+### Ce que vous pouvez activer en 4.6.0
+
+- **[Profils et ACCUEIL](references/accueil460.md)** — Chaque fil garde son [profil](references/profils.md). Si une réponse se perd, ACCUEIL peut retrouver le reçu d’ouverture et le fil correspondant sans créer de doublon.
+- **[Ateliers](references/ateliers.md)** — `$dev init-atelier` guide le diagnostic de la première machine. `$dev ajout-atelier` vérifie les liaisons avec les autres. `$dev ateliers` permet ensuite de suivre leur état.
+- **[Continuité](references/continuite.md)** — Les ateliers configurés peuvent se coordonner sans le poste. Une reprise exige un mandat valide. `$dev sauvegardes` permet d’examiner les [points de reprise](references/sauvegardes.md) avant toute restauration.
+
+L’installation du socle ne démarre aucun service. Avant d’activer les [neuf vues en direct](references/interface460.md), les ouvertures de fils ou la coordination distante, vérifiez les comptes isolés, les connecteurs et les droits sur vos machines. Suivez les [contrôles sur copies](references/recette460.md). Sans confirmation du service de destination, une ouverture reste en préparation.
 
 ## Ce que vous installez et ce que vous personnalisez
 
@@ -26,13 +48,13 @@ Le socle demande de vérifier le mandat avant de livrer. Une équipe peut écrir
 
 ## Installer avec un agent
 
-Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. Vous pouvez [télécharger la version 4.5.1](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/tags/v4.5.1.zip) ou laisser l’agent la récupérer. La branche de référence est `main`.
+Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.6.0](https://github.com/pahessemann/WorkFlowOpenCodex/releases/tag/v4.6.0). La branche de référence est `main`.
 
-Dans un chat privé de votre organisation, copiez cette consigne.
+Pour configurer une organisation, copiez cette consigne dans un chat privé autorisé à lire ses règles.
 
 ```text
 Installe WorkFlowOpenCodex depuis https://github.com/pahessemann/WorkFlowOpenCodex
-(version v4.5.1) dans ~/.agents/skills/dev/. Suis la procédure du README.
+(version v4.6.0) dans ~/.agents/skills/dev/. Suis la procédure du README.
 
 Vérifie d’abord si le poste possède déjà un profil ORGANISATION.md.
 Conserve les fichiers privés et les réglages existants.
@@ -177,6 +199,8 @@ node "<chemin du workflow>/scripts/installer-hairline.mjs" hairline-source
 Le script lit les objets Git de la révision `034f4bf9902c6adcf3cf39d82f85e6010cb4e094`, installe ensemble `hairline-create` et `hairline-adopt` dans `~/.agents/skills` et désactive leur invocation implicite. Une seconde exécution vérifie les fichiers. Si une copie diffère, la sauvegarder hors des dossiers de skills et vérifier les différences avant son remplacement. Dans un nouveau chat, le rôle appelle le skill retenu par son nom. La dépendance applicative se décide lors de la [réalisation UI](references/ui-realisation.md).
 
 ## Mise à jour et restauration
+
+Pour passer de la 4.5.1 à la 4.6.0, répétez la [migration](references/migration460.md) et le retour arrière sur des copies avant toute modification des registres actifs.
 
 **Avant toute mise à jour**, inventorier récursivement sur chaque hôte les `SKILL.md` qui déclarent `name: dev-orchestrator` dans les racines de découverte, y compris dans les sous-dossiers cachés, renommés ou imbriqués dans le skill installé. Sauvegarder la copie à remplacer dans un dossier privé hors de ces racines et hors des zones nettoyées. Vérifier la sauvegarde en la relisant et en comparant la liste des chemins et les empreintes SHA-256 avec la source. Conserver cette sauvegarde indépendamment de toute archive de migration.
 

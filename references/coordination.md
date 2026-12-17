@@ -1,4 +1,6 @@
-# Coordination des missions · 4.5.1
+# Coordination des missions · 4.6.0
+
+En 4.6.0, vérifier le profil avant toute lecture privée. Pour `perso`, utiliser le routage isolé. `global` et `decisions` appliquent les droits de la source. Une réponse dans le tableau passe par le pilote. Voir le [guide ACCUEIL](accueil460.md).
 
 ## Ouvrir un fil sans transférer la mission
 

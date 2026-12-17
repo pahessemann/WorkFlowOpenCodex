@@ -116,14 +116,32 @@ export function servir(cfg, { port = null, fichierConfig = null } = {}) {
   const lireChats = memoire(() => pilote(cfg, ['chats', '--deux-hotes'], { fichierConfig }), R.cache_s * 1000);
   const lireCampagnes = memoire(() => campagnesTableau(cfg, fichierConfig), R.cache_s * 1000);
   const serveur = http.createServer(async (req, res) => {
-    if (!/^(127\.0\.0\.1|localhost|\[::1\])(:\d+)?$/.test(String(req.headers.host || ''))) return repondre(res, 403, { refus: 'HÔTE REFUSÉ', message: 'le tableau de bord ne répond qu’à 127.0.0.1' });
-    const p = new URL(req.url, 'http://127.0.0.1').pathname; const portReel = serveur.address().port;
+    const portReel=serveur.address().port,autorite=req.headers.host;
+    const autorites=['127.0.0.1','localhost','[::1]'].map(h=>portReel===80?h:h+':'+portReel);
+    if(!autorites.includes(autorite)||req.headersDistinct?.host?.length!==1)
+      return repondre(res,403,{refus:'HÔTE REFUSÉ'});
+    if(!req.url?.startsWith('/')||req.url.startsWith('//')||req.url.includes('\\'))
+      return repondre(res,400,{refus:'ADRESSE REFUSÉE'});
+    const p=new URL(req.url,'http://127.0.0.1').pathname;
+    const origine=req.headers.origin;
+    if((origine!==undefined||(req.method==='POST'&&['/api/action','/api/accueil/action'].includes(p)))&&(req.headersDistinct?.origin?.length!==1||origine!=='http://'+autorite))
+      return repondre(res,403,{refus:'ORIGINE REFUSÉE'});
+    if((cfg.profils_actifs||cfg.accueil460)&&p.startsWith('/api/')&&!['/api/accueil','/api/accueil/action','/api/version'].includes(p))return repondre(res,403,{refus:'ROUTE NON AUTORISÉE'});
+    if((cfg.profils_actifs||cfg.accueil460)&&p==='/api/version')return repondre(res,200,{version:VERSION,port:portReel,demarre_le});
     try {
       if (req.method === 'POST') {
-        if (p !== '/api/action') return repondre(res, 404, { refus: 'INCONNU', message: p });
-        const origine = String(req.headers.origin || ''); if (origine && !new RegExp('^http://(127\\.0\\.0\\.1|localhost):' + portReel + '$').test(origine)) return repondre(res, 403, { refus: 'ORIGINE REFUSÉE', message: origine });
+        if (!['/api/action','/api/accueil/action'].includes(p)) return repondre(res, 404, { refus: 'INCONNU', message: p });
         const fourni = String(req.headers['x-jeton'] || ''); if (!fourni) return repondre(res, 403, { refus: 'JETON ABSENT', message: 'ouvrir le tableau depuis ACCUEIL ($dev tableau) : l’URL porte le jeton de session' });
         if (fourni !== jeton) return repondre(res, 403, { refus: 'JETON INVALIDE', message: 'jeton d’une autre session du serveur : rouvrir le tableau depuis ACCUEIL' });
+        if(p==='/api/accueil/action'){
+          if(!origine||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return repondre(res,403,{refus:'ORIGINE OU FORMAT REFUSÉ'});
+          try{
+            const data=await lireCorps(req);
+            const resultat=await pilote(cfg,['accueil-action','--json-stdin'],{fichierConfig,entree:JSON.stringify(data)});
+            if(resultat?.ok!==true||resultat.requete!==data.requete)throw Error();
+            return repondre(res,200,resultat);
+          }catch{return repondre(res,409,{ok:false,refus:'Action non confirmée. Relire le relevé.'})}
+        }
         const corps = await lireCorps(req); const debut = Date.now();
         try { const resultat = await jouerAction(cfg, corps, { fichierConfig }); lirePoint.vider(); lireChats.vider(); lireCampagnes.vider(); journaliser(cfg, { action: corps.action, params: { ...corps, fiche: corps.fiche ? corps.fiche.split('\n')[0].slice(0, 80) + '…' : undefined }, ok: true, duree_ms: Date.now() - debut, resultat }); return repondre(res, 200, { ok: true, action: corps.action, resultat }); }
         catch (e) { const refus = e.titre || (e instanceof Refus ? e.titre : 'ERREUR'); journaliser(cfg, { action: corps.action, params: { ...corps, fiche: undefined }, ok: false, duree_ms: Date.now() - debut, refus, message: e.message }); return repondre(res, typeof e.code === 'number' && e.code >= 400 && e.code < 600 ? e.code : 409, { ok: false, action: corps.action, refus, message: e.message }); }
@@ -134,6 +152,20 @@ export function servir(cfg, { port = null, fichierConfig = null } = {}) {
       if (p === '/api/chats') { const m = await lireChats(); return repondre(res, 200, { releve_le: iso(m.le), erreur: m.erreur, atelier_injoignable: m.valeur?.atelier_injoignable || null, chats: chatsOuverts(m.valeur, cfg) }); }
       if (p === '/api/campagnes') { const m = await lireCampagnes(); return repondre(res, 200, { releve_le: iso(m.le), erreur: m.erreur, campagnes: m.valeur || [] }); }
       if (p === '/api/journal') return repondre(res, 200, { journal: lireJournal(cfg) });
+      if(p==='/api/accueil'){
+        if(req.headers['x-jeton']!==jeton)return repondre(res,403,{refus:'SESSION REQUISE'});
+        try{return repondre(res,200,await pilote(cfg,['global'],{fichierConfig}))}
+        catch{return repondre(res,503,{stale:true,refus:'Relevé non disponible'})}
+      }
+      if(p==='/accueil'||p.startsWith('/accueil/')||(p==='/'&&(cfg.profils_actifs||cfg.accueil460))){
+        const nom=p==='/'||p==='/accueil'||p==='/accueil/'?'index.html':p.slice(9);
+        if(!/^[a-z0-9][a-z0-9._-]*$/i.test(nom))return repondre(res,404,{refus:'INCONNU'});
+        const cible=path.join(RACINE,'assets','accueil',nom);
+        if(!fs.existsSync(cible))return repondre(res,404,{refus:'INCONNU'});
+        res.setHeader('Referrer-Policy','no-referrer');
+        res.setHeader('X-Frame-Options','DENY');
+        return repondre(res,200,fs.readFileSync(cible),TYPES[path.extname(nom)]||'application/octet-stream');
+      }
       const fichier = p === '/' ? 'index.html' : p.slice(1); const f = path.join(ASSETS, fichier);
       if (/^[a-z0-9][a-z0-9._-]*$/i.test(fichier) && fs.existsSync(f)) return repondre(res, 200, fs.readFileSync(f), TYPES[path.extname(fichier)] || 'application/octet-stream');
       repondre(res, 404, { refus: 'INCONNU', message: p });
@@ -203,4 +235,3 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       .catch((e) => { if (e instanceof Refus) { console.error(e.titre + ' — ' + e.message); process.exitCode = e.code; } else { console.error(e.stack || e.message); process.exitCode = 1; } });
   } else { console.error('usage : node tableau.mjs servir|url|arret, ou node tableau.mjs --servir [--port <n>]'); process.exitCode = 2; }
 }
-

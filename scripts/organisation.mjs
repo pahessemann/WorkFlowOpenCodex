@@ -1,9 +1,11 @@
 // Exécuter depuis l’installation du skill. Le répertoire courant peut être un projet.
 import { linkSync, lstatSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
 const socle = new URL('../WORKFLOW.md', import.meta.url);
-const politique = new URL('../ORGANISATION.md', import.meta.url);
+const racine = fileURLToPath(new URL('../', import.meta.url));
 
 function lire(fichier, nom) {
   const octets = readFileSync(fichier);
@@ -13,10 +15,10 @@ function lire(fichier, nom) {
   return contenu;
 }
 
-function installer(source) {
+function installer(source, politique) {
   if (lstatSync(politique, { throwIfNoEntry: false })) return 'Politique existante conservée.';
   const contenu = lire(source, 'Le profil validé');
-  const temporaire = new URL('../.organisation-' + randomUUID() + '.tmp', import.meta.url);
+  const temporaire = path.join(path.dirname(politique), '.organisation-' + randomUUID() + '.tmp');
   writeFileSync(temporaire, contenu, { flag: 'wx', mode: 0o600 });
   try {
     // Le profil devient visible en entier et une installation concurrente est préservée.
@@ -30,18 +32,40 @@ function installer(source) {
   return 'Politique installée.';
 }
 
+function routagePresent(base) {
+  return ['profils.local.json', 'profils.index.json'].some(nom =>
+    lstatSync(path.join(base, nom), { throwIfNoEntry: false }));
+}
+
 try {
-  const [commande, source, ...suite] = process.argv.slice(2);
-  if (commande === 'installer' && source && !suite.length) {
-    console.log(installer(source));
-  } else if (commande === 'lire' && !source) {
-    const workflow = lire(socle, 'WORKFLOW.md');
-    const organisation = lire(politique, 'ORGANISATION.md');
-    process.stdout.write(`WORKFLOW.md\n${workflow}\nORGANISATION.md\n${organisation}\n`);
-  } else {
-    throw new Error('Usage : organisation.mjs lire | installer <fichier-UTF-8-validé>');
+  const [commande, ...args] = process.argv.slice(2);
+  if (!['lire', 'installer'].includes(commande)) throw new Error();
+  const source = commande === 'installer' ? args.shift() : undefined;
+  if (commande === 'installer' && (!source || source.startsWith('--'))) throw new Error();
+  const options = {};
+  while (args.length) {
+    const option = args.shift();
+    if (option === '--perso' && !options.perso) options.perso = true;
+    else if (['--profil', '--chat', '--parent', '--projet'].includes(option) && args.length &&
+      !Object.hasOwn(options, option.slice(2))) options[option.slice(2)] = args.shift();
+    else throw new Error();
   }
-} catch (erreur) {
-  console.error(erreur.message);
+  const fichier = process.env.PILOTE_CONFIG || path.join(racine, 'poste.local.json');
+  const base = path.dirname(path.resolve(fichier));
+  // L’installation initiale historique reste autonome, même sans les autres scripts.
+  const gere = Object.keys(options).length || ['PILOTE_PROFILS', 'PILOTE_PROFIL', 'PILOTE_CHAT', 'PILOTE_PERSO']
+    .some(cle => process.env[cle] !== undefined) || routagePresent(base) || routagePresent(racine);
+  const profils = gere ? await import('./profils.mjs') : null;
+  const politique = path.join(racine, 'ORGANISATION.md');
+  if (commande === 'installer') {
+    const cible = gere ? profils.installationProfil(fichier, options, source) : { politique, source };
+    console.log(installer(cible.source, cible.politique));
+  } else {
+    const organisation = gere ? profils.lirePolitiqueProfil(fichier, options) : lire(politique, 'ORGANISATION.md');
+    const workflow = lire(socle, 'WORKFLOW.md');
+    process.stdout.write('WORKFLOW.md\n' + workflow + '\nORGANISATION.md\n' + organisation + '\n');
+  }
+} catch {
+  console.error('ORGANISATION.md inaccessible. Vérifier la sélection du profil et son installation.');
   process.exitCode = 1;
 }

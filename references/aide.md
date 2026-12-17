@@ -1,5 +1,7 @@
 # 🏠 ACCUEIL et ❓ AIDE
 
+En 4.6.0, vérifier le profil avant toute lecture privée. Pour `perso`, utiliser le routage isolé. `global` et `decisions` appliquent les droits de la source. Une réponse dans le tableau passe par le pilote. Voir le [guide ACCUEIL](accueil460.md).
+
 Les deux chats du poste ont des identifiants distincts et se retrouvent dans `00 Accueil`. `$dev accueil` mène au chat historique renommé 🏠 ACCUEIL. `$dev aide` mène au chat d’assistance ❓ AIDE, rangé à côté.
 
 ## Poser une question dans AIDE

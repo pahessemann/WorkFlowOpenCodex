@@ -18,7 +18,13 @@ export const ETATS_ISSUE = ['en_attente', 'preflight', 'en_cours', 'revue', 'rec
 export const ETATS_CAMPAGNE = ['brouillon', 'en_cours', 'en_pause', 'close'];
 export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
-export const VERSION = '4.5.1';
+import {lireConfigProfil,commandeProfils,rattacherFil,cheminProfil} from './profils.mjs';
+import {commandes460,commande460,brancher,evenement} from './integration460.mjs';
+export const VERSION = '4.6.0';
+const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
+const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
+function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
+
 const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '🏠', ARCHI: '🏛', PROJET: '💬' };
 // v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par le responsable.
 const PASTILLE_DEV_CAMPAGNE = '🤖';
@@ -30,12 +36,9 @@ export class Refus extends Error { constructor(titre, message, code = 2) { super
 const refuser = (titre, message, code) => { throw new Refus(titre, message, code); };
 
 // ---------- configuration ----------
-export function lireConfig(fichier = process.env.PILOTE_CONFIG || path.join(RACINE, 'poste.local.json')) {
-  if (!fs.existsSync(fichier)) refuser('CONFIGURATION ABSENTE', 'poste.local.json introuvable : ' + fichier);
-  const c = JSON.parse(fs.readFileSync(fichier, 'utf8').replace(/^\uFEFF/, ''));
+export function lireConfig(fichier=cheminConfig(),selection={}) {
+  const c=brancher(lireConfigProfil(fichier,selection));
   for (const k of ['hote', 'modeles', 'etat']) if (c[k] === undefined) refuser('CONFIGURATION INCOMPLÈTE', 'clé manquante : ' + k);
-  const profil = path.join(path.dirname(path.resolve(fichier)), 'ORGANISATION.md');
-  c.cadreur_neuf_par_defaut = fs.existsSync(profil) && /^cadreur_neuf_par_defaut: true[ \t]*\r?$/m.test(fs.readFileSync(profil, 'utf8').replace(/^\uFEFF/, ''));
   c.etat = c.etat.replace(/^~(?=$|[\\/])/, os.homedir());
   c.admission ||= { dev_max: 4, lourdes_max: 1 };
   for (const v of Object.values(c.projets || {})) if (v.chemin && !path.isAbsolute(v.chemin)) v.chemin = path.join(c.etat, v.chemin);
@@ -651,6 +654,10 @@ export async function executerLivraison(cfg, nom, { aBlanc = false, journal = nu
   if (info.livraison.utilise && !aBlanc) refuser('GO DÉJÀ UTILISÉ', 'ce GO a servi le ' + info.livraison.utilise + ' ; un nouveau GO du responsable est requis', 6);
   if (!info.plan_texte || sha256(info.plan_texte) !== info.livraison.sha256) refuser('PLAN MODIFIÉ DEPUIS LE GO', 'empreinte du plan ' + (info.plan_texte ? sha256(info.plan_texte).slice(0, 12) : 'absente') + ' ≠ empreinte validée ' + info.livraison.sha256.slice(0, 12) + ' : livraison refusée, nouveau GO requis', 6);
   const plan = extrairePlan(info.plan_texte);
+  if(!aBlanc&&cfg.sauvegardes?.actives){
+    if(!info.projet)refuser('PROJET NON IDENTIFIÉ','Vérifier le point de reprise');
+    evenement(cfg,info.projet,{type:'sensible'});
+  }
   const racine = (cfg.projets?.[info.projet] || {}).chemin || cfg.etat;
   const dossier = journal || path.join(racine, 'livrables', 'livraison', new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16));
   fs.mkdirSync(dossier, { recursive: true }); fs.writeFileSync(path.join(dossier, 'plan-livraison.md'), info.plan_texte);
@@ -703,6 +710,10 @@ export async function livrer(cfg, nom, { aBlanc = false } = {}) { refuserSiLivra
   if (!info.livraison?.sha256) refuser('GO ABSENT', nom + ' : aucun GO de livraison enregistré', 6);
   if (!info.plan_texte || sha256(info.plan_texte) !== info.livraison.sha256) refuser('PLAN MODIFIÉ DEPUIS LE GO', 'empreinte différente de celle validée au GO', 6);
   if (info.livraison.utilise && !aBlanc) refuser('GO DÉJÀ UTILISÉ', 'nouveau GO du responsable requis', 6);
+  if(!aBlanc&&cfg.sauvegardes?.actives){
+    if(!info.projet)refuser('PROJET NON IDENTIFIÉ','Vérifier le point de reprise');
+    evenement(cfg,info.projet,{type:'sensible'});
+  }
   const racine = (cfg.projets?.[info.projet] || {}).chemin || cfg.etat;
   const dossier = path.join(racine, 'livrables', 'livraison', new Date().toISOString().replace(/[:T]/g, '-').slice(0, 16) + (aBlanc ? '-a-blanc' : ''));
   const r = await executerLivraison(cfg, nom, { aBlanc, journal: dossier, echo: true });
@@ -931,7 +942,7 @@ export async function clearCreerAtelier(cfg, ancien, fiche) {
   try { const e = cfg.execution || {}; const source = a.prive ? await s.call('thread/read', { threadId: ancien, includeTurns: false }) : null;
     const cwd = source?.thread?.cwd || a.cwd || (cfg.projets?.[a.projet] || {}).chemin || cfg.etat;
     const t = await s.call('thread/start', { model: a.modele, cwd, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' });
-    const nouveau = t.thread?.id; if (!nouveau) refuser('CHAT NON CRÉÉ', 'identifiant absent');
+    const nouveau = t.thread?.id; if(nouveau)enregistrementProfil(cfg,nouveau); if (!nouveau) refuser('CHAT NON CRÉÉ', 'identifiant absent');
     await s.call('thread/name/set', { threadId: nouveau, name: a.titre });
     const texte = (a.prive ? CONSIGNE_CHAT_PRIVE + '\n' : '') + 'Reprise du chat précédent. Lis cette fiche, confirme sa réception et attends que le transfert soit confirmé avant toute action.\n\n' + String(fiche).trim() + '\n\n' + REGLE_LIGNE_ETAT;
     await s.call('turn/start', { threadId: nouveau, model: a.modele, effort: a.effort || 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte }] });
@@ -1307,6 +1318,13 @@ export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd,
   if (hote === 'local' || livraison) refuser('CHAT LOCAL INDISPONIBLE', (livraison ? 'chat de livraison' : 'chat local') + ' demandé pour ' + projet + ' : ' + MESSAGE_CHAT_LOCAL, 6);
   role = String(role).toUpperCase(); if (!['DEV', 'TEST', 'CADRE', 'PROTO', 'MS', 'RELAIS', 'BILAN', 'PROJET'].includes(role)) refuser('RÔLE INCONNU', role + ' (chats de travail : DEV, TEST, CADRE, PROTO, MS ; campagnes : pilote.mjs chat)');
   if (!modele) refuser('MODÈLE ABSENT', 'passer --modele <id issu du routeur>');
+  if(cfg.profils_actifs){
+    if(cwd)cheminProfil(cfg,cwd);
+    if(!cfg.appServerSocket&&!cfg.appServerFactice){
+      if(!cfg.services460?.ouvrirTravail)refuser('DESTINATION NON VÉRIFIÉE','Ouvrir depuis le service isolé du profil');
+      return cfg.services460.ouvrirTravail({profil_id:cfg.profil_id,role,projet,objet,modele,consigne,campagne,issue,effort,prive});
+    }
+  }
   if (!cfg.appServerSocket && !cfg.appServerFactice) {
     if (!cfg.ssh?.atelier || !cfg.pilote_atelier) refuser('APP-SERVER INDISPONIBLE', 'aucun app-server joignable sur cet hôte : le responsable doit renseigner appServerSocket, ou ssh.atelier et pilote_atelier dans poste.local.json');
     const args = ['chat-travail', role, projet, objet, '--modele', modele, '--effort', effort, '--consigne-stdin'];
@@ -1323,7 +1341,7 @@ export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd,
   try {
     const e = cfg.execution || {};
     const th = await s.call('thread/start', { model: id, cwd: cwd || (cfg.projets?.[projet] || {}).chemin || cfg.etat, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' });
-    const chat = th.thread.id;
+    const chat = th.thread.id; enregistrementProfil(cfg,chat);
     await s.call('thread/name/set', { threadId: chat, name: t.titre });
     const carte = ['▣ ' + t.titre, 'Chat       : ' + chat, 'Hôte       : ' + (cfg.hote === 'atelier' ? '☁ atelier' : '💻 local'), 'Modèle     : ' + modele].join('\n');
     const texte = carte + (prive ? '\nObjet de travail : ' + objet + '\n' + CONSIGNE_CHAT_PRIVE : '') + '\n\n' + regleAcces(cfg, chat) + '\n\n' + reglePoste(cfg) + '\n\n' + (role === 'DEV' ? regleCharge((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replace(/\\/g, '/'), campagne || HORS_CAMPAGNE) + '\n\n' : '') + (consigne || '') + '\n\n' + REGLE_LIGNE_ETAT; // v2.19 : mains du poste
@@ -1435,7 +1453,7 @@ export async function ouvrirChat(cfg, nom) {
   try {
     const cwd = (cfg.projets[c.projet] || {}).chemin || cfg.etat;
     const t = await s.call('thread/start', { model: r.catalogue, cwd, approvalPolicy: (cfg.execution || {}).approvalPolicy || 'never', sandbox: (cfg.execution || {}).sandbox || 'workspace-write' });
-    const thread = t.thread.id; const titreChat = titreCampagne(c).titre;
+    const thread = t.thread.id; enregistrementProfil(cfg,thread); const titreChat = titreCampagne(c).titre;
     await s.call('thread/name/set', { threadId: thread, name: titreChat });
     const texte = autonome ? ['▣ ' + titreChat, 'Chat       : ' + thread, 'Hôte       : ☁ ' + (c.hote_execution || cfg.hote), 'Modèle     : ' + r.modele + ' (campagne autonome)'].join('\n') + '\n\n' + consigneCampagneAutonome(cfg, c) + '\n' + regleAcces(cfg, thread) : consigneOrchestrateur(cfg, { ...c, chat: thread }, r.modele);
     const tour = await s.call('turn/start', { threadId: thread, model: r.catalogue, effort, ...parametresTour(cfg), input: [{ type: 'text', text: texte }] });
@@ -1511,6 +1529,11 @@ export function admettreEligibles(cfg, nom, { delaiMs = cfg.ouvrir_delai_ms || 6
 export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 } = {}) {
   if (clearEnAttente(cfg)) return { action: 'relais clear interrompu', consigne: 'node <pilote> clear recuperer' };
   const res = []; const { connecter } = await import('./appserver.mjs'); let s = null;
+  if(cfg.continuite){
+    const t=commande460(cfg,['continuite','reveil'],{},{});
+    res.push({action:'continuite',resultat:t});
+    if(t.coordinateur!==cfg.continuite.id)return res;
+  }
   try { const ab = releverAbonnement(cfg, { maintenant: maintenant.getTime() }); if (ab.action === 'releve') { const ca = compteAPrivilegier(lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (ca) res.push({ action: 'compte Anthropic qui expire le plus tôt (v2.19.4)', ...ca, bascule: basculerCompteAnthropic(cfg, ca.id) }); const fen = fenetreAConsommer(cfg, lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (fen) { for (const cp of listerCampagnes(cfg).filter((x) => x.statut === 'en_pause' && x.pause_motif === 'economie')) { try { res.push({ action: 'reprise : fenêtre à consommer (v2.20)', campagne: cp.id, compte: fen.compte, reste: fen.reste, heures: fen.heures, ...(await reprendreCampagne(cfg, cp.id, 'fenêtre à consommer : compte ' + fen.compte + ', ' + fen.reste + ' % libres, remise à zéro dans ' + fen.heures + ' h')) }); } catch (e) { res.push({ action: 'reprise : fenêtre à consommer', campagne: cp.id, erreur: e.message }); } } } } if (ab.action === 'releve') res.push({ action: 'relevé de l’abonnement (v2.17)', anthropic: ab.releve.anthropic?.pct ?? null, codex: ab.releve.codex?.pct ?? null, fable: ab.releve.fable_pct }); const mf = modeFournisseur(cfg); const ef = lireJson(fichierFournisseur(cfg), {}); if ((ef.effectif_note || 'claude') !== mf.effectif) { ecrireJson(fichierFournisseur(cfg), { ...ef, effectif_note: mf.effectif, historique: [...(ef.historique || []).slice(-30), { le: maintenant.toISOString(), mode: mf.mode, effectif: mf.effectif, raison: mf.raison }] }); res.push({ action: 'bascule de fournisseur (v2.17)', de: ef.effectif_note || 'claude', vers: mf.effectif, raison: mf.raison, roster: appliquerRosterSousAgents(cfg, mf.effectif) }); } } catch (e) { res.push({ action: 'relevé de l’abonnement', erreur: e.message }); }
   try { if (nettoyageDu(cfg, maintenant.getTime())) { const n = nettoyerDisque(cfg, { appliquer: true, maintenant: maintenant.getTime() }); res.push({ action: 'nettoyage du disque (v2.14)', resume: n.resume, erreurs: n.erreurs.length }); } } catch (e) { res.push({ action: 'nettoyage du disque', erreur: e.message }); }
   try {
@@ -1740,7 +1763,7 @@ export async function creerVoieRecette(cfg, nom) {
   try {
     const e = cfg.execution || {};
     const th = await s.call('thread/start', { model: r.catalogue, cwd: (cfg.projets?.[c.projet] || {}).chemin || cfg.etat, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' });
-    const chat = th.thread.id; await s.call('thread/name/set', { threadId: chat, name: t.titre });
+    const chat = th.thread.id; enregistrementProfil(cfg,chat); await s.call('thread/name/set', { threadId: chat, name: t.titre });
     const carte = ['▣ ' + t.titre, 'Rôle       : voie de recette de la campagne ' + nom + ' (v' + VERSION + ')', 'Chat       : ' + chat, 'Hôte       : ☁ ' + cfg.hote, 'Modèle     : ' + r.modele].join('\n');
     const texte = carte + '\n\nTu es la voie de recette de la campagne ' + nom + ' : tu prends les issues en recette ou fusionnées, tu joues leur recette et tu les clos, en parallèle de l’orchestrateur. Lis ' + RACINE + '/SKILL.md, references/test.md et references/recette-atelier.md, puis : node ' + RACINE + '/scripts/pilote.mjs recettes ' + nom + '.\n' + consigneVoie(cfg, c) + '\n' + regleAcces(cfg, chat);
     const tour = await s.call('turn/start', { threadId: chat, model: r.catalogue, effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte }] });
@@ -2951,7 +2974,7 @@ function options(argv) { const o = { _: [] }; for (let k = 0; k < argv.length; k
 export function executer(argv, cfg = null) { try { return executerBrut(argv, cfg); } catch (e) { if (e instanceof Refus && e.titre === 'ISSUE TRANSFÉRÉE' && e.de && e.vers && argv.includes(e.de)) return executerBrut(argv.map((x) => x === e.de ? e.vers : x), cfg); throw e; } }
 const COMMANDES_LANCEUR_SEUL = ['discuter', 'discute', 'discussion', 'cadrage', 'prototype', 'issue', 'iteration', 'milestone', 'cloture', 'cadrage-court', 'finaliser', 'projet', 'evolution']; // archi a sa propre sous-commande (archi enregistrer) // v2.19.1 : « lancer » oublié par un chat lanceur
 export function apiCoordination() {
-  return { verrou, registre:lireRegistreChats, campagne:lireCampagne, suspendu:clearEnAttente,
+  return { verrou, evenement, registre:lireRegistreChats, campagne:lireCampagne, suspendu:clearEnAttente,
     pause:relaisSuspendu, tour:parametresTour, ram:memoireBasse, creer:clearCreerAtelier,
     rattacher:clearRattacher, archiver:clearMarquerArchive,
     reprise:cfg=>({approvalPolicy:cfg.execution?.approvalPolicy||'never',sandbox:cfg.execution?.sandbox||'workspace-write'}),
@@ -2984,7 +3007,35 @@ function demandeCoordination(cfg,args,o) {
   } catch(e) { refuser('COORDINATION',e.message+(e.impact?' · '+JSON.stringify(e.impact):'')); }
 }
 function executerBrut(argv, cfg = null) {
-  const o = options(argv); const [cmd, ...a] = o._; const C = () => cfg || (cfg = lireConfig());
+  const o = options(argv); const [cmd, ...a] = o._;
+  if(cmd==='lancer'&&(['profils','profil','perso'].includes(a[0])||commandes460.has(a[0])))return executerBrut(argv.slice(1),cfg);
+  const entree460=()=>o['json-stdin']?JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,'')):{};
+  const nettoye=argv.filter(x=>x!=='--json-stdin');
+  if(cmd==='fil-destination'){
+    if(argv.length!==2||argv[1]!=='--json-stdin'||!routageActif())throw Error('Destination refusée');
+    const intention=entree460();
+    if(intention?.action!=='nouveau_fil'||intention.profil_type!=='personnel'||!intention.profil_id)throw Error('Destination refusée');
+    const c=lireConfig(cheminConfig(),{profil:intention.profil_id,perso:true,nouveau:true});
+    return import('./profils.mjs').then(m=>m.ouvrirFilPersonnel(c,intention))
+  }
+  if(['profils','profil','perso'].includes(cmd)) {
+    const plan=commandeProfils(lireConfigProfil(cheminConfig(),{gestion:true}),nettoye,entree460());
+    return plan;
+  }
+  const C=()=>cfg||(cfg=lireConfig(cheminConfig(),routageActif()?{projet:typeof o.projet==='string'?o.projet:undefined}:{}));
+  if((routageActif()||cfg?.profils_actifs||process.env.PILOTE_PERSO)&&
+      !['version','badge','aide'].includes(cmd)&&C().profil_type==='personnel'&&
+      !['global','decisions','accueil-action','sauvegarder','sauvegardes','restaurer','horloge-sauvegardes','coordination','contexte','tableau','memoire','reveil'].includes(cmd))
+    refuser('COMMANDE HORS PROFIL','Utiliser les outils isolés du profil personnel.');
+  if(commandes460.has(cmd)){
+    const c=C(),e=entree460();
+    if(c.hote==='local'&&(c.registre_distant||c.atelier_simule)&&!['init-atelier','reception-atelier','reception-continuite','secours-recevoir','secours-verifier','secours-repliquer','horloge-sauvegardes'].includes(cmd)){
+      if(c.profils_actifs&&!c.services460?.transmettre)refuser('PROFIL DISTANT NON VÉRIFIÉ','Configurer la liaison du profil');
+      if(c.profils_actifs)return c.services460.transmettre(c.profil_id,nettoye,e);
+      return appelAtelier(c,argv,o['json-stdin']?JSON.stringify(e):undefined);
+    }
+    return commande460(c,nettoye,e,{...apiCoordination(),campagnes:listerCampagnes,issues,lancer:lancerCommande});
+  }
   if (COMMANDES_LANCEUR_SEUL.includes(cmd) && !(cmd === 'projet' && !o['depuis-modele'] && !o['depuis-role'] && !o['fiche-stdin'])) return executerBrut(['lancer', ...argv], cfg); // ces commandes n’existent que par le lanceur : « lancer » est sous-entendu
   switch (cmd) {
     case 'etat': if (a[0] === 'chats') return chatsEtat(C(), { chats: o['chats-stdin'] ? JSON.parse(fs.readFileSync(0, 'utf8') || '[]') : o['chats-fichier'] ? lireJson(o['chats-fichier'], []) : [], local: !!o.local }); return etat(C(), a[0]);
@@ -3129,6 +3180,5 @@ function executerBrut(argv, cfg = null) {
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try { const r = await executer(process.argv.slice(2)); console.log(r && typeof r.__texte === 'string' ? r.__texte : JSON.stringify(r, null, 2)); }
-  catch (e) { if (e instanceof Refus) { console.error(e.titre + ' — ' + e.message); process.exitCode = e.code; } else { console.error(e.stack || e.message); process.exitCode = 1; } }
+  catch (e) { if(commandes460.has(process.argv[2])||['profils','profil','perso','fil-destination'].includes(process.argv[2])||routageActif()){console.error('ACTION REFUSÉE — Vérifier le profil, le mandat et la révision.');process.exitCode=2;} else if (e instanceof Refus) { console.error(e.titre + ' — ' + e.message); process.exitCode = e.code; } else { console.error(e.stack || e.message); process.exitCode = 1; } }
 }
-

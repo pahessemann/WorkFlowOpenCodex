@@ -1,3 +1,8 @@
 poste.local.json
 node_modules/
 /ORGANISATION.md
+
+/profils.local.json*
+/profils.index.json*
+/adaptateur*.cjs
+/.pilote/

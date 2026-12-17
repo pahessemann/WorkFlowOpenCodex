@@ -1,5 +1,14 @@
 # Changelog du socle public
 
+## 4.6.0 — Profils, ateliers et décisions dans ACCUEIL — 17/12/2026
+
+- Chaque fil reste lié à son profil. `$dev perso` ouvre un espace personnel isolé avec un cadrage adapté à la demande.
+- ACCUEIL rassemble les interventions et les décisions selon les droits du profil. Les reçus persistants permettent de retrouver une ouverture après une interruption sans la relancer.
+- Le tableau propose neuf vues et une démonstration autonome hors ligne. Le choix d’une option et le GO d’exécution restent distincts.
+- Les ateliers vérifient leurs identités et leurs liaisons par défis signés. La coordination vérifie les mandats avant une reprise.
+- Les sauvegardes incrémentales permettent de comparer les points de reprise et de préparer une restauration contrôlée.
+- Avant activation, vérifier les services locaux et répéter la [migration et le retour en 4.5.1](references/migration460.md) sur des copies.
+
 ## 4.5.1 — Ouverture des cadreurs — 17/12/2026
 
 - `--nouveau` crée un fil CADRE distinct, même pour une demande identique. Le profil peut activer cette règle par défaut.

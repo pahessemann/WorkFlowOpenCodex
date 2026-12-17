@@ -1,5 +1,11 @@
 # Conduire un travail avec `$dev`
 
+## Espace de travail et autorité
+
+Sélectionner le profil avant la lecture des données privées. Conserver ce rattachement pendant toute la vie du fil. Pour changer, ouvrir un autre fil sans réutiliser l’historique. Un fil personnel travaille directement ou propose de fractionner un travail complexe. Aucun outil, journal, document ou service de l’organisation n’est consulté ni modifié depuis ce fil.
+
+ACCUEIL présente les interventions autorisées par chaque profil. Le choix, son GO limité et sa réception par le responsable sont trois faits distincts. Un cadreur neuf ne remplace jamais le propriétaire d’une mission. Au réveil, relire la décision, le propriétaire, le mandat et la preuve de tout effet incertain. Suspendre les effets si l’autorité est incertaine. Consulter le [guide des commandes et des limites](references/accueil460.md).
+
 Une issue décrit un résultat vérifiable. Une campagne coordonne une ou plusieurs issues qui contribuent au même résultat. Le mandat fixe ce que les agents peuvent décider pour ce travail. Chaque organisation précise ses propres règles dans le fichier privé `ORGANISATION.md` de son installation.
 
 ## Ouvrir un chat ou obtenir de l’aide

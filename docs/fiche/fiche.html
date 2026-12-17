@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>WorkFlowOpenCodex · Commandes, décisions et reprise · 4.5.1</title>
+  <title>WorkFlowOpenCodex · Commandes, décisions et reprise · 4.6.0</title>
   <style>
     @page { size: A4; margin: 0; }
     * { box-sizing: border-box; }
@@ -71,7 +71,7 @@
 <body>
   <main>
     <section class="sheet" aria-labelledby="commandes">
-      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.5.1</span></header>
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.6.0</span></header>
       <div class="content">
         <h1 id="commandes">Quelle commande utiliser&nbsp;?</h1>
         <p class="lead">Dans ACCUEIL, saisissez la commande en remplaçant les termes entre chevrons. Citer une commande dans une question ne déclenche aucune action.</p>
@@ -79,12 +79,12 @@
         <h2>Poser une question ou ouvrir un chat</h2>
         <dl>
           <div>
-            <dt><code>$dev aide</code></dt>
-            <dd>Demander à AIDE «&nbsp;À quoi sert <code>$dev cadrage</code>&nbsp;?&nbsp;»</dd>
+            <dt><code>$dev accueil</code><br><code>$dev aide</code></dt>
+            <dd>Ouvrir un chat ou retrouver une décision avec ACCUEIL. Demander une explication à AIDE.</dd>
           </div>
           <div>
-            <dt><code>$dev accueil</code></dt>
-            <dd>Retrouver ACCUEIL pour ouvrir le bon chat. En cas de doute, il vous demande de préciser la destination.</dd>
+            <dt><code>$dev perso</code> sujet</dt>
+            <dd>Créer un fil personnel isolé, sans historique ni accès aux documents de l’organisation.</dd>
           </div>
         </dl>
         <aside>
@@ -118,15 +118,15 @@
         <h2>Retrouver le travail</h2>
         <dl>
           <div>
-            <dt><code>$dev point</code><br><code>$dev tableau</code></dt>
-            <dd>Lire le rapport complet du pilote, avec les blocages et la ligne d’état, ou ouvrir le tableau de bord local.</dd>
+            <dt><code>$dev global</code><br><code>$dev decisions</code></dt>
+            <dd>Voir les interventions puis choisir. Le GO autorise uniquement la portée affichée.</dd>
           </div>
           <div>
-            <dt><code>$dev clear</code></dt>
-            <dd>Alléger le chat courant en conservant son rôle et son historique. Voir la reprise en page 2.</dd>
+            <dt><code>$dev point</code><br><code>$dev tableau</code></dt>
+            <dd>Lire le rapport intégral ou ouvrir les vues du pilote. Pour reprendre un chat, utiliser <code>$dev clear</code>.</dd>
           </div>
         </dl>
-        <p>Avant un suivi, un ménage ou une action Linear, vérifier le rattachement du chat dans le registre.<br>Retrouver le mandat et l’état avec <code>pilote.mjs contexte &lt;campagne&gt;</code>.<br>Hors campagne, consigner le choix avec <code>pilote.mjs decision hors-campagne &lt;réf&gt; "&lt;décision&gt;"</code>.</p>
+        <p><code>$dev init-atelier</code> prépare le premier atelier. <code>$dev ajout-atelier</code> ajoute une capacité. <code>$dev ateliers</code> indique les places libres. <code>$dev sauvegardes</code> liste les points de reprise.</p>
 
         <p>Pour un agent de la passerelle, <code>--delai</code> fixe la durée d’exécution en secondes et <code>--attendre</code> limite l’attente du demandeur. Si elle expire, consulter <code>poste resultat &lt;tâche&gt;</code> avant toute relance.</p>
 
@@ -138,7 +138,7 @@
     </section>
 
     <section class="sheet" aria-labelledby="reprise">
-      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.5.1</span></header>
+      <header><strong>WorkFlowOpenCodex</strong><span>Guide pratique · 4.6.0</span></header>
       <div class="content">
         <h1 id="reprise">Décider et reprendre le travail</h1>
         <p class="lead">Un seul CADRE principal suit le projet et présente un choix à la fois. AUTO coordonne la campagne et poursuit les travaux indépendants dans les limites du mandat.</p>

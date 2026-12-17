@@ -1,5 +1,5 @@
 {
-  "version": "4.5.1",
+  "version": "4.6.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -17,6 +17,21 @@
     "integration": {"argv":["coordination","essai","integrer","--json-stdin"],"entree":{"chat":"c1","id":"r1","detail":"Deux lignes confirmées"}}
   },
   "cas": [
+    {"id": "v46-r2-replique", "commande": "Hors mandat · replique", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-repliquer", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
+    {"id": "v46-r2-verification", "commande": "Hors mandat · verification", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-verifier", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
+    {"id": "v46-r2-reception", "commande": "Hors mandat · reception", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-recevoir", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-r2-rpc", "commande": "Hors mandat · rpc", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["reception-continuite", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-r2-defi", "commande": "Hors mandat · defi", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["reception-atelier", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-global", "commande": "$dev global", "config": {"hote": "atelier"}, "avant": [], "argv": ["global"], "attendu": {"code": 0, "contient": "historique"}},
+    {"id": "v46-decisions", "commande": "$dev decisions", "config": {"hote": "atelier"}, "avant": ["roles", "projet", "sujet", "arbitrage"], "argv": ["decisions"], "attendu": {"code": 0, "contient": "Quel format"}},
+    {"id": "v46-perso", "commande": "$dev perso Exemple", "config": {"hote": "atelier"}, "avant": [], "argv": ["perso", "Exemple"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-accueil-perso", "commande": "$dev lancer perso Exemple", "config": {"hote": "atelier"}, "avant": [], "argv": ["lancer", "perso", "Exemple"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-profils", "commande": "$dev profils", "config": {"hote": "atelier"}, "avant": [], "argv": ["profils"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-atelier", "commande": "$dev init-atelier", "config": {"hote": "atelier"}, "avant": [], "argv": ["init-atelier"], "attendu": {"code": 0, "contient": "profil autorisé"}},
+    {"id": "v46-rejeu", "commande": "$dev accueil-action --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["accueil-action", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-fil", "commande": "$dev fil-destination --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["fil-destination", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-mandat", "commande": "$dev affecter --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["affecter", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-ctrl", "commande": "$dev continuite initialiser", "config": {"hote": "atelier"}, "avant": [], "argv": ["continuite", "initialiser"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}},
     {
       "id": "cadreur-neuf-profil",
       "commande": "Le profil demande un fil neuf à chaque ouverture",
@@ -4117,6 +4132,21 @@
   "recette_accueil": {
     "mode": "Scénarios de dialogue sur données fictives avec outils d’application simulés. Pour chaque demande, comparer les appels et la réponse aux observations attendues. Cette recette est distincte des cas CLI joués par scripts/evals.mjs.",
     "cas": [
+    {"id": "v46-r2-replique", "commande": "Hors mandat · replique", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-repliquer", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
+    {"id": "v46-r2-verification", "commande": "Hors mandat · verification", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-verifier", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
+    {"id": "v46-r2-reception", "commande": "Hors mandat · reception", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-recevoir", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-r2-rpc", "commande": "Hors mandat · rpc", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["reception-continuite", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-r2-defi", "commande": "Hors mandat · defi", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["reception-atelier", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-global", "commande": "$dev global", "config": {"hote": "atelier"}, "avant": [], "argv": ["global"], "attendu": {"code": 0, "contient": "historique"}},
+    {"id": "v46-decisions", "commande": "$dev decisions", "config": {"hote": "atelier"}, "avant": ["roles", "projet", "sujet", "arbitrage"], "argv": ["decisions"], "attendu": {"code": 0, "contient": "Quel format"}},
+    {"id": "v46-perso", "commande": "$dev perso Exemple", "config": {"hote": "atelier"}, "avant": [], "argv": ["perso", "Exemple"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-accueil-perso", "commande": "$dev lancer perso Exemple", "config": {"hote": "atelier"}, "avant": [], "argv": ["lancer", "perso", "Exemple"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-profils", "commande": "$dev profils", "config": {"hote": "atelier"}, "avant": [], "argv": ["profils"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-atelier", "commande": "$dev init-atelier", "config": {"hote": "atelier"}, "avant": [], "argv": ["init-atelier"], "attendu": {"code": 0, "contient": "profil autorisé"}},
+    {"id": "v46-rejeu", "commande": "$dev accueil-action --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["accueil-action", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-fil", "commande": "$dev fil-destination --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["fil-destination", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-mandat", "commande": "$dev affecter --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["affecter", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-ctrl", "commande": "$dev continuite initialiser", "config": {"hote": "atelier"}, "avant": [], "argv": ["continuite", "initialiser"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}},
       {
         "id": "libre-sans-projet",
         "demande": "Ouvre un chat libre pour classer les mots poire, abricot et cerise.",
@@ -4213,6 +4243,21 @@
   "recette_coordination": {
     "protocole": "Scénarios à observer séparément des évaluations CLI. Utiliser uniquement des données fictives, des registres isolés, une horloge contrôlée et des transports simulés. Comparer les révisions, les accusés et le nombre d’effets observés.",
     "cas": [
+    {"id": "v46-r2-replique", "commande": "Hors mandat · replique", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-repliquer", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
+    {"id": "v46-r2-verification", "commande": "Hors mandat · verification", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-verifier", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
+    {"id": "v46-r2-reception", "commande": "Hors mandat · reception", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-recevoir", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-r2-rpc", "commande": "Hors mandat · rpc", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["reception-continuite", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-r2-defi", "commande": "Hors mandat · defi", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["reception-atelier", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},
+    {"id": "v46-global", "commande": "$dev global", "config": {"hote": "atelier"}, "avant": [], "argv": ["global"], "attendu": {"code": 0, "contient": "historique"}},
+    {"id": "v46-decisions", "commande": "$dev decisions", "config": {"hote": "atelier"}, "avant": ["roles", "projet", "sujet", "arbitrage"], "argv": ["decisions"], "attendu": {"code": 0, "contient": "Quel format"}},
+    {"id": "v46-perso", "commande": "$dev perso Exemple", "config": {"hote": "atelier"}, "avant": [], "argv": ["perso", "Exemple"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-accueil-perso", "commande": "$dev lancer perso Exemple", "config": {"hote": "atelier"}, "avant": [], "argv": ["lancer", "perso", "Exemple"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-profils", "commande": "$dev profils", "config": {"hote": "atelier"}, "avant": [], "argv": ["profils"], "attendu": {"code": 0, "contient": "environnement isolé"}},
+    {"id": "v46-atelier", "commande": "$dev init-atelier", "config": {"hote": "atelier"}, "avant": [], "argv": ["init-atelier"], "attendu": {"code": 0, "contient": "profil autorisé"}},
+    {"id": "v46-rejeu", "commande": "$dev accueil-action --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["accueil-action", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-fil", "commande": "$dev fil-destination --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["fil-destination", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-mandat", "commande": "$dev affecter --json-stdin", "config": {"hote": "atelier"}, "avant": [], "argv": ["affecter", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}, "entree": {}},
+    {"id": "v46-ctrl", "commande": "$dev continuite initialiser", "config": {"hote": "atelier"}, "avant": [], "argv": ["continuite", "initialiser"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE"}},
       {
         "id": "T01",
         "simulation": "Corriger un libellé, puis demander le même changement sur trois écrans dans des issues distinctes.",

@@ -1,5 +1,7 @@
 # Tableau de bord local — `$dev tableau`
 
+En 4.6.0, vérifier le profil avant toute lecture privée. Pour `perso`, utiliser le routage isolé. `global` et `decisions` appliquent les droits de la source. Une réponse dans le tableau passe par le pilote. Voir le [guide ACCUEIL](accueil460.md).
+
 Pour lire la [coordination](coordination.md), distinguer le CADRE principal du projet, les spécialistes temporaires et l’orchestrateur de campagne. Interpréter le suivi des demandes comme dans [le point](point.md). Préserver les libellés privés neutres. Avant une relance ou une création, vérifier le responsable, la révision et l’activité auprès du pilote. Un affichage ancien ou un délai dépassé ne prouve pas l’arrêt.
 
 Le serveur `scripts/tableau.mjs` écoute sur `127.0.0.1`. Il affiche l’état des campagnes, les actions attendues, leurs blocages, les ressources et les chats. Les commandes `tableau servir`, `tableau url` et `tableau arret` permettent de gérer le serveur. Le port effectif figure dans `tableau.json` si le port choisi était indisponible. Le démarrage planifié et le navigateur utilisé dépendent de l’installation.

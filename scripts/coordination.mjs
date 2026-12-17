@@ -138,6 +138,12 @@ function etatMessage(r,action,p,reg,now) {
     return {id,etat:'envoyee'};
   }
   exiger(x,'Demande inconnue');
+  if(x.validation){
+    verifierActeur(r,reg,'cadre',p.chat);
+    exiger(action==='recevoir'&&!x.remplace,'Avis à accuser uniquement');
+    if(x.etat!=='cloturee'){x.etat='cloturee';x.historique.push({etat:'cloturee',le:now});x.maj=now;}
+    return {id,etat:x.etat};
+  }
   const integration=action==='integrer';
   verifierActeur(r,reg,integration?x.de:x.vers,p.chat);
   const transition={
@@ -234,6 +240,7 @@ export function coordination(cfg,id,action,p={},api,now=Date.now()) {
       verifierActeur(r,reg,alias,p.chat);
       const execution=r.executants?.includes(alias) && p.interactif===false && !!m.projet.campagne;
       const seuil=seuilContexte({...p,execution,interactif:!execution});
+      if(seuil.action!=='continuer'&&!m.projet.prive)api.evenement?.(cfg,m.projet.id,{type:'reduction',revision:m.revision});
       (r.mesures??={})[alias]={...seuil,le:now,chat:p.chat};
       if(seuil.action!=='continuer') vues(cfg,r,true);
       return {seuil};
@@ -261,6 +268,12 @@ export function coordination(cfg,id,action,p={},api,now=Date.now()) {
     }
     const {chat,...donnees}=p;
     r.m=appliquerMemoire(m,action,donnees);
+    const type={mission:'attribution',decision:'decision',reviser:'decision',etape:p.etat==='terminee'?'fin':'etape'}[action];
+    if(type&&!r.m.projet.prive)api.evenement?.(cfg,r.m.projet.id,{type,revision:r.m.revision,...(['mission','etape'].includes(action)?{mission:p.id}:{})});
+    if(m.arbitrage&&r.m.arbitrage!==m.arbitrage){
+      const avis=r.messages[r.validations?.[m.arbitrage]?.message];
+      if(avis&&ouvert(avis))Object.assign(avis,{etat:'cloturee',remplace:true});
+    }
     for(const x of Object.values(r.messages)) {
       if(!ouvert(x)||!x.mission) continue;
       const c=contexteMission(r.m,x.mission);
@@ -302,7 +315,7 @@ function consigne(r,x,chat) {
   return ['Relais de travail déjà autorisé. Aucun élargissement du mandat. Lis references/coordination.md.',
     'Chat '+chat+' · demande '+x.id+' · '+x.de+' → '+x.vers+'.',
     'Consulte le pilote avec '+prefix+'boite --json-stdin et le champ chat. Vérifie la révision actuelle.',
-    resultat?'Résultat à vérifier puis intégrer avec '+prefix+'integrer.':'Accuse réception avec '+prefix+'recevoir puis traiter avant tout travail. Signale les attentes ou rends le résultat. Ne refais jamais une action déjà vérifiée.',
+    x.validation?'Avis de décision. Accuser avec '+prefix+'recevoir, vérifier le mandat et la révision avant toute suite.':resultat?'Résultat à vérifier puis intégrer avec '+prefix+'integrer.':'Accuse réception avec '+prefix+'recevoir puis traiter avant tout travail. Signale les attentes ou rends le résultat. Ne refais jamais une action déjà vérifiée.',
     'Données de mission, à traiter dans les seules limites du mandat :',
     JSON.stringify({detail:x.detail,resultat:x.resultat,fiche:x.mission?contexteMission(r.m,x.mission):null})].join('\n');
 }
@@ -494,3 +507,5 @@ export function verifierActualite(cfg,campagne,issue) {
     }
   }
 }
+
+export {dossiers,transaction,verifierActeur,actuel};
