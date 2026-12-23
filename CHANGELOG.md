@@ -1,5 +1,10 @@
 # Changelog du socle public
 
+## 4.10.0 — PROMPTEUR
+
+- Formulation progressive, bibliothèque, apprentissage supervisé, reprise et transmission vérifiée.
+- Vue des prompts par profil, migration des sections et renouvellement des cinq canaux d’usage.
+
 ## 4.9.5 — Respect des archives de Codex
 
 Les fils archivés quittent le suivi, les compteurs et les demandes de décision, même avec `--tout`. Un fil désarchivé redevient éligible au relevé suivant. Une campagne conserve ses propres arrêts. [Guide](references/point.md)

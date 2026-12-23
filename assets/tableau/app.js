@@ -13,6 +13,11 @@
   // Jeton de session : porté par l’URL ouverte depuis ACCUEIL, gardé pour la session de l’onglet, retiré de la barre d’adresse.
   const params = new URLSearchParams(location.search); if (params.get('jeton')) { sessionStorage.setItem('jeton', params.get('jeton')); history.replaceState(null, '', location.pathname); }
   const jeton = () => sessionStorage.getItem('jeton') || '';
+  document.getElementById('prompts')?.addEventListener('click',async ev=>{
+    ev.preventDefault();
+    const r=await fetch('/api/prompts/billet',{method:'POST',headers:{'X-Jeton':jeton()},cache:'no-store'});
+    if(r.ok)location.assign('/accueil/prompts.html#'+(await r.json()).billet);
+  });
 
   // ---------- préférences ----------
   const racine = document.documentElement; const THEMES = ['auto', 'clair', 'sombre'];

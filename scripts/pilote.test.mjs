@@ -103,7 +103,7 @@ test('campagne : brouillon, contrat obligatoire, lancement, statuts fermés, tit
   fs.writeFileSync(preuve, JSON.stringify({ issue: 'DEV-101', criteres: [{ critere: 'export refusé sans période', controle: 'dialogue sans période', resultat: 'ok', preuve: 'capture 01' }, { critere: 'rendu tablette', controle: 'aucun', resultat: 'non_applicable', justification: 'tablette physique réservée au responsable' }] }));
   P.statutIssue(c, 'refonte', 'DEV-101', 'close', preuve);
   assert.equal(P.titreCampagne(P.lireCampagne(c, 'refonte')).titre, '🟢 AUTO · mon-api · refonte · 50%');
-  assert.equal(P.titre('TEST', 'mon-api', 'ms auth-core').dossier, '04 Relais & maintenance');
+  assert.equal(P.titre('TEST', 'mon-api', 'ms auth-core').dossier, '05 Relais & maintenance');
   assert.equal(P.titre('DEV', 'p', 'DEV-1').titre, '🔵 DEV · p · DEV-1', 'chat DEV lancé par le responsable');
   assert.equal(P.titre('DEV', 'p', 'DEV-1', null, 'k').titre, '🤖 DEV · p · DEV-1', 'chat DEV ouvert par une campagne (v3.6.5)');
   assert.equal(P.titre('CADRE', 'p', 'x', null, 'k').titre, '🟣 CADRE · p · x', 'seul le rôle DEV change de pastille');

@@ -1,5 +1,5 @@
 {
-  "version": "4.9.5",
+  "version": "4.10.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -17,6 +17,22 @@
     "integration": {"argv":["coordination","essai","integrer","--json-stdin"],"entree":{"chat":"c1","id":"r1","detail":"Deux lignes confirmées"}}
   },
   "cas": [
+    {"id": "v4100-1", "commande": "PROMPTEUR · p 1", "argv": ["p"], "attendu": {"code": 0, "contient": "PROMPT"}},
+    {"id": "v4100-2", "commande": "PROMPTEUR · prompt 2", "argv": ["prompt", "point"], "attendu": {"code": 0, "contient": "[]"}},
+    {"id": "v4100-3", "commande": "PROMPTEUR · p 3", "argv": ["p", "perso"], "attendu": {"code": 0, "contient": "espace_isole"}},
+    {"id": "v4100-4", "commande": "PROMPTEUR · p 4", "argv": ["p", "nouveau", "Mon idée"], "attendu": {"code": 0, "contient": "brouillon"}},
+    {"id": "v4100-5", "commande": "PROMPTEUR · p 5", "argv": ["p", "idee", "Notes"], "attendu": {"code": 0, "contient": "idee"}},
+    {"id": "v4100-6", "commande": "PROMPTEUR · p 6", "argv": ["p", "perso", "express", "Projet"], "attendu": {"code": 0, "contient": "perso"}},
+    {"id": "v4100-7", "commande": "PROMPTEUR · p 7", "argv": ["p", "memoire"], "attendu": {"code": 0, "contient": "prefs"}},
+    {"id": "v4100-8", "commande": "PROMPTEUR · p 8", "argv": ["p", "bibliotheque"], "attendu": {"code": 0, "contient": "diagnostic"}},
+    {"id": "v4100-9", "commande": "PROMPTEUR · p 9", "argv": ["p", "lire", "../"], "attendu": {"code": 2, "contient": "SUSPENDU"}},
+    {"id": "v4100-10", "commande": "PROMPTEUR · prompt 10", "argv": ["prompt", "nouveau"], "attendu": {"code": 2, "contient": "SUSPENDU"}},
+    {"id": "v4100-11", "commande": "PROMPTEUR · p 11", "argv": ["p", "reserver"], "attendu": {"code": 2, "contient": "SUSPENDU"}},
+    {"id": "v4100-12", "commande": "PROMPTEUR · p 12", "argv": ["p", "observer"], "attendu": {"code": 2, "contient": "SUSPENDU"}},
+    {"id": "v4100-13", "commande": "PROMPTEUR · p 13", "argv": ["p", "reinitialiser"], "attendu": {"code": 2, "contient": "SUSPENDU"}},
+    {"id": "v4100-14", "commande": "PROMPTEUR · p 14", "argv": ["p", "valider"], "attendu": {"code": 2, "contient": "SUSPENDU"}},
+    {"id": "v4100-15", "commande": "PROMPTEUR · p 15", "argv": ["p", "point"], "attendu": {"code": 0, "contient": "[]"}, "avant": [["p", "perso", "nouveau", "Personnel"]]},
+    {"id": "v4100-16", "commande": "PROMPTEUR · p 16", "argv": ["p", "optimiser", "Une idée"], "attendu": {"code": 0, "contient": "Objectif"}},
     {"id":"v492-tout","commande":"Inclure les registres hors suivi","avant":[],"argv":["point","--tout","--texte"],"attendu":{"code":0,"contient":"Vue complète"}},
     {"id":"v492-perimetre","commande":"Distinguer suivies et en exécution","avant":[],"argv":["point"],"attendu":{"code":0,"contient":["campagnes_suivies","campagnes_en_execution","cadres_suivis","dev_suivis"]}},
     {"id":"v491-vide","commande":"Rapport vide sans tableau de campagnes vide","avant":[],"argv":["point","--texte"],"attendu":{"code":0,"contient":["Aucune campagne ouverte","Aucun blocage actif confirmé"],"exclut":"| Campagne |"}},
@@ -30,7 +46,7 @@
     {"id":"v494-lecture","commande":"Contrôle du catalogue hors atelier","avant":[],"argv":["catalogue-codex"],"attendu":{"code":0,"contient":"hors atelier"}},
     {"id":"v495-archive","commande":"Respecter les archives Codex","avant":[{"fichier":"chats.json","contenu":"{\"10000000-0000-4000-8000-000000000495\": {\"role\": \"CADRE\", \"statut\": \"actif\", \"objet\": \"Temoin495\"}}"},{"fichier":"codex/archived_sessions/rollout-2026-12-23T10-00-00-10000000-0000-4000-8000-000000000495.jsonl.zst"}],"argv":["point","--tout"],"attendu":{"code":0,"contient":"suivi","exclut":"Temoin495"}},
     {"id":"v495-hors-section","commande":"Ignorer un fichier de sauvegarde","avant":[{"fichier":"chats.json","contenu":"{\"10000000-0000-4000-8000-000000000495\": {\"role\": \"CADRE\", \"statut\": \"actif\", \"objet\": \"Temoin495\"}}"},{"fichier":"codex/archived_sessions/rollout-2026-12-23T10-00-00-10000000-0000-4000-8000-000000000495.jsonl.bak"}],"argv":["point","--tout"],"attendu":{"code":0,"contient":"Temoin495"}},
-    {"id":"v495-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.9.5"}},
+    {"id":"v4100-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.10.0"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},

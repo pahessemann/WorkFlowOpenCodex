@@ -19,3 +19,7 @@ Les arrêts sont renseignés par `statut` ou `arret` avec `--attend` et `--quoi`
 Le bloc « À toi » de chaque campagne reproduit le [rappel de décision](blocages.md#rappeler-un-choix-en-campagne) enregistré avec l’arrêt. La dernière ligne garde le geste court. Un point reste une consultation, même si une décision est ouverte. Afficher tous les arrêts ne demande pas de trancher tous les sujets ensemble.
 
 Conserver aussi le suivi des [demandes de coordination](coordination.md) fourni par le pilote, avec les états et alertes disponibles. Un résultat transmis reste ouvert jusqu’à confirmation de son intégration. Préserver les libellés neutres des missions privées. Même ciblé ou terminé par `⏸ À TOI`, le point garde toutes ses rubriques et sa ligne d’état. Les trois lignes sont réservées au geste isolé sans arbitrage ou à une question ciblée sur un souci.
+
+## 🪄 PROMPTEUR · 4.10.0
+
+Le point professionnel inclut uniquement les décisions ouvertes des prompts. Les accusés techniques restent dans $dev p point. Exclure les fils archivés et les sujets personnels.

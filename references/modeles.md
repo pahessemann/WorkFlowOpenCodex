@@ -18,3 +18,7 @@ Les exemples et la reprise de fil passent à Opus 5.6, Sonnet 5.6 et Astra 6.3. 
 ## Catalogue du serveur Codex
 
 Un atelier Linux configuré peut comparer le catalogue au serveur. La reprise du service attend que tous les fils soient au repos et que le propriétaire de la connexion soit vérifié. Activer `synchroniser_catalogue` uniquement sur un atelier utilisant `codex-atelier.service`, le catalogue local `~/.codex/opencodex-catalog.json` et le socket de contrôle Codex. Vérifier `node scripts/pilote.mjs catalogue-codex` avant toute synchronisation. Sans cette option, le service reste inchangé.
+
+## 🪄 PROMPTEUR · 4.10.0
+
+Principal et analyse sur Opus, conception et réalisation sur Sonnet, indexation sur Haiku. Appliquer le catalogue et les exclusions du profil avant tout choix. Trois spécialistes simultanés au maximum.

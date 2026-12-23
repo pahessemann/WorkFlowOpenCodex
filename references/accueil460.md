@@ -46,3 +46,7 @@ Si seule la réservation liée existe, le connecteur privé `retrouverOuverture(
 ## Limites de la recette
 
 Utiliser la [répétition sur copies](migration460.md). Les répliques locales éprouvent les partitions simulées. Elles ne démontrent aucune tolérance à la perte de la machine. Une copie sur un second dossier ne prouve aucune indépendance physique. Ne pas activer en exploitation avant contrôle des comptes, du transport, de la restauration et de l’unicité du coordinateur.
+
+## 🪄 PROMPTEUR · 4.10.0
+
+$dev prompt ou $dev p retrouve le principal de 04 Prompts. $dev p point retrouve les brouillons, $dev p perso prépare un sujet isolé. ACCUEIL propose ce rôle pour clarifier une intention. Une demande directe de CADRE ouvre toujours un fil neuf. Le GO de transmission reste limité à la version et au destinataire présentés. Voir references/prompteur.md.

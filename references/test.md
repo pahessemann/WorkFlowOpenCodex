@@ -7,7 +7,7 @@
   suite complète, non-régression, revue globale sur le diff, bilan. Elle se fait dans un
   chat `🧪 TEST · <projet> · ms <slug>` lancé par `pilote.mjs` avec le modèle de recette
   (`pilote.mjs modele recette-milestone standard compact`), rangé dans
-  `04 Relais & maintenance`. C’est une charge lourde soumise à la file configurée.
+  `05 Relais & maintenance`. C’est une charge lourde soumise à la file configurée.
 - **Si un service de recette distant est configuré** : dispositifs décrits dans `recette-atelier.md` et règles
   d'exécution du `PROJECT.md` du projet.
 - Preuves : commande exécutée et code de sortie, ou extrait de log pertinent.

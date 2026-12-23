@@ -152,6 +152,7 @@ test('T41 Interdiction de persister les données et le jeton', () => {
   assert.doesNotMatch(source,/sessionStorage|localStorage|indexedDB|document\.cookie/)
   assert.match(source,/no-store/)
   assert.match(source,/X-Jeton/)
+  assert.doesNotMatch(lire('prompts.js'),/sessionStorage|localStorage|indexedDB|document\.cookie/)
   assert.match(source,/pagehide/)
   assert.match(source,/offline/)
 })

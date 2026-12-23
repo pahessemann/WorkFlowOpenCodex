@@ -430,6 +430,11 @@ function afficher() {
     return
   }
   main.replaceChildren(entete(),
+    jeton ? bouton('🪄 Prompts',async()=>{
+      const r=await fetch('/api/prompts/billet',{method:'POST',headers:{'X-Jeton':jeton},cache:'no-store'})
+      if(!r.ok)return avis('Accès aux prompts indisponible')
+      location.assign('/accueil/prompts.html#'+(await r.json()).billet)
+    },'mb','history') : '',
     (!jeton || !vue.droits.length) && !occupe ? el('p','note warn mb','Lecture seule · Aucune action autorisée dans cette session.') : '',
     contenu())
 }

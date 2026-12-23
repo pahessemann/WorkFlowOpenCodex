@@ -119,3 +119,7 @@ Les commandes et leurs contrats figurent dans [l’entrée du skill](SKILL.md). 
 ## Illustrer un mécanisme
 
 CADRE décrit ce que la personne doit comprendre. Si une figure interactive aide à le montrer, PROTO essaie le catalogue Hairline et confronte le résultat au thème et aux critères du projet. Pour une figure retenue, DEV suit la [réalisation UI](references/ui-realisation.md) et TEST vérifie le parcours au clavier et sur écran tactile. Pour une tâche sans besoin d’illustration, poursuivre sans charger ces skills ni ajouter de paquet.
+
+## 🪄 PROMPTEUR · 4.10.0
+
+$dev prompt ou $dev p retrouve le principal de 04 Prompts. $dev p point retrouve les brouillons, $dev p perso prépare un sujet isolé. ACCUEIL propose ce rôle pour clarifier une intention. Une demande directe de CADRE ouvre toujours un fil neuf. Le GO de transmission reste limité à la version et au destinataire présentés. Voir references/prompteur.md.

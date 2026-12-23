@@ -52,3 +52,7 @@ Exécuter `node <pilote> aide --chats-fichier <inventaire.json>` sur le poste. P
 Le pilote conserve le rôle technique `AIDE` pour les deux chats. Le canal `accueil` utilise le registre historique `aide.json`, le canal `aide` utilise `assistance.json`. En cas de conflit d’identifiants, relire les deux chats dans l’application avant de poursuivre.
 
 Le [ménage](menage.md) protège ACCUEIL et AIDE, y compris avec `appliquer tout`. Les chats sortent du périmètre du [nettoyeur](nettoyeur.md). Utiliser les identifiants enregistrés pour distinguer les deux chats, même si leurs titres affichés changent. En cas de retour arrière de la migration, rétablir l’ancien titre et les consignes précédentes sur le même identifiant. Les chats libres déjà ouverts restent disponibles.
+
+## 🪄 PROMPTEUR · 4.10.0
+
+$dev prompt ou $dev p retrouve le principal de 04 Prompts. $dev p point retrouve les brouillons, $dev p perso prépare un sujet isolé. ACCUEIL propose ce rôle pour clarifier une intention. Une demande directe de CADRE ouvre toujours un fil neuf. Le GO de transmission reste limité à la version et au destinataire présentés. Voir references/prompteur.md.

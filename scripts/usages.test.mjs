@@ -6,7 +6,7 @@ import {renouveler} from './usages.mjs';
 import {VERSION,premierMessageAccueil,premierMessageAide} from './pilote.mjs';
 function banc(){
   let etat;
-  const fils=['accueil','aide','relais-poste','relais-atelier'].map((canal,i)=>({canal,id:randomUUID(),title:i>1?'RELAIS':'a',sectionId:'s',model:'m',hostId:i===3?'atelier':'local',projectId:i===3?'p':null}));
+  const fils=['accueil','aide','relais-poste','relais-atelier','prompt'].map((canal,i)=>({canal,id:randomUUID(),title:i===4?'PROMPTEUR':i>1?'RELAIS':'a',sectionId:'s',model:'m',hostId:i===3?'atelier':'local',projectId:i===3?'p':null}));
   const index=Object.fromEntries(fils.map(x=>[x.canal,x.id]));
   const api={version:VERSION,charger:()=>structuredClone(etat),sauver:r=>etat=structuredClone(r),actuel:k=>index[k],remplacer:(x,id)=>index[x.canal]=id,consigne:x=>'v'+api.version+x.canal};
   const go=(op,e)=>renouveler(api,op,e);
@@ -30,10 +30,10 @@ test('471 aucune création parallèle ni remplacement sur reçu incomplet',()=>{
   assert.throws(()=>go('confirmer',{...e,nouveau}));
   assert.equal(go().fils[0].id,x.id);
 });
-test('471 quatre fils remplacés une seule fois puis nouvelle génération au changement de version',()=>{
+test('471 cinq fils remplacés une seule fois puis nouvelle génération au changement de version',()=>{
   const {a,go,api}=banc();
   for(const x of a.fils){
-    const e={...x,ancien:x.id,nouveau:randomUUID(),termine:true,libre:true,version:VERSION};
+    const e={...x,role:'PROMPT',ancien:x.id,nouveau:randomUUID(),termine:true,libre:true,version:VERSION};
     go('reserve',e);go('identifier',e);
     for(const k of ['version','model','sectionId','hostId','marqueur','title','projectId'])
       assert.throws(()=>go('confirmer',{...e,[k]:'intrus'}));
@@ -42,5 +42,5 @@ test('471 quatre fils remplacés une seule fois puis nouvelle génération au ch
     go('archive',{...e,ancien:e.nouveau,archive:x.id,verifie:true});
   }
   assert.ok(go().termine);
-  api.version='99.0.0';assert.deepEqual(go().fils.map(f=>f.action),Array(4).fill('creer'));
+  api.version='99.0.0';assert.deepEqual(go().fils.map(f=>f.action),Array(5).fill('creer'));
 });

@@ -47,3 +47,7 @@ Pour un cadreur hors campagne, utiliser `node <pilote> lancer cadrage <sujet> --
 Le lanceur ouvre un chat dédié, même si le modèle courant convient. Il écarte les rapprochements par sujet en mode privé. Pour rouvrir un chat privé de même rôle, passer son identifiant avec `--garder` sur une commande qui réutilise les chats. Les discussions ouvrent toujours un nouveau chat. Le réveil ignore les identifiants provisoires `a_creer`. Leur rattachement par identifiant conserve la confidentialité.
 
 Pour inscrire explicitement un chat existant, appeler `node <pilote> chat-inscrire --json-stdin` avec `chat_id`, `role` et les métadonnées techniques vérifiées. Ajouter `--prive` pour activer le suivi privé, y compris sur une inscription antérieure. Les mises à jour suivantes conservent ce choix. Le registre courant, les nouveaux rapports et les nouveaux journaux de suivi utilisent les métadonnées protégées. Les rapports produits avant ce choix gardent leur historique.
+
+## 🪄 PROMPTEUR · 4.10.0
+
+$dev prompt ou $dev p retrouve le principal de 04 Prompts. $dev p point retrouve les brouillons, $dev p perso prépare un sujet isolé. ACCUEIL propose ce rôle pour clarifier une intention. Une demande directe de CADRE ouvre toujours un fil neuf. Le GO de transmission reste limité à la version et au destinataire présentés. Voir references/prompteur.md.

@@ -115,6 +115,7 @@ export function servir(cfg, { port = null, fichierConfig = null } = {}) {
   const lirePoint = memoire(() => pilote(cfg, ['point'], { fichierConfig }), R.cache_s * 1000);
   const lireChats = memoire(() => pilote(cfg, ['chats', '--deux-hotes'], { fichierConfig }), R.cache_s * 1000);
   const lireCampagnes = memoire(() => campagnesTableau(cfg, fichierConfig), R.cache_s * 1000);
+  const billets=new Map(),sessionsPrompts=new Map();
   const serveur = http.createServer(async (req, res) => {
     const portReel=serveur.address().port,autorite=req.headers.host;
     const autorites=['127.0.0.1','localhost','[::1]'].map(h=>portReel===80?h:h+':'+portReel);
@@ -124,15 +125,41 @@ export function servir(cfg, { port = null, fichierConfig = null } = {}) {
       return repondre(res,400,{refus:'ADRESSE REFUSÉE'});
     const p=new URL(req.url,'http://127.0.0.1').pathname;
     const origine=req.headers.origin;
-    if((origine!==undefined||(req.method==='POST'&&['/api/action','/api/accueil/action'].includes(p)))&&(req.headersDistinct?.origin?.length!==1||origine!=='http://'+autorite))
+    if((origine!==undefined||(req.method==='POST'&&['/api/action','/api/accueil/action','/api/prompts','/api/prompts/billet','/api/prompts/ouvrir'].includes(p)))&&(req.headersDistinct?.origin?.length!==1||origine!=='http://'+autorite))
       return repondre(res,403,{refus:'ORIGINE REFUSÉE'});
-    if((cfg.profils_actifs||cfg.accueil460)&&p.startsWith('/api/')&&!['/api/accueil','/api/accueil/action','/api/version'].includes(p))return repondre(res,403,{refus:'ROUTE NON AUTORISÉE'});
+    if((cfg.profils_actifs||cfg.accueil460)&&p.startsWith('/api/')&&!['/api/accueil','/api/accueil/action','/api/prompts','/api/prompts/billet','/api/prompts/ouvrir','/api/version'].includes(p))return repondre(res,403,{refus:'ROUTE NON AUTORISÉE'});
     if((cfg.profils_actifs||cfg.accueil460)&&p==='/api/version')return repondre(res,200,{version:VERSION,port:portReel,demarre_le});
     try {
       if (req.method === 'POST') {
-        if (!['/api/action','/api/accueil/action'].includes(p)) return repondre(res, 404, { refus: 'INCONNU', message: p });
+        if (!['/api/action','/api/accueil/action','/api/prompts','/api/prompts/billet','/api/prompts/ouvrir'].includes(p)) return repondre(res, 404, { refus: 'INCONNU', message: p });
         const fourni = String(req.headers['x-jeton'] || ''); if (!fourni) return repondre(res, 403, { refus: 'JETON ABSENT', message: 'ouvrir le tableau depuis ACCUEIL ($dev tableau) : l’URL porte le jeton de session' });
-        if (fourni !== jeton) return repondre(res, 403, { refus: 'JETON INVALIDE', message: 'jeton d’une autre session du serveur : rouvrir le tableau depuis ACCUEIL' });
+        if(p.startsWith('/api/prompts')){
+          const plafond=cfg.visibilite??(cfg.profils_actifs?'confidentielle':'detaillee');
+          if(plafond!=='detaillee'||(cfg.accueil460?.visibilite??plafond)!=='detaillee')
+            return repondre(res,403,{refus:'Vue détaillée requise'});
+          res.setHeader('Cache-Control','no-store');
+          for(const map of [billets,sessionsPrompts])for(const [k,v] of map)if(v<=Date.now())map.delete(k);
+          if(p==='/api/prompts/ouvrir'){
+            if(!billets.delete(fourni))return repondre(res,403,{refus:'Billet expiré'});
+            const cle=randomBytes(24).toString('hex');sessionsPrompts.set(cle,Date.now()+3600000);
+            return repondre(res,200,{cle});
+          }
+          if(p==='/api/prompts/billet'&&fourni===jeton){
+            const billet=randomBytes(24).toString('hex');billets.set(billet,Date.now()+15000);return repondre(res,200,{billet});
+          }
+        }
+        if (fourni !== jeton && !(p==='/api/prompts'&&sessionsPrompts.has(fourni))) return repondre(res, 403, { refus: 'JETON INVALIDE', message: 'jeton d’une autre session du serveur : rouvrir le tableau depuis ACCUEIL' });
+        if(p==='/api/prompts'){
+          if(!origine||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return repondre(res,403,{refus:'Origine ou format'});
+          try{
+            const {op,e={}}=await lireCorps(req);
+            if(!['point','lire','nouveau','modifier','pause','reprendre','archiver','desarchiver','favori','historique','restaurer','dupliquer','memoire','oublier','reactiver','bibliotheque','sauver','utiliser','choisir','transmettre'].includes(op))throw Error();
+            const perso=cfg.profil_type==='personnel'||process.env.PILOTE_PERSO==='1';
+            const resultat=await pilote(cfg,['prompt',...(perso?['perso']:[]),op,'--json-stdin'],{fichierConfig,entree:JSON.stringify(e)});
+            res.setHeader('Cache-Control','no-store');
+            return repondre(res,200,{resultat,profil:perso?'Personnel':'Professionnel'});
+          }catch{return repondre(res,409,{refus:'Opération refusée. Vérifier la révision et le profil.'})}
+        }
         if(p==='/api/accueil/action'){
           if(!origine||!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))return repondre(res,403,{refus:'ORIGINE OU FORMAT REFUSÉ'});
           try{

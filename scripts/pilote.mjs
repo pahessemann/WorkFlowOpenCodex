@@ -27,15 +27,16 @@ import { collecter, consolider, synthese } from './portefeuille.mjs';
 import { dossiers as dossiersPoint } from './coordination.mjs';
 import {lireSections,lireServeur,archivesCodex} from './point-codex.mjs';
 import { catalogueCodex } from './catalogue-codex.mjs';
-export const VERSION = '4.9.5';
+import {servicePrompts,lignePrompt,nomPrompt} from './prompts.mjs';
+export const VERSION = '4.10.0';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
 
-const PASTILLES = { AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '🏠', ARCHI: '🏛', PROJET: '💬' };
+const PASTILLES = { PROMPT:'🪄', AUTO: '🟢', SUP: '🟠', MS: '🔷', DEV: '🔵', CADRE: '🟣', PROTO: '🎨', TEST: '🧪', RELAIS: '⚙️', BILAN: '📘', AIDE: '🏠', ARCHI: '🏛', PROJET: '💬' };
 // v3.6.5 : un chat DEV ouvert par une campagne porte 🤖 ; 🔵 reste aux chats DEV lancés par le responsable.
 const PASTILLE_DEV_CAMPAGNE = '🤖';
-const DOSSIERS = { AUTO: '01 Campagnes', SUP: '01 Campagnes', MS: '01 Campagnes', DEV: '02 Développement', CADRE: '03 Cadrage & prototypes', PROTO: '03 Cadrage & prototypes', TEST: '04 Relais & maintenance', RELAIS: '04 Relais & maintenance', BILAN: '04 Relais & maintenance', AIDE: '00 Accueil', ARCHI: '00 Accueil', PROJET: '00 Accueil' };
+const DOSSIERS = { PROMPT:'04 Prompts', AUTO: '01 Campagnes', SUP: '01 Campagnes', MS: '01 Campagnes', DEV: '02 Développement', CADRE: '03 Cadrage & prototypes', PROTO: '03 Cadrage & prototypes', TEST: '05 Relais & maintenance', RELAIS: '05 Relais & maintenance', BILAN: '05 Relais & maintenance', AIDE: '00 Accueil', ARCHI: '00 Accueil', PROJET: '00 Accueil' };
 export const TITRE_ARCHI = '🏛 ARCHI · workflow';
 const SUFFIXES = ['⏸ GO', '⛔ BLOQUÉ', '✅'];
 
@@ -301,6 +302,7 @@ export function escalade(cfg, { criticite, essai, nature = 'bug', sousAgent = fa
 // ---------- titres, badges, cartes ----------
 export function titre(role, projet, objet, etat, campagne = null, canal = 'accueil') {
   role = String(role).toUpperCase(); if (!PASTILLES[role]) refuser('RÔLE INCONNU', role);
+  if(role==='PROMPT')return {titre:nomPrompt,dossier:DOSSIERS.PROMPT};
   if (role === 'AIDE') return { titre: canal === 'aide' ? TITRE_AIDE : TITRE_ACCUEIL, dossier: DOSSIERS.AIDE };
   if (role === 'ARCHI') return { titre: TITRE_ARCHI, dossier: DOSSIERS.ARCHI }; // titre fixe, comme AIDE : ni projet ni suffixe d'état
   const pastille = role === 'DEV' && campagne ? PASTILLE_DEV_CAMPAGNE : PASTILLES[role];
@@ -925,7 +927,7 @@ export function rattacherCreation(cfg, attente, chat) {
     const x = reg[attente];
     if (chat && x?.statut === 'clos' && x.remplace_par === chat && Object.hasOwn(reg, chat)) return reg[chat];
     if (!chat || Object.hasOwn(Object.prototype, chat) || !attente?.startsWith('a_creer-') || x?.statut !== 'a_creer' || x.clear_source || !appartientAuWorkflow(x)) refuser('CRÉATION INCONNUE', 'entrée a_creer attendue');
-    if (Object.hasOwn(reg, chat) || Object.hasOwn(lireRegistreChats(cfg), chat) || ['AIDE', 'ARCHI'].includes(x.role)) refuser('RATTACHEMENT IMPOSSIBLE', 'vérifier le chat et la commande dédiée à son rôle');
+    if (Object.hasOwn(reg, chat) || Object.hasOwn(lireRegistreChats(cfg), chat) || ['AIDE', 'PROMPT', 'ARCHI'].includes(x.role)) refuser('RATTACHEMENT IMPOSSIBLE', 'vérifier le chat et la commande dédiée à son rôle');
     reg[attente] = { ...x, clos: true, statut: 'clos', remplace_par: chat };
     reg[chat] = { ...x, chat_id: chat, statut: 'actif', derniere_activite: new Date().toISOString() };
     ecrireJson(fichierChats(cfg), reg);
@@ -985,7 +987,7 @@ export function clearRattacher(cfg, ancien, nouveau) {
       const autre = lireObjetAccueil(fichierAide(cfg, autreCanal(canal)));
       if ([ancien, nouveau].includes(autre.chat_id)) refuser('CONFLIT DE CANAUX', 'cet ID appartient à l’autre canal');
     }
-    if (['ARCHI', 'AIDE'].includes(a.role) && Object.entries(reg).some(([id, x]) => id !== ancien && id !== nouveau && x.role === a.role && (a.role !== 'AIDE' || canalSuivi(x) === canalSuivi(a)) && !x.clos && !['archive', 'clos', 'a_creer'].includes(x.statut))) refuser('CHAT EN DOUBLE', 'un autre chat ' + a.role + ' est encore actif');
+    if (['ARCHI', 'PROMPT', 'AIDE'].includes(a.role) && Object.entries(reg).some(([id, x]) => id !== ancien && id !== nouveau && x.role === a.role && (a.role !== 'AIDE' || canalSuivi(x) === canalSuivi(a)) && !x.clos && !['archive', 'clos', 'a_creer'].includes(x.statut))) refuser('CHAT EN DOUBLE', 'un autre chat ' + a.role + ' est encore actif');
     const fichiers = []; const campagnes = listerCampagnes(cfg);
     if (a.campagne && !campagnes.some((c) => c.id === a.campagne)) refuser('SUIVI INTROUVABLE', 'la campagne liée au chat est absente');
     if (a.campagne && a.issue && !campagnes.some((c) => c.id === a.campagne && issues(c).some((i) => i.linear_id === a.issue))) refuser('SUIVI INTROUVABLE', 'l’issue liée au chat est absente de la campagne');
@@ -999,6 +1001,13 @@ export function clearRattacher(cfg, ancien, nouveau) {
       if (modifie) fichiers.push({ fichier: fichierCampagne(cfg, c.id), avant: lireJson(fichierCampagne(cfg, c.id)), apres: c });
     }
     if (['AUTO', 'SUP'].includes(a.role) && !fichiers.some((x) => x.avant.chat === ancien)) refuser('SUIVI INTROUVABLE', 'la campagne ne référence pas le chat source');
+    if (a.role==='PROMPT'){
+      const f=path.join(cfg.etat,'usages.json'),avant=lireJson(f,null),apres=structuredClone(avant);
+      const canal=apres?.fils.find(x=>x.canal==='prompt');
+      if(canal?.id!==ancien||canal.reservation||canal.archiveEnAttente)refuser('REPRISE SUSPENDUE','vérifier le principal');
+      canal.id=nouveau;apres.historique.push({canal:'prompt',ancien,nouveau,version:VERSION,le:new Date().toISOString()});
+      fichiers.push({fichier:f,avant,apres});
+    }
     if (a.role === 'AIDE') { const fa = fichierAide(cfg, canalSuivi(a)); const aide = lireJson(fa, null); if (!aide || aide.chat_id !== ancien) refuser('SUIVI INTROUVABLE', 'le registre AIDE ne référence pas le chat source'); fichiers.push({ fichier: fa, avant: aide, apres: { ...aide, chat_id: nouveau } }); }
     const le = new Date().toISOString();
     reg[ancien] = { ...a, statut: 'clos', clos: true, remplace_par: nouveau, historique: [...(a.historique || []), { le, action: 'relais clear vers ' + nouveau }] };
@@ -1070,7 +1079,7 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
       return {action:'ouvrir',chat:id,hote:x.hote,titre:x.titre,modele:x.modele,dossiers,ligne:'→ '+x.titre,poster:ligneCommande+'\n'+fiche};
     }
   }
-  const ici = !cadreNeuf && !(cadre && garder) && !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\d*\//, '') === r.modele && !['AIDE', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
+  const ici = !cadreNeuf && !(cadre && garder) && !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\d*\//, '') === r.modele && !['AIDE', 'PROMPT', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
   if (ici) return { action: 'executer_ici', commande: ligneCommande, modele: r.modele, consigne: 'le modèle du chat courant est celui du routeur : exécuter ici' };
   const resume = String(fiche || '').trim();
   if (spec.inline) {
@@ -1254,7 +1263,7 @@ async function executerOpsChats(cfg, ops) {
   const proteges = new Set(listerCampagnes(cfg).filter((c) => c.statut === 'en_cours').flatMap((c) => [c.chat, c.voie_recette?.chat]));
   for(const chat of chatsProteges(cfg,suivis)) proteges.add(chat);
   const admises = ops.filter((o) => Object.hasOwn(suivis, o.chat) && (!suivis[o.chat].hote || suivis[o.chat].hote === cfg.hote) && !relaisSuspendu(suivis, o.chat) &&
-    !['archive', 'a_creer'].includes(suivis[o.chat].statut) && !['ARCHI', 'AIDE'].includes(suivis[o.chat].role) &&
+    !['archive', 'a_creer'].includes(suivis[o.chat].statut) && !['ARCHI', 'PROMPT', 'AIDE'].includes(suivis[o.chat].role) &&
     !proteges.has(o.chat) && ['archiver', 'cloturer', 'renommer', 'ranger', 'recreer', 'proposer_clear'].includes(o.type));
   if (!admises.length) return [];
   const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg)); const res = [];
@@ -1286,7 +1295,7 @@ export async function appliquerMenage(cfg, selection = 'surs', { chats = null, m
       !['archive', 'a_creer'].includes(x.statut) && !relaisSuspendu(suivis, l.chat) && l.categorie !== 'hors_registre';
   });
   const choisies = admissibles.filter((l) => selection === 'surs' ? l.sure : selection === 'tout' ? l.categorie !== 'dormant' : nums?.has(l.n));
-  const proteges = new Set([...chatsProteges(cfg,suivis), ...analyse.proteges, ...Object.entries(suivis).filter(([, x]) => ['AIDE', 'ARCHI'].includes(x.role)).map(([id]) => id),
+  const proteges = new Set([...chatsProteges(cfg,suivis), ...analyse.proteges, ...Object.entries(suivis).filter(([, x]) => ['AIDE', 'PROMPT', 'ARCHI'].includes(x.role)).map(([id]) => id),
     ...listerCampagnes(cfg).filter((c) => c.statut === 'en_cours').flatMap((c) => [c.chat, c.voie_recette?.chat])]);
   const ops = choisies.flatMap((l) => {
     const x = suivis[l.chat];
@@ -1612,7 +1621,7 @@ export function chatsAArchiver(cfg, maintenant = new Date()) {
   const depuisH = (d) => d ? (maintenant - Date.parse(d)) / 3600000 : 0;
   for (const [id, x] of Object.entries(reg)) {
     const t = String(x.titre || '');
-    if (relaisSuspendu(reg, id) || ['archive', 'a_creer'].includes(x.statut) || ['AIDE', 'ARCHI'].includes(x.role) || proteges.includes(id) || estTitreAide(t) || estTitreArchi(t)) continue; // jamais AIDE ni ARCHI
+    if (relaisSuspendu(reg, id) || ['archive', 'a_creer'].includes(x.statut) || ['AIDE', 'PROMPT', 'ARCHI'].includes(x.role) || proteges.includes(id) || estTitreAide(t) || estTitreArchi(t)) continue; // jamais AIDE ni ARCHI
     if ((x.hote || cfg.hote) !== cfg.hote) continue; // seul l'hôte du chat l'archive
     const c = camps.find((k) => k.chat === id || k.voie_recette?.chat === id) || (x.orchestrateur || x.voie_recette ? camps.find((k) => k.id === x.campagne) : null);
     if (c || ['AUTO', 'SUP'].includes(x.role)) { // chat de campagne : campagne close et bilan terminé
@@ -1982,6 +1991,7 @@ export function premierMessageAccueil(cfg, modele) {
     '▣ ' + TITRE_ACCUEIL, 'Rôle technique AIDE · workflow $dev v' + VERSION + ' · poste local · ' + modele,
     'Lis ' + cheminSkill(cfg) + ' et references/aide.md. Pour une demande personnelle, choisir le parcours personnel avant toute lecture de profil. Pour un travail professionnel exclusivement, appliquer ensuite cette consigne : ' + lectureProfil,
     rappelPersonnel,
+    'Sur demande explicite $dev prompt ou $dev p, lire references/prompteur.md et retrouver le principal. Préserver le CADRE direct et le chat libre.',
     'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si une ouverture demandée est ambiguë, pose une seule question sur sa destination.',
     'Pour $dev perso avec sujet, lire uniquement references/perso.md et appliquer scripts/perso-codex.mjs depuis le poste avant toute donnée métier. Le chat est visible dans Codex, le projet travaille sur l’hôte choisi. Pas de liaison 4.6 pour le personnel. Ne jamais relancer une ancienne demande. Sans sujet, demander uniquement le sujet. Attendre la relecture native et le reçu. En cas d’échec, aucun repli.',
     'Pour une autre commande $dev explicitement demandée, utilise le lanceur avec une fiche concise qui conserve tous les choix ouverts et respecte sa décision :',
@@ -2004,6 +2014,7 @@ export function premierMessageAide(cfg, modele) {
     '▣ ' + TITRE_AIDE, 'Assistance d’usage du workflow $dev v' + VERSION + ' · poste local · ' + modele,
     'Lis ' + cheminSkill(cfg) + ' et references/aide.md. Pour une demande personnelle, choisir le parcours personnel avant toute lecture de profil. Pour un travail professionnel exclusivement, appliquer ensuite cette consigne : ' + lectureProfil,
     rappelPersonnel,
+    'Sur demande explicite $dev prompt ou $dev p, lire references/prompteur.md et retrouver le principal. Préserver le CADRE direct et le chat libre.',
     'Pour ton badge, utilise badge avec --role AIDE --canal aide.',
     'Réponds aux questions en français sur le fonctionnement, les rôles et les commandes. Présente les exemples comme du texte.',
     'Pour lancer une commande ou ouvrir un chat libre, indique le point d’entrée 🏠 ACCUEIL ($dev accueil).',
@@ -2170,7 +2181,7 @@ function enregistrerCanal(cfg, canal, id, modele, remplace, dejaVerrouille=false
 export function candidatsNettoyeur(cfg, chats, { maintenant = new Date(), jours = 7 } = {}) {
   const proteges = idsCanaux(cfg); const suivis = lireRegistreChats(cfg);
   return chats.filter((c) => { const t = c.titre ?? c.title ?? ''; const m = Date.parse(c.maj || c.updatedAt || 0);
-    return Object.hasOwn(suivis, c.id) && !['AIDE', 'ARCHI'].includes(suivis[c.id].role) && !c.archive && !estTitreAide(t) && !proteges.includes(c.id) && (suivis[c.id].prive ? suivis[c.id].statut === 'clos' : /✅\s*$/.test(t)) && maintenant - m > jours * 86400000; }).map((c) => c.id);
+    return Object.hasOwn(suivis, c.id) && !['AIDE', 'PROMPT', 'ARCHI'].includes(suivis[c.id].role) && !c.archive && !estTitreAide(t) && !proteges.includes(c.id) && (suivis[c.id].prive ? suivis[c.id].statut === 'clos' : /✅\s*$/.test(t)) && maintenant - m > jours * 86400000; }).map((c) => c.id);
     // (le chat 🏛 ARCHI ne porte jamais ✅ : il n'est donc jamais candidat)
 }
 
@@ -2371,6 +2382,7 @@ export function rendrePoint(p) {
   if(p.campagnes.length)L.push('- Places occupées · '+p.campagnes.map(c=>c.campagne+' '+c.places.occupees+'/'+c.places.max).join(', '));
   const ar = p.chats_archives_24h || []; if (ar.length) L.push('', '**Chats archivés (24 h)** : ' + ar.length + ' — ' + ar.slice(0, 6).join(' ; ') + (ar.length > 6 ? ' ; …' : ''));
   if (p.coordination?.length) L.push('', '📨 Coordination des agents', ...p.coordination.map(x=>'• '+x));
+  if(p.prompts?.length)L.push('','**🪄 Prompts à décider**','',...p.prompts.map(x=>'- '+x.titre.replace(/[\r\n\[\]<>]/g,' ')+' · V'+x.v+' · '+x.etat));
   L.push('', p.ligne_etat);
   return L.join('\n');
 }
@@ -2443,6 +2455,17 @@ export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false,
   }
   p.actions_humaines=p.actions_paul;
   consolider(p,sources,maintenant,formatLigne,{vue,tout});
+  if(cfg.hote==='local'&&cfg.profil_type!=='personnel'&&cfg.etat&&(!cfg.profils_actifs||cfg.visibilite==='detaillee')){
+    try{
+      const sujets=servicePrompts(cfg)('point').filter(x=>x.attente);
+      if(sujets.length){
+        const index=Object.fromEntries(sujets.map(x=>[servicePrompts(cfg)('lire',{id:x.id}).auteur,true]));
+        const archives=archivesCodex(index,cfg.codexHome);
+        p.prompts=servicePrompts(cfg,false,archives)('point').filter(x=>x.attente);
+        if(p.prompts.length)p.ligne_etat=p.ligne_etat.includes('À TOI')?p.ligne_etat+' · Consulter aussi $dev p point.':'⏸ À TOI · '+p.prompts.length+' décision(s) de prompt · Toi : consulter $dev p point.';
+      }
+    }catch{p.coordination.push('Prompts indisponibles · vérifier le relevé local')}
+  }
   return {...p,rendu:rendrePoint(p)};
 }
 
@@ -2887,7 +2910,7 @@ export async function archiverChatsPoste(cfg, { client = null, maintenant = Date
     for (let k = 0; k < 10; k++) { const r = await c.call('thread/list', { limit: 50, ...(cur ? { cursor: cur } : {}) }); fils.push(...(r?.data || [])); cur = r?.nextCursor; if (!cur) break; }
     for (const t of fils) {
       const x = suivis[t.id];
-      if (protections.has(t.id) || !Object.hasOwn(suivis, t.id) || (x.hote && x.hote !== cfg.hote) || ['AIDE', 'ARCHI'].includes(x.role) ||
+      if (protections.has(t.id) || !Object.hasOwn(suivis, t.id) || (x.hote && x.hote !== cfg.hote) || ['AIDE', 'PROMPT', 'ARCHI'].includes(x.role) ||
         ['archive', 'a_creer', 'attente_go'].includes(x.statut) || relaisSuspendu(suivis, t.id) || actifs.has(t.id) || t.status?.type === 'active') continue;
       const titre = x.prive ? x.titre : String(t.name || x.titre || '');
       const age = (maintenant - Number(t.updatedAt || 0) * 1000) / 3600000;
@@ -3001,7 +3024,7 @@ async function suivreLigne(cfg, s, chat, info, lu) {
     inscrireChat(cfg, { chat_id: chat, ...activite, ...suivi, derniere_ligne_le: new Date().toISOString(), ligne_absente: false,
       ...(['archive', 'a_creer'].includes(info.statut) ? {} : { statut: l.statut }), action: 'ligne d’état : ' + l.etat });
   }
-  if (!info.prive && info.role && info.objet && !['AUTO', 'SUP', 'MS', 'AIDE', 'ARCHI'].includes(info.role)) { const voulu = titre(info.role, info.projet || 'general', info.objet, l.suffixe, info.campagne).titre; if (lu?.thread?.name && lu.thread.name !== voulu) await s.call('thread/name/set', { threadId: chat, name: voulu }).catch(() => {}); }
+  if (!info.prive && info.role && info.objet && !['AUTO', 'SUP', 'MS', 'AIDE', 'PROMPT', 'ARCHI'].includes(info.role)) { const voulu = titre(info.role, info.projet || 'general', info.objet, l.suffixe, info.campagne).titre; if (lu?.thread?.name && lu.thread.name !== voulu) await s.call('thread/name/set', { threadId: chat, name: voulu }).catch(() => {}); }
   return accueil || l;
 }
 export function signalementsPoste(cfg, c) {
@@ -3111,11 +3134,21 @@ function demandeCoordination(cfg,args,o) {
 }
 function executerBrut(argv, cfg = null) {
   const o = options(argv); const [cmd, ...a] = o._;
-  if(cmd==='lancer'&&(['profils','profil','perso'].includes(a[0])||commandes460.has(a[0])))return executerBrut(argv.slice(1),cfg);
+  if(cmd==='lancer'&&(['prompt','p','profils','profil','perso'].includes(a[0])||commandes460.has(a[0])))return executerBrut(argv.slice(1),cfg);
   const entree460=()=>o['json-stdin']?JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,'')):{};
   const nettoye=argv.filter(x=>x!=='--json-stdin');
   if(cmd==='version')return {version:VERSION};
   // Avant toute lecture de la configuration de travail ou de sa politique.
+  if(['prompt','p'].includes(cmd)){
+    const perso=a[0]==='perso'||process.env.PILOTE_PERSO==='1';
+    const [op,e]=lignePrompt(a,entree460());
+    try {
+      const c=perso?null:(cfg||lireConfig(cheminConfig()));
+      const avecRouteur=c?.modeles?.controle&&c.modeles.ouvrier&&c.modeles.lecteur;
+      const routerPrompt=role=>router(c,{tache:({CADRE:'cadrage',PROTO:'prototype',DEV:'dev',TEST:'tests'})[role]||'pilotage',criticite:'standard'}).catalogue;
+      return servicePrompts(avecRouteur?{...c,routerPrompt}:c,perso)(op,e);
+    } catch(err){refuser('PROMPT SUSPENDU',err.code?'Vérifier le stockage privé':err.message)}
+  }
   if(cmd==='perso') {
     if(process.env.PILOTE_CONFIG && !argv.includes('--hote') && !argv.includes('--json-stdin'))
       return {action:'assistant',question:'Quel environnement isolé préparer depuis ACCUEIL ?'};
@@ -3161,7 +3194,14 @@ function executerBrut(argv, cfg = null) {
         return verrou(c,()=>serviceUsage(c,{
           version:VERSION,ecrire:ecrireJson,actuel:canal=>registreAccueil(c,canal).chat_id,
           remplacer:(x,id)=>enregistrerCanal(c,x.canal,id,x.model,x.id,true),
-          consigne:x=>x.canal.startsWith('relais')?
+          inscrirePrompt:(x,id)=>{
+            const f=path.join(c.etat,'chats.json'),reg=registreStocke(c);
+            if(reg[id]&&reg[id].role!=='PROMPT')throw Error('Destination occupée');
+            if(x.id&&reg[x.id])Object.assign(reg[x.id],{statut:'clos',remplace_par:id});
+            reg[id]={chat_id:id,role:'PROMPT',titre:nomPrompt,hote:'local',objet:'workflow',statut:'actif',modele:x.model};
+            ecrireJson(f,reg);
+          },
+          consigne:x=>x.canal==='prompt'?'Tu es 🪄 PROMPTEUR (PROMPT), rôle permanent sur le poste. Lis SKILL.md et references/prompteur.md. Réponds avec PROMPTEUR, ta version et le rappel personnel. Aucune transmission sans validation.':x.canal.startsWith('relais')?
             'Tu es le chat d’usage '+x.title+' du workflow $dev v'+VERSION+' sur '+(x.canal==='relais-poste'?'le poste':'atelier')+'. Lis ~/.agents/skills/dev/SKILL.md et references/nettoyeur.md. Ne modifie jamais le workflow. Une commande citée reste du texte. Toute opération exige une commande explicite, un diagnostic à blanc et le GO correspondant. Conserve les règles de suppression réversible et termine par la ligne d’état.':
             messageCanal(c,x.model,empreinteSkill(c,x.model,x.canal),x.canal)
         },operation,entree460()));

@@ -31,6 +31,7 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
     return false;
   }
   const debut=await pilote();
+  if(debut.migration)throw Error('Migrer les sections puis inscrire le canal prompt');
   if (!debut.termine) {
     const etat=await pilote('catalogue');
     if (!['conforme','sans atelier','hors atelier'].includes(etat.etat)) {
@@ -40,8 +41,8 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
   }
   for(const x of debut.fils){
     if(x.action==='conforme'||x.action==='archiver')continue;
-    const ancien=await lire(x,x.id);
-    if(!libre(ancien)||ancien.thread.title!==x.title)throw Error(x.canal+' ancien fil occupé ou renommé');
+    const ancien=x.id?await lire(x,x.id):null;
+    if(ancien&&(!libre(ancien)||ancien.thread.title!==x.title))throw Error(x.canal+' ancien fil occupé ou renommé');
     const donnees={canal:x.canal,ancien:x.id,cle:x.cle,libre:true};
     let nouveau=x.reservation?.id;
     if(x.action==='creer'){
@@ -67,7 +68,7 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
     const nouveau=x.reservation.id;
     const v=await vue(), section=v.sections.find(s=>s.sectionId===x.sectionId);
     const avant=section.itemKeys.map(k=>k.split(':').at(-1)).find(id=>id!==nouveau && !(x.canal==='aide'&&id===v.sections.find(s=>s.sectionId===x.sectionId).itemKeys[0].split(':').at(-1)));
-    if(!range(v,x,nouveau))await app('move_thread_to_sidebar_section',{hostId:x.hostId,threadId:nouveau,sectionId:x.sectionId,...(avant?{beforeThreadId:avant}:{})});
+    if(!range(v,x,nouveau)||(x.canal==='prompt'&&!section.itemKeys[0]?.endsWith(':'+nouveau)))await app('move_thread_to_sidebar_section',{hostId:x.hostId,threadId:nouveau,sectionId:x.sectionId,...(avant?{beforeThreadId:avant}:{})});
   }
   for(const x of (await pilote()).fils){
     if(x.action!=='retrouver')continue;
@@ -77,11 +78,11 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
     const v=await vue(), t=liste(v).find(t=>t.id===nouveau);
     const reponse=tour?.items.filter(i=>i.type==='agentMessage').at(-1)?.text??'';
     const version=(await pilote()).version;
-    if(!t||!range(v,x,nouveau)||tour.status!=='completed'||!reponse.includes(version)||
+    if(!t||!range(v,x,nouveau)||(x.canal==='prompt'&&!v.sections.find(s=>s.sectionId===x.sectionId).itemKeys[0]?.endsWith(':'+nouveau))||tour.status!=='completed'||!reponse.includes(version)||
       (!x.canal.startsWith('relais')&&!reponse.includes('$dev perso'))||
       !recu(obs,x)||
-      !libre(await lire(x,x.id)))throw Error(x.canal+' vérification du nouveau fil requise');
-    await pilote('confirmer',{canal:x.canal,ancien:x.id,cle:x.cle,libre:true,termine:true,nouveau,marqueur:x.marqueur,title:t.title,model:t.model,hostId:t.hostId,projectId:t.projectId??null,sectionId:x.sectionId,version});
+      (x.canal==='prompt'&&!reponse.includes('PROMPTEUR'))|| (x.id&&!libre(await lire(x,x.id))))throw Error(x.canal+' vérification du nouveau fil requise');
+    await pilote('confirmer',{role:x.canal==='prompt'?'PROMPT':undefined,canal:x.canal,ancien:x.id,cle:x.cle,libre:true,termine:true,nouveau,marqueur:x.marqueur,title:t.title,model:t.model,hostId:t.hostId,projectId:t.projectId??null,sectionId:x.sectionId,version});
     signaler([x.canal,'confirmé']);
   }
   const plan=await pilote();

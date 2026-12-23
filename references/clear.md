@@ -19,3 +19,7 @@ Si le transfert est interrompu, conserver les deux chats. Examiner le registre a
 Vérifier l’identifiant du chat source dans le suivi du pilote. Le titre seul ne prouve pas son rattachement. Pour une source privée, préparer le remplaçant depuis cet identifiant avec `clear creer` ou `clear preparer`. Le pilote transmet le mode privé, le rôle et le modèle. Sur le poste, donner au nouveau chat le titre neutre du registre et lui transmettre directement la fiche. Sur l’hôte d’exécution, le pilote lit le répertoire de travail dans l’application et place la fiche dans le premier message.
 
 `clear rattacher` vérifie que le remplaçant privé a été préparé pour cette source. Les deux identifiants restent visibles dans le journal technique du relais. Le réveil du remplaçant reprend après confirmation de l’archivage de l’ancien chat. La fiche et les messages du chat restent à l’écart du registre et du journal du relais.
+
+## 🪄 PROMPTEUR · 4.10.0
+
+Pour PROMPT, consolider le dossier actif avec prompt synthese et préserver sa requête. Aucun autre sujet dans le message de reprise. Transférer usages.json avec le suivi, puis vérifier le successeur avant archivage.

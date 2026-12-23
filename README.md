@@ -1,8 +1,8 @@
-# WorkFlowOpenCodex · 4.9.5
+# WorkFlowOpenCodex · 4.10.0
 
 Avec `$dev`, vous pilotez un projet depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous revenez, vous retrouvez les choix validés, les tests effectués et la prochaine action.
 
-[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.9.5.pdf) · [Notes de version](CHANGELOG.md)
+[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.10.0.pdf) · [Notes de version](CHANGELOG.md)
 
 ## Par où commencer ?
 
@@ -10,6 +10,7 @@ Dans Codex, ouvrez **ACCUEIL** avec `$dev accueil`. Indiquez le résultat souhai
 
 | Votre besoin | Comment commencer |
 | --- | --- |
+| Clarifier une idée avant de la confier à un agent | `$dev prompt` ou `$dev p` retrouve le [PROMPTEUR](references/prompteur.md). |
 | Obtenir une réponse ou confier une tâche ponctuelle | Demandez un **chat libre**. Il reste hors du pilote et des campagnes. |
 | Travailler sur un projet personnel | `$dev perso <sujet>` demande où travailler si plusieurs hôtes répondent. Voir [la configuration et le choix de l’hôte](references/perso.md). |
 | Vérifier les règles de votre organisation | `$dev organisation` indique la révision du poste et celle de chaque atelier configuré. Voir [la diffusion signée](references/autorite.md). |
@@ -17,6 +18,16 @@ Dans Codex, ouvrez **ACCUEIL** avec `$dev accueil`. Indiquez le résultat souhai
 | Suivre plusieurs travaux | [`$dev point`](references/point.md) réunit campagnes, cadrages et DEV indépendants. `$dev tableau` ouvre la vue interactive. |
 
 **Pour essayer le tableau sans installation**, téléchargez et décompressez [la branche principale](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/heads/main.zip), puis ouvrez `assets/accueil/demo.html` dans votre navigateur. Les neuf vues utilisent des données fictives, hors ligne. Dans *Décisions*, sélectionnez une option pour voir ce que sa validation autorise.
+
+### 4.10.0 · Préparer une demande avec le PROMPTEUR
+
+Ouvrez **04 Prompts** ou utilisez `$dev p` dans ACCUEIL. Décrivez le résultat souhaité avec vos mots. Le [PROMPTEUR](references/prompteur.md) précise les points ambigus, prépare un texte adapté à son destinataire et vous le soumet avant transmission.
+
+Par exemple, « Je veux exporter les données du tableau, mais je ne sais pas comment le demander » peut devenir une demande de cadrage qui précise les colonnes attendues, les droits à respecter et la manière de vérifier le résultat.
+
+- Retrouvez vos brouillons avec `$dev p point` et préparez un sujet personnel avec `$dev p perso`.
+- Validez la version, le rôle et la destination avant un envoi. Un accusé confirme la compréhension de la demande. L’exécution demande son propre accord.
+- Si Codex exige votre accord dans le fil émetteur, ouvrez ce fil et confirmez-y l’envoi. En cas de doute, vérifiez le dernier échange avant de recommencer.
 
 ### 4.9.5 · Respect des archives de Codex
 
@@ -52,13 +63,13 @@ Le socle demande de vérifier le mandat avant de livrer. Une équipe peut écrir
 
 ## Installer avec un agent
 
-Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.9.5](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
+Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.10.0](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
 
 Pour configurer une organisation, copiez cette consigne dans un chat privé autorisé à lire ses règles.
 
 ```text
 Installe WorkFlowOpenCodex depuis https://github.com/pahessemann/WorkFlowOpenCodex
-(branche main, vérifier la version 4.9.5 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
+(branche main, vérifier la version 4.10.0 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
 
 Vérifie d’abord si le poste possède déjà un profil ORGANISATION.md.
 Conserve les fichiers privés et les réglages existants.

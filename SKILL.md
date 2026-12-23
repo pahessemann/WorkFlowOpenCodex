@@ -3,13 +3,15 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.9.5
+# Orchestrateur de développement · 4.10.0
 
 ## À l’ouverture et à la reprise
 
 Un seul profil professionnel par installation. Seul ARCHI du poste modifie le workflow et ses règles. Pour `$dev organisation`, consulter [le contrôle des copies](references/autorite.md). Après mise à jour, vérifier le [renouvellement des chats](references/usages.md).
 
 ### Sélection préalable du contexte
+
+**PROMPTEUR.** Une commande explicite `$dev prompt` ou `$dev p` suit [la référence dédiée](references/prompteur.md). Pour la forme personnelle, lire uniquement cette référence neutre puis utiliser la branche personnelle du pilote, avant tout profil professionnel. Une citation ne déclenche aucune action. Le CADRE direct conserve son parcours.
 
 Pour `$dev perso [--hote local|atelier] <sujet>`, appliquer [le parcours personnel](references/perso.md) avant toute lecture de la politique ou des données professionnelles. ACCUEIL ouvre le fil sur demande explicite. AIDE explique. Pour `$dev profils` et `$dev profil`, utiliser la commande de gestion correspondante. Un chat libre reste hors du pilote.
 
@@ -28,6 +30,8 @@ Charger ensuite le `poste.local.json` du profil vérifié sur cet hôte, le `PRO
 **Tous les rôles.** À chaque demande de décision et à chaque relance, suivre [Décisions et rappels](WORKFLOW.md#décisions-et-rappels). Présenter un seul arbitrage à la fois avec toutes ses options et leurs conséquences, le conseil motivé, la portée du GO et la réponse courte avant le diagnostic technique. Cette règle vaut aussi lors des délégations et reprises.
 
 ## 1. Commandes
+
+🪄 PROMPTEUR · $dev prompt, alias $dev p. Assistant de formulation permanent en 04 Prompts. $dev p point affiche les sujets du profil courant.
 
 | Commande | Effet et référence dans `references/` |
 | --- | --- |

@@ -1,6 +1,6 @@
 # Renouvellement des chats d’usage à chaque mise à jour
 
-Sur un poste avec autorité configurée, inscrire les quatre fils d’usage. ACCUEIL et AIDE restent en tête de leur section. Les deux RELAIS gardent leur hôte. Les fils de travail et ARCHI restent en place.
+Sur un poste avec autorité configurée, inscrire les cinq fils d’usage. ACCUEIL et AIDE restent en tête de leur section. Les deux RELAIS gardent leur hôte. Les fils de travail et ARCHI restent en place.
 
 ## Étape obligatoire de l’installation
 
@@ -12,3 +12,7 @@ Sur un poste avec autorité configurée, inscrire les quatre fils d’usage. ACC
 ## Catalogue et renouvellement en 4.9.4
 
 Avant toute réservation, l’adaptateur vérifie le serveur d’atelier avec `node scripts/pilote.mjs usages catalogue` depuis ARCHI sur le poste. Si la synchronisation est différée, garder les fils en place et reprendre l’adaptateur après le prochain contrôle conforme. Les relances de l’adaptateur ne doivent jamais créer de doublons. Voir [le contrôle des modèles](modeles.md#catalogue-du-serveur-codex).
+
+## 🪄 PROMPTEUR · 4.10.0
+
+Migrer les sections avant le renouvellement. Lire la procédure de references/prompteur.md. Vérifier les cinq identités, cinq confirmations et la position du PROMPTEUR en tête de 04. Son premier enregistrement ne possède pas de prédécesseur.
