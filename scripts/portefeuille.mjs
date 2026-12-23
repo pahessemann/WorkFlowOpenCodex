@@ -7,7 +7,6 @@ const recent = (le,now) => !!le && now >= Date.parse(le) && now-Date.parse(le)<j
 const fil = id => /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(id) ? 'codex://threads/'+id : null;
 const valeurs = o => Object.values(o || {});
 const nom = x => x.prive ? 'Mission privée' : texte(x.objet || x.titre || x.issue || x.role);
-const lien = t => t.lien ? '[ouvrir le fil]('+t.lien+')' : '';
 const joindre = (...m) => m.filter(Boolean).join(' · ');
 const voila = a => a && !a.prive ? [a.id+' — '+a.question,...a.options.map(o=>o.code+' — '+o.libelle+' → '+o.consequences),
   'Conseil '+a.conseil+' — '+a.motif,'Portée du GO — '+a.go,'Réponse — '+a.reponse].map(texte) : [];
@@ -42,7 +41,7 @@ export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,a
         lien:fil(agent?.chat_id || responsable(c.chat)?.chat_id),le,etat:i.statut,termine:clos,
         rappel:!clos && c.statut!=='en_cours' && a?.rappel ? a.rappel.split(/\r?\n/) : [],
         action:!clos && c.statut==='en_pause' && a?.attend==='paul'?texte(a.quoi):null,
-        suite:clos?'':a?joindre(a.attend,texte(a.quoi)):deps.length?'Dépend de '+deps.join(', '):'',bloque:!clos && !!(a || deps.length || i.statut==='bloquee')});
+        dependances:deps,attend:a?.attend,suite:clos?'':a?joindre(a.attend,texte(a.quoi)):deps.length?'Dépend de '+deps.join(', '):'',bloque:!clos && !!(a || i.statut==='bloquee')});
     }
   }
   // Une mission est une unité de travail. Un même responsable peut en porter plusieurs.
@@ -90,7 +89,7 @@ export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,a
       porteur:porteurs.has(id),arbitre:arbitres.has(id),campagne:prive?null:campagne,issue:prive?null:issue,
       lien:prive||x.statut==='a_creer'?null:fil(id),suite:texte(ligne?.quoi),bloque:etat==='BLOQUÉ'});
   }
-  return {taches,groupes,alertes};
+  return {hote,taches,groupes,alertes};
 }
 
 export function consolider(p,sources,now,formatLigne){
@@ -131,69 +130,174 @@ export function consolider(p,sources,now,formatLigne){
     if(!t.termine && t.type!=='issue' && !t.controle && !recent(t.le,now))t.controle=t.le?'État ancien ou horloge à vérifier':'État non daté';
     if(t.type==='issue'){
       const arret=p.campagnes.find(c=>c.campagne===t.campagne)?.arrets.find(a=>a.issue===t.issue);
-      if(arret){t.bloque=true;t.suite=joindre(arret.qui,texte(arret.quoi));}
+      if(arret){t.bloque=true;t.attend=arret.attend;t.suite=joindre(arret.qui,texte(arret.quoi));}
     }
     taches.push(t);
   }
   for(const a of actions){
     const cible=issues.filter(t=>a.issues.includes(t.issue)&&a.campagnes.includes(t.campagne));
+    a.rappels=p.campagnes.filter(c=>a.campagnes.includes(c.campagne)).flatMap(c=>c.arrets)
+      .filter(x=>a.issues.includes(x.issue)&&x.rappel).map(x=>x.rappel);
     a.le=cible.map(t=>t.le).filter(Boolean).sort()[0];
     a.liens=[...new Set(cible.map(t=>t.lien).filter(Boolean))];
   }
   for(const t of taches)if(t.action&&!t.controle&&!t.termine){
-    actions.push({action:joindre(t.nom,t.action),le:t.le,liens:t.lien?[t.lien]:[],issues:[],campagnes:t.campagne?[t.campagne]:[],debloque:1,travail:true});
+    actions.push({action:joindre(t.nom,t.action),rappels:t.rappel?.filter((r,i)=>i!==0||!r.endsWith(t.action)),le:t.le,liens:t.lien?[t.lien]:[],issues:[],campagnes:t.campagne?[t.campagne]:[],debloque:1,travail:true});
   }
   for(const g of groupes)if(g.go)actions.push({action:'Valider la livraison de '+g.id,le:g.le,liens:g.lien?[g.lien]:[],issues:[],campagnes:[g.id],debloque:1,travail:true});
   actions.sort((a,b)=>b.debloque-a.debloque || (a.le||'~').localeCompare(b.le||'~'));
   const ouverts=taches.filter(t=>!t.termine);
-  const aCreer=ouverts.filter(t=>t.etat==='a_creer');
-  const bilan={decisions:actions.length,cadrages:ouverts.filter(t=>t.role==='CADRE'&&t.etat!=='a_creer').length,
-    ouvertures:aCreer.length,dev_independants:ouverts.filter(t=>t.role==='DEV'&&!t.campagne&&t.etat!=='a_creer').length,
-    campagnes:groupes.filter(g=>g.etat!=='close').length,
-    en_cours:ouverts.filter(t=>!t.controle&&!t.bloque&&(!t.phase||t.phase==='en_cours')&&['EN COURS','en_cours','investigation','preflight','revue','recette'].includes(t.etat)).length,
-    blocages:ouverts.filter(t=>t.bloque).length,verifications:ouverts.filter(t=>t.controle).length,
-    termines:taches.length-ouverts.length};
-  p.suivi={bilan,taches,groupes,alertes};
-  if(alertes.length||bilan.verifications||actions.some(a=>a.travail)){
-    const attente=actions[0];
-    const court=joindre(alertes.length?'Point partiel':'Point global',actions.length+' action(s)',bilan.verifications+' état(s) à vérifier');
-    p.ligne_etat=formatLigne(attente?'⏸':alertes.length?'⛔':'✅',court,attente?attente.action+(actions.length>1?' (+'+(actions.length-1)+')':''):'rien');
-  }else if(!actions.length&&(groupes.length!==p.campagnes.length || taches.some(t=>t.type!=='issue'))){
-    p.ligne_etat=formatLigne('✅','Point global · '+bilan.campagnes+' campagne(s) · '+bilan.cadrages+' cadrage(s) · '+bilan.dev_independants+' DEV indépendant(s) · aucune décision signalée');
+  const statut=new Map(groupes.map(g=>[g.id,g.etat]));
+  for(const t of taches){
+    const phase=t.phase || statut.get(t.campagne);
+    const actif=!t.termine && (!phase || phase==='en_cours');
+    t.dependance_hors_activite=!t.termine && !actif && !!t.dependances?.length;
+    t.bloque=!!(actif && t.bloque && (!t.controle || t.type==='issue'));
+    if(t.controle){
+      // Une ancienne demande ne doit redevenir ni un ordre ni une décision par un autre rendu.
+      t.action=null;
+      t.rappel=[];
+      if(t.etat==='À TOI'||t.etat==='attente_go')t.etat='à reconfirmer';
+    }
+    t.famille=t.termine?'termine':t.etat==='a_creer'?'ouverture':t.type==='issue'?'issue':
+      t.role==='CADRE'?'cadre':t.role==='DEV'&&!t.campagne?'dev':'lie';
+    t.libelle=libelle(t);
+    t.situation=situation(t);
   }
+  const blocages=ouverts.filter(t=>t.bloque);
+  const bilan={
+    decisions:actions.length,cadrages:ouverts.filter(t=>t.famille==='cadre').length,
+    ouvertures:ouverts.filter(t=>t.famille==='ouverture').length,
+    dev_independants:ouverts.filter(t=>t.famille==='dev').length,
+    campagnes:groupes.filter(g=>g.etat!=='close').length,
+    en_cours:ouverts.filter(t=>!t.controle&&!t.bloque&&(!t.campagne||statut.get(t.campagne)==='en_cours')&&['EN COURS','en_cours','investigation','preflight','revue','recette'].includes(t.etat)).length,
+    blocages:blocages.length,dependances_hors_activite:ouverts.filter(t=>t.dependance_hors_activite).length,
+    verifications:ouverts.filter(t=>t.controle).length,termines:taches.length-ouverts.length
+  };
+  const perimetre=[...new Set(sources.map(s=>s.hote==='local'?'poste':s.hote).filter(Boolean))];
+  const services=[];
+  const sauvegarde=p.ressources?.volume?.sauvegarde;
+  if(sauvegarde?.resultat && !['success','inconnu'].includes(sauvegarde.resultat)){
+    const systeme=texte(sauvegarde.le).match(/^(?:[A-Za-z]+ )?(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (CEST|CET)$/);
+    const le=systeme?date(systeme[1]+'T'+systeme[2]+(systeme[3]==='CEST'?'+02:00':'+01:00')):date(sauvegarde.le);
+    services.push('Échec de la sauvegarde sur '+p.ressources.hote+(le?' le '+quand(le):'')+'. Cause à vérifier.');
+  }
+  p.suivi={bilan,taches,groupes,alertes,perimetre,services};
+  const attente=actions[0];
+  const court=joindre(alertes.length?'Point partiel':'Point global',
+    nombre(actions.length,'action'),bilan.verifications && nombre(bilan.verifications,'état')+' à vérifier',
+    bilan.blocages && nombre(bilan.blocages,'blocage actif','blocages actifs'),services.length?'alerte de sauvegarde':'');
+  p.ligne_etat=formatLigne(attente?'⏸':alertes.length?'⛔':'✅',court,
+    attente?courtTexte(attente.action,115)+(actions.length>1?' (+'+(actions.length-1)+')':''):'rien');
   return p;
 }
 
-export function synthese(p){
-  if(!p.suivi)return [];
-  const {bilan:b,groupes,taches,alertes}=p.suivi;
-  const L=['**Pilotage global**', '',
-    joindre(b.decisions+' décision(s)',b.en_cours+' en cours',b.blocages+' blocage(s)',b.verifications+' à vérifier',b.termines+' terminé(s) en 24 h'),
-    joindre(b.cadrages+' cadrage(s)',b.dev_independants+' DEV indépendant(s)',b.campagnes+' campagne(s) ouvertes',b.ouvertures?b.ouvertures+' ouverture(s) à confirmer':''),
-    ...alertes.map(a=>'⚠️ **Point partiel** — '+a),'','**À toi maintenant**',''];
-  if(!p.actions_paul.length)L.push('Aucune action confirmée dans les données disponibles.');
-  p.actions_paul.forEach((a,i)=>L.push((i+1)+'. '+joindre(a.action, a.debloque>1?a.debloque+' tâches concernées':'',
-    a.le&&quand(a.le),a.liens.map((url,k)=>'[fil '+(k+1)+']('+url+')').join(' '))));
-  const etats={en_pause:'En pause',a_creer:'À créer',en_attente:'En attente',en_cours:'En cours',fusionnee:'Fusionnée',bloquee:'Bloquée',close:'Close',clos:'Terminé',actif:'Inscrit',attente_go:'GO signalé'};
-  const ligne=t=>'- '+joindre('**'+t.role+'**',t.nom,t.campagne,etats[t.etat]||t.etat,quand(t.le),t.hote,t.suite,
-    t.controle?'⚠ '+t.controle:'',t.controle&&t.action?'Dernière demande — '+t.action:'',lien(t));
-  const incertains=taches.filter(t=>t.controle && !t.termine);
-  if(incertains.length){
-    const raisons=new Map();
-    for(const t of incertains)raisons.set(t.controle,1+(raisons.get(t.controle)||0));
-    L.push('','**À vérifier**','',...[...raisons].map(([cause,n])=>'- '+cause+' ('+n+')'));
-  }
-  const projets=new Set([...groupes,...taches.filter(t=>!t.termine)].map(t=>t.projet));
-  for(const projet of [...projets].sort()){
-    L.push('','**'+projet+'**','');
-    for(const g of groupes.filter(g=>g.projet===projet)){
-      L.push('- '+joindre(g.id,({en_pause:'En pause',brouillon:'Brouillon',en_cours:'En cours',close:'Clôturée'})[g.etat]||g.etat,g.closes+'/'+g.total,quand(g.le),lien(g)));
+const nombre=(n,un,plus=un+'s')=>n+' '+(n>1?plus:un);
+const etats={en_pause:'En pause',en_attente:'En attente',en_cours:'En cours',fusionnee:'Fusionnée',bloquee:'Bloquée',
+  brouillon:'Brouillon',close:'Clôturée',clos:'Terminé',actif:'Inscrit',a_creer:'Ouverture à confirmer',
+  'EN COURS':'En cours','EN ATTENTE':'En attente','À TOI':'Décision demandée','BLOQUÉ':'Bloqué','TERMINÉ':'Terminé'};
+const etat=x=>etats[x] || texte(x).replaceAll('_',' ');
+function courtTexte(s,max=90){
+  const v=texte(s).replace(/\b[\da-f]{20,}\b/gi,m=>m.slice(0,8)+'…')
+    .replace(/\bop_[\w-]{15,}/g,'opération référencée').replace(/https?:\/\/\S+|(?:[A-Z]:\\|\/(?:home|mnt|var|etc)\/)\S+/gi,'référence du fil');
+  if(v.length<=max)return v;
+  const debut=v.slice(0,max-1);
+  return debut.slice(0,debut.lastIndexOf(' ')>max/2?debut.lastIndexOf(' '):max-1)+'…';
+}
+function libelle(t){
+  const sujet=t.nom.replace(/^nouveau-cadrage-/i,'').replace(/\s+[-·]\s+/g,' · ');
+  return courtTexte(joindre(t.projet && !['general','Privé','Sans projet identifié'].includes(t.projet)
+    && !sujet.toLowerCase().includes(t.projet.toLowerCase()) && t.type!=='issue'?t.projet.replaceAll('-',' '):'',sujet),58);
+}
+function situation(t){
+  if(t.termine)return courtTexte(t.suite)||'Terminé';
+  if(t.controle){
+    if(t.controle==='État ancien ou horloge à vérifier'){
+      // Ne pas citer une ancienne consigne exécutable. Le lien garde le contexte.
+      const fait=texte(t.suite).split(/[,;]|\s·\s/)[0];
+      const descriptif=/\b(prêt[e]?|faites?|fait|terminé[e]?|fini[e]?|livré[e]?|fusionné[e]?|redémarré[e]?|posé[e]?|clôturé[e]?|attend|attente)\b/i.test(fait)
+        && !/\$dev|\bGO\b|\b(?:lancer|déployer|envoyer|publier|exécuter|valider|refaire|ouvrir)\b/i.test(fait);
+      if(/archivage|prêt à archiver/i.test(fait))return 'Archivage évoqué · à vérifier';
+      if(/attends? (ton choix|le sujet)/i.test(fait))return 'Choix ou sujet à reconfirmer';
+      return descriptif?'À reconfirmer · '+courtTexte(fait,80):'Ancien état à reconfirmer';
     }
-    for(const t of taches.filter(t=>t.projet===projet&&!t.termine)){
-      L.push(ligne(t),...(t.rappel||[]).map(r=>'  - '+r));
+    return courtTexte(t.controle);
+  }
+  if(t.action)return 'Décision demandée';
+  if(t.type==='issue'&&t.attend==='paul')return 'Décision demandée';
+  return joindre(etat(t.etat),courtTexte(t.suite,72));
+}
+const cellule=x=>texte(x).replaceAll('|','¦').replace(/[<>`*\[\]\\]/g,'');
+const sujet=(label,url)=>url?'['+cellule(label)+']('+url+')':cellule(label);
+function tableau(L,titres,lignes,vide){
+  if(!lignes.length){L.push(vide);return;}
+  const ligne=cells=>'| '+cells.join(' | ')+' |';
+  L.push(ligne(titres),ligne(titres.map(()=>'---')),...lignes.map(ligne));
+}
+const jourCourt=le=>le?quand(le).slice(0,5):'—';
+function progression(g){
+  const n=g.total?Math.min(g.closes===g.total?5:4,Math.round(5*g.closes/g.total)):0;
+  return '🟩'.repeat(n)+'⬜'.repeat(5-n)+' '+g.closes+'/'+g.total;
+}
+
+export function synthese(p,tempsRestant,h){
+  const {bilan:b,groupes,taches,alertes,services,perimetre}=p.suivi;
+  const L=['## 📊 Point du '+quand(p.genere_le)+' · '+perimetre.join(' et '),'','**Ce que tu dois faire**',''];
+  if(!p.actions_paul.length)L.push('Aucune décision confirmée dans les données disponibles.');
+  for(const [i,a] of p.actions_paul.entries()){
+    const cible=a.issues.length?' — débloque '+nombre(a.debloque,'issue')+' ('+a.issues.join(', ')+')':'';
+    const liens=a.liens.map((url,k)=>sujet(a.liens.length===1?'Ouvrir le fil':'Fil '+(k+1),url));
+    L.push((i+1)+'. '+joindre(a.action+cible,...liens));
+    for(const rappel of new Set(a.rappels||[]))L.push('   - '+rappel.replaceAll('\n','\n     '));
+  }
+  for(const alerte of alertes)L.push('','⚠ **Point partiel** — '+alerte);
+  for(const msg of services)L.push('','🔴 **Alerte infrastructure** — '+msg);
+  const par=f=>taches.filter(t=>t.famille===f);
+  const ordre={en_cours:0,en_pause:1,brouillon:2};
+  const campagnes=groupes.filter(g=>g.etat!=='close').sort((a,b)=>ordre[a.etat]-ordre[b.etat]);
+  const nombreEtat=s=>campagnes.filter(g=>g.etat===s).length;
+  L.push('');
+  tableau(L,['Activité','Nombre','Situation'],[
+    ['🟣 Cadrages',b.cadrages,nombre(par('cadre').filter(t=>t.controle).length,'état')+' à vérifier'],
+    ['🟢 Campagnes',b.campagnes,joindre(nombreEtat('en_cours')+' en cours',nombreEtat('en_pause')+' en pause',nombre(nombreEtat('brouillon'),'brouillon'))],
+    ['🔵 DEV indépendants',b.dev_independants,nombre(par('dev').filter(t=>t.controle).length,'état')+' à vérifier'],
+    ['🟠 États à vérifier',b.verifications,b.ouvertures?'Dont '+nombre(b.ouvertures,'ouverture')+' à confirmer':'Tous travaux confondus'],
+    ['✅ Terminés en 24 h',b.termines,b.en_cours?nombre(b.en_cours,'travail en cours','travaux en cours'):'Aucun travail actif confirmé']
+  ]);
+  L.push('','### 🟢 **Campagnes**','');
+  tableau(L,['Campagne','Avancement','État'],campagnes.map(g=>[sujet(g.id,g.lien),progression(g),etat(g.etat)]),'Aucune campagne ouverte signalée.');
+  const cloture=p.campagnes.filter(c=>c.total && !c.reste && c.statut==='en_cours');
+  if(cloture.length)L.push('','**Campagnes à clôturer**','',...cloture.map(c=>'- '+c.campagne+' : toutes les issues sont closes. Vérifier le bilan.'));
+  L.push('','**Blocages**','');
+  if(!b.blocages)L.push('Aucun blocage actif confirmé.');
+  else L.push(nombre(b.blocages,'blocage actif','blocages actifs')+' dans les travaux suivis.');
+  if(b.dependances_hors_activite)L.push('',
+    nombre(b.dependances_hors_activite,'issue dépend','issues dépendent')+' d’autres travaux dans des campagnes en pause ou en préparation.');
+  L.push('','**État par campagne**','');
+  if(!campagnes.length)L.push('Aucun délai à estimer.');
+  for(const g of campagnes){
+    const c=p.campagnes.find(x=>x.campagne===g.id);
+    const items=par('issue').filter(t=>t.campagne===g.id);
+    const micro=items.map(t=>sujet(t.issue,t.lien!==g.lien?t.lien:null)+' · '+cellule(t.situation));
+    if(micro.length>1){
+      L.push('- **'+cellule(g.id)+'**',...micro.map(v=>'  - '+v));
+    }else L.push('- **'+cellule(g.id)+'** — '+(micro[0]||'Aucune issue restante.'));
+    if(c){
+      const e=c.estimation;
+      L.push('  - '+nombre(c.closes_24h,'clôture')+' en 24 h · '+c.reste+' à traiter · '+tempsRestant(e)
+        +(e.plafond_sans_toi<c.total?' · sans décision, '+h(e.sinon)+' pour atteindre '+e.plafond_sans_toi+'/'+c.total:''));
     }
   }
-  const fins=taches.filter(t=>t.termine);
-  if(fins.length)L.push('','**Terminés en 24 h**','',...fins.map(t=>ligne(t)+' · '+t.projet));
-  return [...L,''];
+  const sections=[['cadre','🟣 Cadrages'],['dev','🔵 DEV indépendants'],['lie','🔗 Travaux liés'],['termine','✅ Terminés en 24 h']];
+  for(const [type,titre] of sections){
+    const items=par(type).sort((a,b)=>(b.le||'').localeCompare(a.le||''));
+    if(!items.length)continue;
+    L.push('','### '+titre,'');
+    tableau(L,['Sujet','Dernière situation connue','Date'],items.map(t=>[sujet(t.libelle,t.lien),cellule(t.situation),jourCourt(t.le)]));
+  }
+  const ouvertures=par('ouverture');
+  if(ouvertures.length)L.push('','**Ouvertures à confirmer** — '+ouvertures.map(t=>cellule(t.libelle)).join(', '));
+  const fins=groupes.filter(g=>g.etat==='close');
+  if(fins.length)L.push('','Campagnes clôturées en 24 h — '+fins.map(g=>sujet(g.id,g.lien)).join(', '));
+  return L;
 }

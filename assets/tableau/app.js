@@ -26,9 +26,10 @@
   for (const b of $$('.onglets [data-onglet]')) b.addEventListener('click', () => { for (const x of $$('.onglets [data-onglet]')) { x.classList.toggle('actif', x === b); x.setAttribute('aria-selected', x === b); } for (const o of $$('.onglet')) o.classList.toggle('actif', o.dataset.onglet === b.dataset.onglet); if (b.dataset.onglet === 'journal') chargerJournal(); });
 
   function markdown(t) {
+    const contenu=s=>gras(s).replace(/\[([^\]]+)\]\((codex:\/\/threads\/[0-9a-f-]{36})\)/gi,'<a href="$2">$1</a>');
     const lignes = String(t || '').split('\n'); let html = '', table = [];
-    const videTable = () => { if (!table.length) return; const rows = table.filter((r) => !/^\|\s*:?-{2,}/.test(r)).map((r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim())); html += '<table><thead><tr>' + rows[0].map((c) => '<th>' + gras(c) + '</th>').join('') + '</tr></thead><tbody>' + rows.slice(1).map((r) => '<tr>' + r.map((c) => '<td>' + gras(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'; table = []; };
-    for (const l of lignes) { if (/^\|/.test(l)) { table.push(l); continue; } videTable(); if (!l.trim()) continue; html += '<p>' + gras(l) + '</p>'; }
+    const videTable = () => { if (!table.length) return; const rows = table.filter((r) => !/^\|\s*:?-{2,}/.test(r)).map((r) => r.replace(/^\||\|$/g, '').split('|').map((c) => c.trim())); html += '<table><thead><tr>' + rows[0].map((c) => '<th>' + contenu(c) + '</th>').join('') + '</tr></thead><tbody>' + rows.slice(1).map((r) => '<tr>' + r.map((c) => '<td>' + contenu(c) + '</td>').join('') + '</tr>').join('') + '</tbody></table>'; table = []; };
+    for (const l of lignes) { if (/^\|/.test(l)) { table.push(l); continue; } videTable(); if (!l.trim()) continue; html += /^##+ /.test(l)?'<h3>'+contenu(l.replace(/^##+ /,''))+'</h3>':'<p>'+contenu(l)+'</p>'; }
     videTable(); return html;
   }
   function bandeau(texte, attente) { const b = $('#bandeau'); if (!texte) { b.hidden = true; return; } b.hidden = false; b.textContent = texte; b.className = 'bandeau' + (attente ? ' attente' : ''); }
@@ -82,6 +83,15 @@
     const p = r.point; if (!p) return; releveLe = r.releve_le;
     const actions = p.actions_humaines ?? p.actions_paul ?? []; const toi = $('#toi'); toi.classList.toggle('urgent', actions.length > 0); toi.classList.toggle('calme', actions.length === 0);
     $('#actions-humaines').innerHTML = actions.length ? actions.map((a) => '<li>' + esc(a.action) + ' <span class="issues">' + esc((a.issues || []).join(', ')) + (a.campagne ? ' · ' + esc(a.campagne) : '') + '</span></li>').join('') : '<li class="vide">Aucune action confirmée dans les données disponibles.</li>';
+    actions.forEach((a,i)=>{
+      const item=$('#actions-humaines').children[i];
+      for(const r of a.rappels||[]){
+        const detail=document.createElement('p');detail.textContent=r;item.append(detail);
+      }
+      for(const url of a.liens||[])if(/^codex:\/\/threads\/[0-9a-f-]{36}$/i.test(url)){
+        const lien=document.createElement('a');lien.href=url;lien.textContent=' Ouvrir le fil';item.append(lien);
+      }
+    });
     $('#ligne-point').textContent = actions.length ? '' : p.ligne_etat || '';
     const eg = $('#etat-global'); eg.textContent = p.ligne_etat || ''; eg.className = 'etat-global ' + classeEtat(p.ligne_etat);
     $('#c-toi').textContent = actions.length; $('#c-toi').parentElement.classList.toggle('alerte', actions.length > 0);
@@ -89,30 +99,46 @@
     if (suivi) {
       suivi.hidden = !p.suivi;
       if (p.suivi) {
-        const {bilan:b, taches, groupes, alertes} = p.suivi;
-        $('#nb-suivi').textContent = b.cadrages+' cadrage(s) · '+b.dev_independants+' DEV indépendant(s) · '+b.verifications+' à vérifier';
+        const {bilan:b, taches, groupes, alertes,services=[],perimetre=[]}=p.suivi;
+        $('#nb-suivi').textContent = [perimetre.join(' et '),b.cadrages+' cadrages',b.dev_independants+' DEV indépendants',b.verifications+' à vérifier'].filter(Boolean).join(' · ');
         const zone = $('#suivi-detail');
         zone.replaceChildren();
         const ajouter = (parent, tag, texte) => {
           const el = document.createElement(tag);
           el.textContent = texte; parent.append(el); return el;
         };
-        for (const a of alertes) ajouter(zone,'p','⚠ '+a);
-        const lignes = [...groupes,...taches];
-        for (const projet of [...new Set(lignes.map(t=>t.projet))].sort()) {
-          const details = ajouter(zone,'details','');
-          const items = lignes.filter(t=>t.projet===projet);
-          ajouter(details,'summary',projet+' · '+items.length);
-          details.open = items.some(t=>t.controle || t.action);
-          for (const t of items) {
-            const ligne = ajouter(details,'p',[t.role,t.nom || t.id,t.campagne,t.etat,t.le && new Date(t.le).toLocaleString('fr-FR'),t.suite,t.controle].filter(Boolean).join(' · '));
-            if (/^codex:\/\/threads\/[0-9a-f-]{36}$/i.test(t.lien)) ajouter(ligne,'a',' Ouvrir le fil').href=t.lien;
-            for (const rappel of t.rappel||[]) ajouter(details,'div',rappel);
+        for(const msg of [...alertes,...services])ajouter(zone,'p','⚠ '+msg).className='alerte-suivi';
+        const table=(titre,items,campagne=false)=>{
+          if(!items.length)return;
+          ajouter(zone,'h3',titre);
+          const vue=ajouter(zone,'table','');
+          const entete=ajouter(vue.createTHead(),'tr','');
+          for(const titre of campagne?['Campagne','Avancement','État']:['Sujet','Situation','Date'])ajouter(entete,'th',titre);
+          const corps=vue.createTBody();
+          for(const t of items){
+            const tr=ajouter(corps,'tr','');
+            const td=ajouter(tr,'td',''), libelle=t.libelle||t.nom||t.id;
+            if(/^codex:\/\/threads\/[0-9a-f-]{36}$/i.test(t.lien))ajouter(td,'a',libelle).href=t.lien;
+            else td.textContent=libelle;
+            if(campagne){
+              const cellule=ajouter(tr,'td','');
+              const barre=ajouter(cellule,'progress','');
+              barre.max=t.total||1;barre.value=t.closes;
+              cellule.append(' '+t.closes+'/'+t.total);
+              ajouter(tr,'td',({en_pause:'En pause',brouillon:'Brouillon',en_cours:'En cours',close:'Clôturée'})[t.etat]||t.etat);
+            }else{
+              ajouter(tr,'td',t.situation||t.controle||t.etat);
+              ajouter(tr,'td',t.le?new Date(t.le).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',timeZone:'Europe/Paris'}):'—');
+            }
           }
-        }
+        };
+        table('Campagnes',groupes.filter(g=>g.etat!=='close'),true);
+        if(b.dependances_hors_activite)ajouter(zone,'p','Issues avec dépendances en pause ou en préparation · '+b.dependances_hors_activite);
+        const familles={cadre:'Cadrages',dev:'DEV indépendants',lie:'Travaux liés',ouverture:'Ouvertures à confirmer',termine:'Terminés en 24 h'};
+        for(const [k,titre] of Object.entries(familles))table(titre,taches.filter(t=>t.famille===k).sort((a,b)=>(b.le||'').localeCompare(a.le||'')));
       }
     }
-    const camps = p.campagnes || []; $('#c-campagnes').textContent = camps.filter((c) => c.statut === 'en_cours').length; $('#nb-campagnes').textContent = camps.length ? camps.length + (camps.length > 1 ? ' campagnes' : ' campagne') : '';
+    const camps = p.campagnes || []; $('#c-campagnes').textContent = p.suivi?.bilan.campagnes ?? camps.length; $('#nb-campagnes').textContent = camps.length ? camps.length + (camps.length > 1 ? ' campagnes' : ' campagne') : '';
     const conteneur = $('#liste-campagnes'); conteneur.innerHTML = '';
     for (const c of camps) {
       const pct = c.total ? Math.round(100 * (c.closes || 0) / c.total) : 0; const e = c.estimation || {}; const fourchette = (f) => Array.isArray(f) ? (f[0] === f[1] ? f[0] + ' h' : f[0] + ' à ' + f[1] + ' h') : 'non mesurable';
@@ -124,7 +150,9 @@
       art.append(boutonsCampagne(c)); conteneur.append(art);
     }
     if (!camps.length) conteneur.innerHTML = '<p class="vide">Aucune campagne en cours.</p>';
-    const arrets = camps.flatMap((c) => (c.arrets || []).map((a) => ({ ...a, campagne: c.campagne })));
+    const arrets = p.suivi?.taches ? p.suivi.taches.filter(t=>t.bloque).map(t=>({
+      issue:t.issue||t.libelle,campagne:t.campagne||t.projet,attend:t.attend||t.role,quoi:t.situation
+    })) : camps.flatMap((c) => (c.arrets || []).map((a) => ({ ...a, campagne: c.campagne })));
     const qui = { humain: '👤 Toi', paul: '👤 Toi', agents: '🤖 agents', poste: '🪟 poste', env: '🌐 environnement' };
     const relais = $('#coordination-agents');
     if (relais) relais.innerHTML = p.coordination?.length ? '<h3>Coordination des agents</h3><ul>' + p.coordination.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : '';

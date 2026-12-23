@@ -19,7 +19,7 @@
     </div>
     <nav class="compteurs" aria-label="Aller à">
       <button type="button" data-aller="#toi" title="Ce que tu dois faire"><b id="c-toi">–</b><span>à toi</span></button>
-      <button type="button" data-aller="#campagnes" title="Campagnes en cours"><b id="c-campagnes">–</b><span>campagnes</span></button>
+      <button type="button" data-aller="#suivi" title="Toutes les campagnes"><b id="c-campagnes">–</b><span>campagnes</span></button>
       <button type="button" data-aller="#chats" title="Chats dont la ligne d’état t’attend"><b id="c-attendent">–</b><span>chats qui t’attendent</span></button>
     </nav>
     <div class="outils">
@@ -40,15 +40,15 @@
       <ol id="actions-humaines"><li class="vide squelette">relevé en cours…</li></ol>
     </section>
     <section class="carte" id="suivi" hidden>
-      <h2>Travaux par projet <span class="badge" id="nb-suivi"></span></h2>
+      <h2>Pilotage global <span class="badge" id="nb-suivi"></span></h2>
       <div id="suivi-detail"></div>
     </section>
     <section id="campagnes" class="carte">
-      <h2>Campagnes <span id="nb-campagnes" class="badge"></span></h2>
+      <h2>Campagnes en cours <span id="nb-campagnes" class="badge"></span></h2>
       <div id="liste-campagnes" class="grille"><article class="campagne squelette"><div class="nom">…</div><div class="barre"><i></i></div><div class="estimation">relevé en cours…</div></article></div>
     </section>
     <section id="blocages" class="carte">
-      <h2>Blocages <span id="nb-blocages" class="badge"></span></h2>
+      <h2>Blocages actifs <span id="nb-blocages" class="badge"></span></h2>
       <ul id="liste-blocages"><li class="vide">Aucun.</li></ul>
       <section id="coordination-agents" aria-live="polite"></section>
     </section>

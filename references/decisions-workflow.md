@@ -55,3 +55,5 @@ Les deux hôtes peuvent être décalés. Pour les nouvelles liaisons, vérifier 
 4.8.0 · Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande.
 
 4.9.0 · `$dev point` réunit les campagnes, les cadrages et les développements indépendants du poste et de l’atelier. Les décisions et blocages sont regroupés par travail.
+
+4.9.1 · Les actions à prendre apparaissent en tête du point. Les états anciens sont à reconfirmer. Le rapport sépare les blocages actifs des dépendances en attente.

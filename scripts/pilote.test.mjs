@@ -868,8 +868,8 @@ test('point 2.6 : lecture seule, qui débloque, actions dédoublonnées et trié
   assert.equal(a.estimation.fiabilite, 'faible'); assert.equal(a.estimation.unite, 'heures de travail des agents');
   assert.equal(a.estimation.plafond_sans_toi, 4, 'sans le responsable : DEV-1 close + DEV-2, DEV-5, DEV-6');
   assert.ok(a.estimation.si_actions_faites[1] >= a.estimation.sinon[1]);
-  assert.match(p.ligne_etat, /^⏸ À TOI · point de 2 campagne\(s\) fait, 1 blocage\(s\) à qualifier · Toi : Fournir le compte service/);
-  assert.match(p.rendu, /\*\*Ce que tu dois faire\*\*\n\n1\. Fournir le compte service \(proposé : compte _2\) — débloque 3 issue\(s\)/);
+  assert.match(p.ligne_etat, /^⏸ À TOI · Point global · 1 action · \d+ blocages actifs · Toi : Fournir le compte service/);
+  assert.match(p.rendu, /\*\*Ce que tu dois faire\*\*\n\n1\. Fournir le compte service \(proposé : compte _2\) — débloque 3 issues/);
   for (const rubrique of ['Campagnes', 'État par campagne', 'Blocages', 'Ce que tu dois faire', 'Ressources']) {
     assert.ok(p.rendu.includes('**' + rubrique + '**'), 'Point avec action du responsable : ' + rubrique);
   }

@@ -91,3 +91,52 @@ test('Campagne en pause avec arrêt explicite conservé et rappel disponible',()
   assert.equal(p.actions_paul.length,1);
   assert.match(p.rendu,/1A — CSV/);
 });
+test('Cas ACCUEIL · six dépendances hors activité, aucune intervention et alerte visible',()=>{
+  const cfg=base();
+  for(const [id,n] of [['pause',1],['prep',5]]){
+    const c=campagne(id,id==='pause'?'en_pause':'brouillon');
+    c.items=Array.from({length:n},(_,i)=>({...c.items[0],linear_id:id+'-'+i,blocked_by:['X','Y']}));
+    fichier(cfg,'campagnes/'+id+'.json',c);
+  }
+  fichier(cfg,'executant/btrfs.json',{sauvegarde:{resultat:'exit-code',le:'Mon 2026-12-21 02:30:16 CET'}});
+  const p=point(cfg);
+  assert.equal(p.suivi.bilan.blocages,0);
+  assert.equal(p.suivi.bilan.dependances_hors_activite,6);
+  assert.equal(p.suivi.taches.filter(t=>t.bloque).length,0);
+  assert.match(p.rendu,/6 issues dépendent/);
+  assert.match(p.rendu,/02:30/);
+  assert.ok(p.rendu.indexOf('Alerte infrastructure')<p.rendu.indexOf('| Activité'));
+  assert.doesNotMatch(p.rendu,/6 blocage|places :|\(s\)/);
+});
+test('Un arrêt avec dépendances compte une seule fois. La décision et les choix restent entiers',()=>{
+  const cfg=base(), c=campagne('run');
+  c.items[0].blocked_by=['Y'];
+  c.items[0].arret={attend:'paul',quoi:'Choisir la couleur',rappel:'A bleu\nB vert\nConseil A · GO sur la maquette'};
+  fichier(cfg,'campagnes/run.json',c);
+  const p=point(cfg);
+  assert.equal(p.suivi.bilan.blocages,1);
+  assert.equal(p.suivi.bilan.dependances_hors_activite,0);
+  assert.equal(p.rendu.split(p.ligne_etat)[0].split('Choisir la couleur').length,2);
+  assert.match(p.rendu,/A bleu[\s\S]*B vert[\s\S]*Conseil A/);
+  assert.equal(p.rendu.split('B vert').length,2);
+});
+test('Dernier ordre ancien, fil bloqué récent, titre contenant un séparateur et lien direct',()=>{
+  const cfg=base(),id='aaaabbbb-cccc-dddd-eeee-123456789012';
+  fichier(cfg,'chats.json',{[id]:{...cadre,objet:'Dossier|Test',derniere_ligne_le:'2020-01-01',derniere_ligne:'⏸ À TOI · Livrer en production · Toi : GO pour LIVRAISON_OBSOLETE'},
+    b:{...dev,statut:'bloque',derniere_ligne:'⛔ BLOQUÉ · Service indisponible · Toi : rien'}});
+  const p=point(cfg);
+  assert.equal(p.suivi.bilan.decisions,0);
+  assert.equal(p.suivi.bilan.verifications,1);
+  assert.equal(p.suivi.bilan.blocages,1);
+  assert.ok(p.rendu.includes('[Dossier¦Test](codex://threads/'+id+')'));
+  assert.doesNotMatch(p.rendu,/À TOI|LIVRAISON_OBSOLETE|Livrer en production|Aucun blocage/);
+  assert.equal(p.suivi.taches.find(t=>t.role==='CADRE').action,null);
+});
+test('Rapport vide ou partiel, jamais de tableau sans contenu',()=>{
+  const cfg=base();
+  for(const p of [point(cfg),point({...cfg,registre_distant:true})]){
+    assert.doesNotMatch(p.rendu,/\| Campagne \||\| Sujet \||places :/);
+    assert.ok(p.rendu.endsWith(p.ligne_etat));
+  }
+  assert.match(point({...cfg,registre_distant:true}).rendu,/Point partiel/);
+});

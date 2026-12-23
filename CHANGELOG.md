@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.9.1 — Rapport de suivi plus lisible
+
+Les actions à prendre apparaissent en tête du point. Les états anciens sont à reconfirmer. Le rapport sépare les blocages actifs des dépendances en attente. [Guide](references/point.md)
+
 ## 4.9.0 — Point global sur les travaux
 
 `$dev point` réunit les campagnes, les cadrages et les développements indépendants du poste et de l’atelier. Les décisions et blocages sont regroupés par travail. [Guide](references/point.md)

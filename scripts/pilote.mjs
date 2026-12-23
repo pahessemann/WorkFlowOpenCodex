@@ -25,7 +25,7 @@ import {serviceUsage} from './usages.mjs';
 import {personnel} from './perso.mjs';
 import { collecter, consolider, synthese } from './portefeuille.mjs';
 import { dossiers as dossiersPoint } from './coordination.mjs';
-export const VERSION = '4.9.0';
+export const VERSION = '4.9.1';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -2339,7 +2339,25 @@ const h = (f) => !f ? 'non mesurable' : f[1] === 0 ? '0 h' : f[0] === f[1] ? f[0
 const tempsRestant = (e) => { const n = (e.au_poste || []).length; if (n && e.si_actions_faites && e.si_actions_faites[1] === 0) return 'en attente du poste (' + e.au_poste.join(', ') + ')'; return h(e.si_actions_faites) + (e.fiabilite === 'faible' && e.si_actions_faites !== null ? ' · estimation faible' : '') + (n ? ' + ' + n + ' en attente du poste' : ''); }; // v2.20.1
 export function rendrePoint(p) {
   p={...p,actions_paul:p.actions_humaines ?? p.actions_paul ?? []};
-  const L = [...synthese(p), '**Campagnes**', '', '| Campagne | Avancement | Clôtures 24 h | Reste | Temps restant (heures de travail des agents) |', '|---|---|---|---|---|'];
+  const L = p.suivi ? synthese(p,tempsRestant,h) : detailCible(p);
+  const ab = p.abonnement; if (ab) { const d = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '?'); const v = ab.vitesse_pt_h; L.push('', '**Abonnement** : ' + [ab.anthropic ? 'Anthropic ' + ab.anthropic.pct + ' % de la semaine' + (v !== null && v !== undefined ? ' (+' + String(v).replace('.', ',') + ' pt/h)' : '') + ', remise à zéro ' + d(ab.anthropic.remise) : null, ab.fable_pct !== null && ab.fable_pct !== undefined ? 'Fable ' + ab.fable_pct + ' %' : null, ab.codex ? 'Codex ' + ab.codex.pct + ' %, remise à zéro ' + d(ab.codex.remise) : null, 'fournisseur : ' + (ab.mode === 'auto' ? 'auto → ' + ab.effectif : ab.effectif)].filter(Boolean).join(' · ')); if ((ab.comptes || []).length > 1) L.push('Comptes Anthropic : ' + ab.comptes.map((c) => c.compte + ' ' + c.pct + ' %' + (c.actif ? ' (actif)' : '') + ', remise à zéro ' + d(c.remise)).join(' · ') + (ab.consommer ? ' 🔥 à consommer : compte ' + ab.consommer.compte + ', ' + ab.consommer.reste + ' % libres avant sa remise à zéro dans ' + ab.consommer.heures + ' h' : '') + (ab.conseil ? ' ⚠ le compte ' + ab.conseil.compte + ' se réinitialise dans ' + ab.conseil.heures + ' h avec ' + (100 - ab.conseil.pct) + ' % libres : bascule au prochain relevé (ou pilote.mjs abonnement compte ' + ab.conseil.id + ')' : '')); } // v2.17, v2.19.4
+  const r = p.ressources, v=r.volume;
+  const nombre=x=>x.toLocaleString('fr-FR');
+  L.push('', '**Ressources** · '+r.hote,'',
+    '- Mémoire libre '+nombre(r.ram_libre_gio)+' Gio · charge '+nombre(r.charge_1min)+' pour '+r.coeurs+' cœurs'+
+    (r.pression_cpu_60s!=null?' · attente CPU '+nombre(r.pression_cpu_60s)+' %':''));
+  if(r.disque_libre_gio!=null)L.push('- Disque libre '+nombre(r.disque_libre_gio)+' Gio'+
+    (r.disque_seuil_gio!=null&&r.disque_libre_gio<r.disque_seuil_gio?' ⚠':'')+
+    (v?.non_alloue_gio!=null?' · '+nombre(v.non_alloue_gio)+' Gio non alloués'+(v.non_alloue_gio<15?' ⚠':''):''));
+  if(!p.suivi && v?.sauvegarde && !['success','inconnu'].includes(v.sauvegarde.resultat))L.push('- ⚠ Sauvegarde en échec');
+  if(p.campagnes.length)L.push('- Places occupées · '+p.campagnes.map(c=>c.campagne+' '+c.places.occupees+'/'+c.places.max).join(', '));
+  const ar = p.chats_archives_24h || []; if (ar.length) L.push('', '**Chats archivés (24 h)** : ' + ar.length + ' — ' + ar.slice(0, 6).join(' ; ') + (ar.length > 6 ? ' ; …' : ''));
+  if (p.coordination?.length) L.push('', '📨 Coordination des agents', ...p.coordination.map(x=>'• '+x));
+  L.push('', p.ligne_etat);
+  return L.join('\n');
+}
+function detailCible(p) {
+  const L = [ '**Campagnes**', '', '| Campagne | Avancement | Clôtures 24 h | Reste | Temps restant (heures de travail des agents) |', '|---|---|---|---|---|'];
   for (const c of p.campagnes) { const e = c.estimation; const sinon = e.plafond_sans_toi < c.total ? ' ; sans tes actions : ' + h(e.sinon) + ', plafond ' + e.plafond_sans_toi + '/' + c.total : '';
     L.push('| ' + c.campagne + ' (' + ({ auto: 'AUTO', supervise: 'SUP' }[c.mode] || String(c.mode || '').toUpperCase()) + ') | ' + c.closes + '/' + c.total + ' (' + c.pourcent + ' %) | ' + c.closes_24h + ' | ' + c.reste + ' | ' + tempsRestant(e) + sinon + ' |'); }
   const aCloturer = p.campagnes.filter((c) => c.statut === 'en_cours' && c.total > 0 && c.closes === c.total && c.reste === 0);
@@ -2354,13 +2372,9 @@ export function rendrePoint(p) {
     if (seuls.length) { L.push('', '| Issue | Campagne | Attend | Cause |', '|---|---|---|---|'); for (const a of seuls) L.push('| ' + a.issue + ' | ' + a.campagne + ' | ' + ({ poste: 'poste Windows', a_qualifier: 'à qualifier', agents: 'agents' }[a.attend] || a.qui) + ' | ' + court(a.quoi, 110) + ' |'); }
   }
   L.push('', '**Ce que tu dois faire**', ''); if (!p.actions_paul.length) L.push('Rien.'); else p.actions_paul.forEach((a, k) => L.push((k + 1) + '. ' + a.action + (a.travail ? '' : ' — débloque ' + a.debloque + ' issue(s) (' + a.issues.join(', ') + ')')));
-  const ab = p.abonnement; if (ab) { const d = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '?'); const v = ab.vitesse_pt_h; L.push('', '**Abonnement** : ' + [ab.anthropic ? 'Anthropic ' + ab.anthropic.pct + ' % de la semaine' + (v !== null && v !== undefined ? ' (+' + String(v).replace('.', ',') + ' pt/h)' : '') + ', remise à zéro ' + d(ab.anthropic.remise) : null, ab.fable_pct !== null && ab.fable_pct !== undefined ? 'Fable ' + ab.fable_pct + ' %' : null, ab.codex ? 'Codex ' + ab.codex.pct + ' %, remise à zéro ' + d(ab.codex.remise) : null, 'fournisseur : ' + (ab.mode === 'auto' ? 'auto → ' + ab.effectif : ab.effectif)].filter(Boolean).join(' · ')); if ((ab.comptes || []).length > 1) L.push('Comptes Anthropic : ' + ab.comptes.map((c) => c.compte + ' ' + c.pct + ' %' + (c.actif ? ' (actif)' : '') + ', remise à zéro ' + d(c.remise)).join(' · ') + (ab.consommer ? ' 🔥 à consommer : compte ' + ab.consommer.compte + ', ' + ab.consommer.reste + ' % libres avant sa remise à zéro dans ' + ab.consommer.heures + ' h' : '') + (ab.conseil ? ' ⚠ le compte ' + ab.conseil.compte + ' se réinitialise dans ' + ab.conseil.heures + ' h avec ' + (100 - ab.conseil.pct) + ' % libres : bascule au prochain relevé (ou pilote.mjs abonnement compte ' + ab.conseil.id + ')' : '')); } // v2.17, v2.19.4
-  const r = p.ressources; L.push('', '**Ressources** (' + r.hote + ') : RAM libre ' + r.ram_libre_gio + ' Gio' + (r.disque_libre_gio !== null && r.disque_libre_gio !== undefined ? ' · disque libre ' + r.disque_libre_gio + ' Gio' + (r.disque_seuil_gio && r.disque_libre_gio < r.disque_seuil_gio ? ' ⚠' : '') : '') + (r.volume?.non_alloue_gio !== undefined ? ' (volume : ' + r.volume.non_alloue_gio + ' Gio non alloués' + (r.volume.non_alloue_gio < 15 ? ' ⚠' : '') + (r.volume.sauvegarde && !['success', 'inconnu'].includes(r.volume.sauvegarde.resultat) ? ' ; sauvegarde en échec (' + r.volume.sauvegarde.resultat + ') ⚠' : '') + ')' : '') + ' · charge ' + r.charge_1min + ' pour ' + r.coeurs + ' cœurs' + (r.pression_cpu_60s !== null ? ' · attente CPU ' + r.pression_cpu_60s + ' % sur 60 s' : '') + ' · places : ' + p.campagnes.map((c) => c.campagne + ' ' + c.places.occupees + '/' + c.places.max).join(', '));
-  const ar = p.chats_archives_24h || []; if (ar.length) L.push('', '**Chats archivés (24 h)** : ' + ar.length + ' — ' + ar.slice(0, 6).join(' ; ') + (ar.length > 6 ? ' ; …' : ''));
-  if (p.coordination?.length) L.push('', '📨 Coordination des agents', ...p.coordination.map(x=>'• '+x));
-  L.push('', p.ligne_etat);
-  return L.join('\n');
+  return L;
 }
+
 function sourcePoint(cfg, now) {
   const alertes=[];
   const probleme=source=>alertes.push(cfg.hote+' · '+source+' indisponible ou incomplet');
