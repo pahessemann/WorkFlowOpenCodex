@@ -220,3 +220,75 @@ test('Adaptateur Codex transmet les identifiants seuls sans titres ni autres sec
     exec_command:async({cmd})=>{assert.ok(cmd.includes(id(2)));assert.doesNotMatch(cmd,/INTERDIT|Privé/);return {exit_code:0,output:'rapport'};}});
   assert.equal(rendu,'rapport');
 });
+
+const fichierArchive=(cfg,n,ext='')=>fichier(cfg,'codex/archived_sessions/rollout-2026-12-23T09-00-00-'+id(n)+'.jsonl'+ext,'contenu inutilisé');
+function profilTest(){
+  const cfg=base();
+  cfg.codexHome=path.join(cfg.etat,'codex');
+  return cfg;
+}
+test('4.9.5 · archive manuelle hors section et désarchivage sans réécriture du registre',()=>{
+  const cfg=profilTest();
+  const reg=fichier(cfg,'chats.json',{[id(1)]:cadre,[id(2)]:dev});
+  const avant=fs.readFileSync(reg);
+  const options={sections:vue()};
+  assert.equal(point(cfg,[],options).actions_paul.length,1);
+  const f=fichierArchive(cfg,1);
+  fichierArchive(cfg,2,'.zst');
+  for(const o of [options,{sections:vue([],[2],[1],[2])},{tout:true},{}]){
+    const p=point(cfg,[],o);
+    assert.deepEqual(p.actions_paul,[]);
+    assert.deepEqual(p.suivi.scope.ecarts,[]);
+    assert.equal(p.suivi.bilan.decisions,0);
+    assert.equal(p.suivi.taches.length,0);
+    assert.equal(p.suivi.bilan.cadres_suivis+p.suivi.bilan.dev_suivis,0);
+    assert.doesNotMatch(p.rendu,/choisir A ou B/);
+  }
+  fs.renameSync(f,path.join(cfg.codexHome,'restaure.jsonl'));
+  const retour=point(cfg,[],{sections:vue([],[],[1])});
+  assert.equal(retour.suivi.bilan.cadres_suivis,1);
+  assert.equal(retour.actions_paul.length,1);
+  assert.deepEqual(fs.readFileSync(reg),avant);
+});
+test('4.9.5 · homonyme déplacé, faux fichier et lien de remplacement',()=>{
+  const cfg=profilTest();
+  fichier(cfg,'chats.json',{[id(1)]:{...cadre,remplace_par:id(2)},[id(2)]:cadre,[id(3)]:cadre});
+  fichierArchive(cfg,1);
+  fichierArchive(cfg,2,'.bak');
+  fichierArchive(cfg,3);
+  const p=point(cfg,[],{sections:vue()});
+  assert.equal(p.suivi.scope.ecarts.length,1);
+  assert.deepEqual(p.actions_paul.map(a=>a.liens),[['codex://threads/'+id(2)]]);
+});
+test('4.9.5 · archiver un AUTO ou un DEV ne clôt pas la campagne ni son arrêt',()=>{
+  const cfg=profilTest(), c=campagne('live');
+  c.chat=id(1);
+  Object.assign(c.items[0],{chat:id(2),statut:'bloquee',arret:{attend:'paul',quoi:'valider le lot'}});
+  fichier(cfg,'campagnes/live.json',c);
+  fichier(cfg,'chats.json',{[id(1)]:{role:'AUTO',statut:'actif'},[id(2)]:dev});
+  fichierArchive(cfg,1);fichierArchive(cfg,2);
+  const p=point(cfg,[],{sections:vue([1],[2])});
+  assert.equal(p.suivi.bilan.campagnes_en_execution,1);
+  assert.equal(p.suivi.groupes[0].lien,null);
+  assert.equal(p.suivi.taches[0].lien,null);
+  assert.match(p.rendu,/valider le lot/);
+  assert.doesNotMatch(p.rendu,/codex:\/\/threads/);
+});
+test('4.9.5 · lecture impossible signalée, aucune décision masquée par défaut',()=>{
+  const cfg=profilTest();
+  fichier(cfg,'chats.json',{[id(1)]:cadre});
+  fichier(cfg,'codex/archived_sessions',{});
+  const p=point(cfg,[],{sections:vue()});
+  assert.equal(p.actions_paul.length,1);
+  assert.match(p.rendu,/archives Codex/);
+});
+test('4.9.5 · la collecte atelier filtre à la source, y compris avec les sections du poste',()=>{
+  const cfg=profilTest(), at={...profilTest(),hote:'atelier'};
+  cfg.atelier_simule=fichier(cfg,'atelier.json',at);
+  fichier(at,'chats.json',{[id(1)]:cadre});
+  fichier(cfg,'chats.json',{[id(2)]:cadre});
+  fichierArchive(at,1);
+  const p=point(cfg,[],{sections:vue([],[],[1,2])});
+  assert.equal(p.suivi.bilan.cadres_suivis,1);
+  assert.deepEqual(p.actions_paul.map(a=>a.liens),[['codex://threads/'+id(2)]]);
+});

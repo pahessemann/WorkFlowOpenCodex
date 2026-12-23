@@ -11,10 +11,10 @@ const joindre = (...m) => m.filter(Boolean).join(' · ');
 const voila = a => a && !a.prive ? [a.id+' — '+a.question,...a.options.map(o=>o.code+' — '+o.libelle+' → '+o.consequences),
   'Conseil '+a.conseil+' — '+a.motif,'Portée du GO — '+a.go,'Réponse — '+a.reponse].map(texte) : [];
 
-export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout=false}) {
+export function collecter({cfg,reg,archives=new Set(),campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout=false}) {
   const taches=[], groupes=[], hote=cfg.hote;
   const ajouter=t=>taches.push({hote,...t});
-  const ouverts=valeurs(reg).filter(x=>['CADRE','DEV'].includes(x.role) && !x.remplace_par &&
+  const ouverts=valeurs(reg).filter(x=>!archives.has(x.chat_id) && ['CADRE','DEV'].includes(x.role) && !x.remplace_par &&
     !['perso','personnel'].includes(x.profil) && !x.personnel && !x.archive_le && x.statut!=='archive');
   const responsable=id=>{
     const vus=new Set();
@@ -23,7 +23,7 @@ export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,a
       vus.add(id);id=reg[id].remplace_par;
     }
     const x=reg[id];
-    if(x && !x.clos && !x.archive_le && !['archive','clos','a_creer'].includes(x.statut) && !['perso','personnel'].includes(x.profil) && !x.personnel)return x;
+    if(x && !archives.has(id) && !x.clos && !x.archive_le && !['archive','clos','a_creer'].includes(x.statut) && !['perso','personnel'].includes(x.profil) && !x.personnel)return x;
   };
   for(const c of campagnes){
     const liste=issues(c), fin=c.statut==='close';

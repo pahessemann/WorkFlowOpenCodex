@@ -25,9 +25,9 @@ import {serviceUsage} from './usages.mjs';
 import {personnel} from './perso.mjs';
 import { collecter, consolider, synthese } from './portefeuille.mjs';
 import { dossiers as dossiersPoint } from './coordination.mjs';
-import {lireSections,lireServeur} from './point-codex.mjs';
+import {lireSections,lireServeur,archivesCodex} from './point-codex.mjs';
 import { catalogueCodex } from './catalogue-codex.mjs';
-export const VERSION = '4.9.4';
+export const VERSION = '4.9.5';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -2405,9 +2405,11 @@ function sourcePoint(cfg, now, sonder,tout) {
   const campagnes=listerCampagnes(cfg);
   if(fs.existsSync(dossierCampagnes(cfg)) && fs.readdirSync(dossierCampagnes(cfg)).some(n=>
     /^[a-zA-Z0-9_-]+\.json$/.test(n) && !campagnes.some(c=>n===c.id+'.json')))probleme('registre des campagnes');
+  let archives=new Set();
+  try { archives=archivesCodex(reg,cfg.codexHome); } catch { probleme('archives Codex'); }
   const codex=sonder?lireServeur(cfg,reg):null;
   if(sonder&&cfg.appServerSocket&&!codex)probleme('liste Codex');
-  return {...collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout}),codex};
+  return {...collecter({cfg,reg,archives,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout}),codex};
 }
 
 export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false, tout=false, sections=null } = {}) {

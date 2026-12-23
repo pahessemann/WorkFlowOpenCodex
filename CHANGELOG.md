@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.9.5 — Respect des archives de Codex
+
+Les fils archivés quittent le suivi, les compteurs et les demandes de décision, même avec `--tout`. Un fil désarchivé redevient éligible au relevé suivant. Une campagne conserve ses propres arrêts. [Guide](references/point.md)
+
 ## 4.9.4 — Synchronisation du catalogue Codex
 
 Un atelier Linux configuré peut comparer le catalogue au serveur. La reprise du service attend que tous les fils soient au repos et que le propriétaire de la connexion soit vérifié. [Guide](references/modeles.md)

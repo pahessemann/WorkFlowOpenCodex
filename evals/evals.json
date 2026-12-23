@@ -1,5 +1,5 @@
 {
-  "version": "4.9.4",
+  "version": "4.9.5",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -28,7 +28,9 @@
     {"id":"v493-astra","commande":"Tests sensibles avec relais","avant":[],"argv":["modele","tests","sensible","compact"],"attendu":{"code":0,"contient":"gpt-6.3-astra"}},
     {"id":"v494-local","commande":"Aucun redémarrage local","avant":[],"argv":["catalogue-codex","--synchroniser"],"attendu":{"code":0,"contient":"hors atelier"}},
     {"id":"v494-lecture","commande":"Contrôle du catalogue hors atelier","avant":[],"argv":["catalogue-codex"],"attendu":{"code":0,"contient":"hors atelier"}},
-    {"id":"v494-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.9.4"}},
+    {"id":"v495-archive","commande":"Respecter les archives Codex","avant":[{"fichier":"chats.json","contenu":"{\"10000000-0000-4000-8000-000000000495\": {\"role\": \"CADRE\", \"statut\": \"actif\", \"objet\": \"Temoin495\"}}"},{"fichier":"codex/archived_sessions/rollout-2026-12-23T10-00-00-10000000-0000-4000-8000-000000000495.jsonl.zst"}],"argv":["point","--tout"],"attendu":{"code":0,"contient":"suivi","exclut":"Temoin495"}},
+    {"id":"v495-hors-section","commande":"Ignorer un fichier de sauvegarde","avant":[{"fichier":"chats.json","contenu":"{\"10000000-0000-4000-8000-000000000495\": {\"role\": \"CADRE\", \"statut\": \"actif\", \"objet\": \"Temoin495\"}}"},{"fichier":"codex/archived_sessions/rollout-2026-12-23T10-00-00-10000000-0000-4000-8000-000000000495.jsonl.bak"}],"argv":["point","--tout"],"attendu":{"code":0,"contient":"Temoin495"}},
+    {"id":"v495-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.9.5"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},

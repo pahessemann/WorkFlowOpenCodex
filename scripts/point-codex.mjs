@@ -3,12 +3,31 @@
 import {spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {connecter} from './appserver.mjs';
 
 const script=fileURLToPath(import.meta.url);
 const sections={'01 Campagnes':'campagne','02 Développement':'dev','03 Cadrage & prototypes':'cadre'};
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const categorie=nom=>Object.hasOwn(sections,nom)?sections[nom]:null;
+
+// Codex déplace le rollout à l’archivage et le remet dans sessions au retour.
+// Lecture des seuls noms sur l’hôte propriétaire, y compris les archives compressées.
+// La section et la liste des fils récents ne prouvent jamais un archivage.
+export function archivesCodex(reg, home=process.env.CODEX_HOME || path.join(os.homedir(),'.codex')){
+  const ids=new Set();
+  if(!Object.keys(reg).some(k=>uuid.test(k)))return ids;
+  let fichiers;
+  try{fichiers=fs.readdirSync(path.join(home,'archived_sessions'),{withFileTypes:true});}
+  catch(e){if(e.code==='ENOENT')return ids;throw e;}
+  for(const f of fichiers){
+    if(!f.isFile())continue;
+    const id=/^rollout-.+-([a-f0-9-]{36})\.jsonl(?:\.zst)?$/i.exec(f.name)?.[1];
+    if(id && uuid.test(id) && Object.hasOwn(reg,id))ids.add(id);
+  }
+  return ids;
+}
 
 export function lireSections({sections:liste,actifs=[]}){
   if(!Array.isArray(liste)||!Array.isArray(actifs))throw Error('Sections Codex invalides');
