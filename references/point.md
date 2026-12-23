@@ -1,4 +1,4 @@
-# Pilotage global · `$dev point` · 4.9.3
+# Pilotage global · `$dev point` · 4.9.4
 
 ## Choisir la vue
 

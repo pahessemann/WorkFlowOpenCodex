@@ -61,3 +61,5 @@ Les deux hôtes peuvent être décalés. Pour les nouvelles liaisons, vérifier 
 4.9.2 · Le point utilise les sections Campagnes, Développement et Cadrage. `$dev point --tout` élargit la vue aux dossiers hors suivi. Une exécution hors section reste signalée.
 
 4.9.3 · Les exemples et la reprise de fil passent à Opus 5.6, Sonnet 5.6 et Astra 6.3. Les références historiques et le fournisseur sont conservés.
+
+4.9.4 · Un atelier Linux configuré peut comparer le catalogue au serveur. La reprise du service attend que tous les fils soient au repos et que le propriétaire de la connexion soit vérifié.

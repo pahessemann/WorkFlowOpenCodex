@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.9.4 — Synchronisation du catalogue Codex
+
+Un atelier Linux configuré peut comparer le catalogue au serveur. La reprise du service attend que tous les fils soient au repos et que le propriétaire de la connexion soit vérifié. [Guide](references/modeles.md)
+
 ## 4.9.3 — Routage des modèles OpenCodex
 
 Les exemples et la reprise de fil passent à Opus 5.6, Sonnet 5.6 et Astra 6.3. Les références historiques et le fournisseur sont conservés. [Guide](references/modeles.md)

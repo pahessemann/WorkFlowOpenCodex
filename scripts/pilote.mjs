@@ -26,7 +26,8 @@ import {personnel} from './perso.mjs';
 import { collecter, consolider, synthese } from './portefeuille.mjs';
 import { dossiers as dossiersPoint } from './coordination.mjs';
 import {lireSections,lireServeur} from './point-codex.mjs';
-export const VERSION = '4.9.3';
+import { catalogueCodex } from './catalogue-codex.mjs';
+export const VERSION = '4.9.4';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -1552,6 +1553,11 @@ export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 
     if(t.coordinateur!==cfg.continuite.id)return res;
   }
   try { const ab = releverAbonnement(cfg, { maintenant: maintenant.getTime() }); if (ab.action === 'releve') { const ca = compteAPrivilegier(lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (ca) res.push({ action: 'compte Anthropic qui expire le plus tôt (v2.19.4)', ...ca, bascule: basculerCompteAnthropic(cfg, ca.id) }); const fen = fenetreAConsommer(cfg, lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (fen) { for (const cp of listerCampagnes(cfg).filter((x) => x.statut === 'en_pause' && x.pause_motif === 'economie')) { try { res.push({ action: 'reprise : fenêtre à consommer (v2.20)', campagne: cp.id, compte: fen.compte, reste: fen.reste, heures: fen.heures, ...(await reprendreCampagne(cfg, cp.id, 'fenêtre à consommer : compte ' + fen.compte + ', ' + fen.reste + ' % libres, remise à zéro dans ' + fen.heures + ' h')) }); } catch (e) { res.push({ action: 'reprise : fenêtre à consommer', campagne: cp.id, erreur: e.message }); } } } } if (ab.action === 'releve') res.push({ action: 'relevé de l’abonnement (v2.17)', anthropic: ab.releve.anthropic?.pct ?? null, codex: ab.releve.codex?.pct ?? null, fable: ab.releve.fable_pct }); const mf = modeFournisseur(cfg); const ef = lireJson(fichierFournisseur(cfg), {}); if ((ef.effectif_note || 'claude') !== mf.effectif) { ecrireJson(fichierFournisseur(cfg), { ...ef, effectif_note: mf.effectif, historique: [...(ef.historique || []).slice(-30), { le: maintenant.toISOString(), mode: mf.mode, effectif: mf.effectif, raison: mf.raison }] }); res.push({ action: 'bascule de fournisseur (v2.17)', de: ef.effectif_note || 'claude', vers: mf.effectif, raison: mf.raison, roster: appliquerRosterSousAgents(cfg, mf.effectif) }); } } catch (e) { res.push({ action: 'relevé de l’abonnement', erreur: e.message }); }
+  try {
+    const catalogue = await catalogueCodex(cfg, true);
+    if (catalogue.actualise || !['conforme','hors atelier'].includes(catalogue.etat))
+      res.push({ action: 'catalogue Codex', ...catalogue });
+  } catch (e) { res.push({ action: 'catalogue Codex', erreur: e.message }); }
   try { if (nettoyageDu(cfg, maintenant.getTime())) { const n = nettoyerDisque(cfg, { appliquer: true, maintenant: maintenant.getTime() }); res.push({ action: 'nettoyage du disque (v2.14)', resume: n.resume, erreurs: n.erreurs.length }); } } catch (e) { res.push({ action: 'nettoyage du disque', erreur: e.message }); }
   try {
     const campsR = listerCampagnes(cfg).filter((x) => x.statut === 'en_cours' && x.chat); const taillesR = taillesSessions(path.join(os.homedir(), '.codex', 'sessions'), campsR.map((x) => x.chat)); const seuilO = cfg.chats?.seuil_orchestrateur ?? 100000; // v2.17 : 100 k (150 k avant)
@@ -3140,6 +3146,7 @@ function executerBrut(argv, cfg = null) {
   }
   if (COMMANDES_LANCEUR_SEUL.includes(cmd) && !(cmd === 'projet' && !o['depuis-modele'] && !o['depuis-role'] && !o['fiche-stdin'])) return executerBrut(['lancer', ...argv], cfg); // ces commandes n’existent que par le lanceur : « lancer » est sous-entendu
   switch (cmd) {
+    case 'catalogue-codex': return catalogueCodex(C(), !!o.synchroniser);
     case 'usages': {
       const c=C();
       if(c.hote!=='local'||c.profil_type==='personnel'||!installationActive(RACINE)||process.env.PILOTE_CONFIG)
@@ -3147,6 +3154,8 @@ function executerBrut(argv, cfg = null) {
       try {
         verifierArchi(ouvrirAutorite());
         const operation=a[0]||'plan';
+        if (operation === 'catalogue') return c.ssh?.atelier && c.pilote_atelier
+          ? appelAtelier(c, ['catalogue-codex','--synchroniser']) : { etat: 'sans atelier' };
         return verrou(c,()=>serviceUsage(c,{
           version:VERSION,ecrire:ecrireJson,actuel:canal=>registreAccueil(c,canal).chat_id,
           remplacer:(x,id)=>enregistrerCanal(c,x.canal,id,x.model,x.id,true),

@@ -1,8 +1,8 @@
-# WorkFlowOpenCodex · 4.9.3
+# WorkFlowOpenCodex · 4.9.4
 
 Avec `$dev`, vous pilotez un projet depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous revenez, vous retrouvez les choix validés, les tests effectués et la prochaine action.
 
-[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.9.3.pdf) · [Notes de version](CHANGELOG.md)
+[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.9.4.pdf) · [Notes de version](CHANGELOG.md)
 
 ## Par où commencer ?
 
@@ -18,9 +18,9 @@ Dans Codex, ouvrez **ACCUEIL** avec `$dev accueil`. Indiquez le résultat souhai
 
 **Pour essayer le tableau sans installation**, téléchargez et décompressez [la branche principale](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/heads/main.zip), puis ouvrez `assets/accueil/demo.html` dans votre navigateur. Les neuf vues utilisent des données fictives, hors ligne. Dans *Décisions*, sélectionnez une option pour voir ce que sa validation autorise.
 
-### 4.9.3 · Routage des modèles OpenCodex
+### 4.9.4 · Synchronisation du catalogue Codex
 
-Les exemples et la reprise de fil passent à Opus 5.6, Sonnet 5.6 et Astra 6.3. Les références historiques et le fournisseur sont conservés. [Consulter le guide](references/modeles.md)
+Un atelier Linux configuré peut comparer le catalogue au serveur. La reprise du service attend que tous les fils soient au repos et que le propriétaire de la connexion soit vérifié. [Consulter le guide](references/modeles.md)
 
 ### Fonctions disponibles
 
@@ -52,13 +52,13 @@ Le socle demande de vérifier le mandat avant de livrer. Une équipe peut écrir
 
 ## Installer avec un agent
 
-Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.9.3](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
+Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.9.4](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
 
 Pour configurer une organisation, copiez cette consigne dans un chat privé autorisé à lire ses règles.
 
 ```text
 Installe WorkFlowOpenCodex depuis https://github.com/pahessemann/WorkFlowOpenCodex
-(branche main, vérifier la version 4.9.3 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
+(branche main, vérifier la version 4.9.4 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
 
 Vérifie d’abord si le poste possède déjà un profil ORGANISATION.md.
 Conserve les fichiers privés et les réglages existants.

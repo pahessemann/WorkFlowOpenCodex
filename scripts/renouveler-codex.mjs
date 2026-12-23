@@ -6,7 +6,11 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
   };
   const pilote=async(op='plan',e={})=>{
     const donnees=JSON.stringify(e).replaceAll("'","''");
-    const r=await tools.exec_command({cmd:"[Console]::OutputEncoding=$OutputEncoding=[Text.Encoding]::UTF8;Set-Location $HOME/.agents/skills/dev;'"+donnees+"' | node scripts/pilote.mjs usages "+op+" --json-stdin",max_output_tokens:24000});
+    let r=await tools.exec_command({cmd:"[Console]::OutputEncoding=$OutputEncoding=[Text.Encoding]::UTF8;Set-Location $HOME/.agents/skills/dev;'"+donnees+"' | node scripts/pilote.mjs usages "+op+" --json-stdin",yield_time_ms:30000,max_output_tokens:24000});
+    while(r.session_id) {
+      const suite=await tools.write_stdin({session_id:r.session_id,chars:'',yield_time_ms:15000});
+      r={...suite,output:r.output+suite.output};
+    }
     if(r.exit_code!==0)throw Error(op+' suspendu');
     return JSON.parse(r.output);
   };
@@ -26,7 +30,15 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
     }while(cursor);
     return false;
   }
-  for(const x of (await pilote()).fils){
+  const debut=await pilote();
+  if (!debut.termine) {
+    const etat=await pilote('catalogue');
+    if (!['conforme','sans atelier','hors atelier'].includes(etat.etat)) {
+      signaler(['catalogue atelier',etat]);
+      return {termine:false};
+    }
+  }
+  for(const x of debut.fils){
     if(x.action==='conforme'||x.action==='archiver')continue;
     const ancien=await lire(x,x.id);
     if(!libre(ancien)||ancien.thread.title!==x.title)throw Error(x.canal+' ancien fil occupé ou renommé');
