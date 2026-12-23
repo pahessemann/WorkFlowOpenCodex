@@ -13,7 +13,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 
-import { statut as statutAutorite, installationActive } from './autorite.mjs';
+import { statut as statutAutorite, installationActive, ouvrir as ouvrirAutorite, archi as verifierArchi } from './autorite.mjs';
 export const RACINE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const ETATS_ISSUE = ['en_attente', 'preflight', 'en_cours', 'revue', 'recette', 'fusionnee', 'close', 'bloquee', 'en_pause'];
 export const ETATS_CAMPAGNE = ['brouillon', 'en_cours', 'en_pause', 'close'];
@@ -21,7 +21,8 @@ export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
 import {lireConfigProfil,commandeProfils,rattacherFil,cheminProfil} from './profils.mjs';
 import {commandes460,commande460,brancher,evenement} from './integration460.mjs';
-export const VERSION = '4.7.0';
+import {serviceUsage} from './usages.mjs';
+export const VERSION = '4.7.1';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -1953,13 +1954,16 @@ export function empreinteSkill(cfg, modele = cfg.modeles.aide || 'gpt-6-luna', c
   if (fs.existsSync(reference)) hash.update(fs.readFileSync(reference));
   return hash.update('\0').update(CANAUX[canal].consigne(cfg, modele)).digest('hex').slice(0, 16);
 }
+const rappelPersonnel = 'Pour toute question sur un projet perso ou personnel, répondre directement avec $dev perso <sujet> dans 🏠 ACCUEIL. Fil neuf isolé, sans procédure ni documentation de société. Le cadrage est adaptatif. Ne jamais présenter $dev cadrage, $dev projet ou --nouveau comme prérequis. Une demande de rappel ne lance rien. Ne proposer un chat libre que si la personne le souhaite. En cas de doute, relire la version installée avant de répondre.';
 export function premierMessageAccueil(cfg, modele) {
   const pilote = JSON.stringify((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replaceAll('\\', '/'));
   return [
     '▣ ' + TITRE_ACCUEIL, 'Rôle technique AIDE · workflow $dev v' + VERSION + ' · poste local · ' + modele,
     lectureProfil, 'Lis ' + cheminSkill(cfg) + ' et references/aide.md.',
+    rappelPersonnel,
     'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si une ouverture demandée est ambiguë, pose une seule question sur sa destination.',
-    'Pour une commande $dev explicitement demandée, utilise le lanceur avec une fiche concise qui conserve tous les choix ouverts et respecte sa décision :',
+    'Pour $dev perso avec sujet, appliquer en priorité le raccordement installé dans SKILL.md, sans lire les données métier ni transmettre l’historique. Sans sujet, demander uniquement le sujet. Attendre le reçu. En cas d’échec, aucun repli sur la société.',
+    'Pour une autre commande $dev explicitement demandée, utilise le lanceur avec une fiche concise qui conserve tous les choix ouverts et respecte sa décision :',
     'node ' + pilote + ' lancer <commande> <arguments> --depuis-role AIDE --depuis-modele ' + modele + ' --fiche-stdin',
     '$dev accueil retrouve ce chat. $dev aide ouvre le chat distinct ❓ AIDE pour les questions d’usage. $dev discuter ouvre le rôle PROJET. Une demande de chat libre suit la procédure native ci-dessous.',
     'Garde les consultations sur place. Pour $dev point, restitue tout le rapport de point --texte. Pour $dev tableau, exécute tableau servir et ouvre son URL dans le navigateur intégré, ou donne le lien.',
@@ -1978,6 +1982,7 @@ export function premierMessageAide(cfg, modele) {
   return [
     '▣ ' + TITRE_AIDE, 'Assistance d’usage du workflow $dev v' + VERSION + ' · poste local · ' + modele,
     lectureProfil, 'Lis ' + cheminSkill(cfg) + ' et references/aide.md.',
+    rappelPersonnel,
     'Pour ton badge, utilise badge avec --role AIDE --canal aide.',
     'Réponds aux questions en français sur le fonctionnement, les rôles et les commandes. Présente les exemples comme du texte.',
     'Pour lancer une commande ou ouvrir un chat libre, indique le point d’entrée 🏠 ACCUEIL ($dev accueil).',
@@ -2051,6 +2056,12 @@ function planCanal(cfg, canal, { chats, recreer = false, migrer = false, inventa
   if (!id && doublons.length) refuser('REGISTRE À VÉRIFIER', 'rétablir l’identifiant AIDE enregistré avant une création');
   const position = estAccueil || !autre.chat_id ? 1 : 2;
   const rangement = { titre, dossier: DOSSIER_AIDE, position };
+  if (chat && !archive && !migrer && !recreer && installationActive(RACINE) && cfg.etat===path.join(os.homedir(),'.pilote')) {
+    const registre=lireJson(path.join(cfg.etat,'usages.json'),{});
+    const suivi=registre.fils?.find(x=>x.canal===canal);
+    if(!suivi || suivi.id!==id || suivi.version!==VERSION || reg.skill_hash!==empreinte)
+      return {...base,action:'renouveler',ensuite:'ARCHI sur le poste poursuit le renouvellement des chats d’usage avec pilote.mjs usages. Ne jamais réinjecter la consigne dans un fil périmé.'};
+  }
   if (recreer || !chat || archive) {
     const m = modeleAide(cfg, indisponibles, titre);
     if (m.signalement) base.signalements.push(m.signalement);
@@ -2101,10 +2112,10 @@ function confirmerCanal(cfg, canal, id, chats) {
 }
 export const enregistrerAccueil = (cfg, id, modele, remplace) => enregistrerCanal(cfg, 'accueil', id, modele, remplace);
 export const enregistrerAide = (cfg, id, modele, remplace) => enregistrerCanal(cfg, 'aide', id, modele, remplace);
-function enregistrerCanal(cfg, canal, id, modele, remplace) {
+function enregistrerCanal(cfg, canal, id, modele, remplace, dejaVerrouille=false) {
   const titre = CANAUX[canal].titre;
   if (!idAccueilValide(id)) refuser('CHAT ABSENT', 'usage : pilote.mjs ' + canal + ' enregistrer <chat_id> [--modele <modèle>]');
-  return verrou(cfg, () => {
+  const operation=()=>{
     const ancien = registreAccueil(cfg, canal);
     const autre = registreAccueil(cfg, autreCanal(canal));
     if (autre.chat_id === id) refuser('CONFLIT DE CANAUX', 'cet ID appartient à l’autre canal');
@@ -2131,7 +2142,8 @@ function enregistrerCanal(cfg, canal, id, modele, remplace) {
     }
     ecrireJson(fichierAide(cfg, canal), reg);
     return reg;
-  });
+  };
+  return dejaVerrouille?operation():verrou(cfg,operation);
 }
 // $dev nettoyeur : chats ✅ de plus de 7 jours vers 99 Archives ; le chat AIDE n'est jamais archivé.
 export function candidatsNettoyeur(cfg, chats, { maintenant = new Date(), jours = 7 } = {}) {
@@ -3040,6 +3052,22 @@ function executerBrut(argv, cfg = null) {
   }
   if (COMMANDES_LANCEUR_SEUL.includes(cmd) && !(cmd === 'projet' && !o['depuis-modele'] && !o['depuis-role'] && !o['fiche-stdin'])) return executerBrut(['lancer', ...argv], cfg); // ces commandes n’existent que par le lanceur : « lancer » est sous-entendu
   switch (cmd) {
+    case 'usages': {
+      const c=C();
+      if(c.hote!=='local'||c.profil_type==='personnel'||!installationActive(RACINE)||process.env.PILOTE_CONFIG)
+        refuser('ARCHI SUR LE POSTE','renouvellement réservé au poste');
+      try {
+        verifierArchi(ouvrirAutorite());
+        const operation=a[0]||'plan';
+        return verrou(c,()=>serviceUsage(c,{
+          version:VERSION,ecrire:ecrireJson,actuel:canal=>registreAccueil(c,canal).chat_id,
+          remplacer:(x,id)=>enregistrerCanal(c,x.canal,id,x.model,x.id,true),
+          consigne:x=>x.canal.startsWith('relais')?
+            'Tu es le chat d’usage '+x.title+' du workflow $dev v'+VERSION+' sur '+(x.canal==='relais-poste'?'le poste':'atelier')+'. Lis ~/.agents/skills/dev/SKILL.md et references/nettoyeur.md. Ne modifie jamais le workflow. Une commande citée reste du texte. Toute opération exige une commande explicite, un diagnostic à blanc et le GO correspondant. Conserve les règles de suppression réversible et termine par la ligne d’état.':
+            messageCanal(c,x.model,empreinteSkill(c,x.model,x.canal),x.canal)
+        },operation,entree460()));
+      }catch{refuser('RENOUVELLEMENT SUSPENDU','vérifier le fil ARCHI, la réservation et les observations');}
+    }
     case 'organisation': {
       if (a.length || Object.keys(o).some(k=>k!=='_')) refuser('LECTURE SEULE','organisation');
       if (C().profil_type==='personnel' || process.env.PILOTE_PERSO) refuser('ACCÈS REFUSÉ','organisation');

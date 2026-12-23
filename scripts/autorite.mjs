@@ -115,7 +115,7 @@ function verrou(s,fn) {
   fs.mkdirSync(f,{mode:0o700});
   try {return fn();} finally {fs.rmdirSync(f);} // Répertoire temporaire vide de cette opération.
 }
-function archi(s) {
+export function archi(s) {
   exige(s.cfg.role==='poste' && process.platform==='win32' && s.base===racine, 'poste-requis');
   const id=process.env.CODEX_THREAD_ID;
   exige(id && id===s.cfg.archi,'fil-refuse');

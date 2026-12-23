@@ -2,6 +2,8 @@
 
 Un poste pilote une organisation. ARCHI valide ses règles et les ateliers en reçoivent une copie en lecture seule. La commande `$dev organisation` permet de repérer une divergence et de consulter la dernière révision. [Guide](references/autorite.md)
 
+Après une mise à jour, les nouveaux fils ACCUEIL, AIDE et RELAIS confirment leur rôle et leur version. Les anciens fils sont archivés après vérification. [Guide](references/usages.md)
+
 ## Espace de travail et autorité
 
 Sélectionner le profil avant la lecture des données privées. Conserver ce rattachement pendant toute la vie du fil. Pour changer, ouvrir un autre fil sans réutiliser l’historique. Un fil personnel travaille directement ou propose de fractionner un travail complexe. Aucun outil, journal, document ou service de l’organisation n’est consulté ni modifié depuis ce fil.

@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.7.1 — Renouvellement des chats d’usage
+
+Après une mise à jour, les nouveaux fils ACCUEIL, AIDE et RELAIS confirment leur rôle et leur version. Les anciens fils sont archivés après vérification. [Guide](references/usages.md)
+
 ## 4.7.0 — Organisation unique et diffusion signée
 
 Un poste pilote une organisation. ARCHI valide ses règles et les ateliers en reçoivent une copie en lecture seule. La commande `$dev organisation` permet de repérer une divergence et de consulter la dernière révision. [Guide](references/autorite.md)

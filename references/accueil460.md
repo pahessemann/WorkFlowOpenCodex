@@ -1,5 +1,7 @@
 # ACCUEIL et pilote 4.6.0
 
+Après une mise à jour, les nouveaux fils ACCUEIL, AIDE et RELAIS confirment leur rôle et leur version. Les anciens fils sont archivés après vérification. [Guide](usages.md)
+
 ## Choisir une entrée
 
 | Demande | Action du pilote | Limite |

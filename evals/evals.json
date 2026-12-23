@@ -1,5 +1,5 @@
 {
-  "version": "4.7.0",
+  "version": "4.7.1",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -17,6 +17,8 @@
     "integration": {"argv":["coordination","essai","integrer","--json-stdin"],"entree":{"chat":"c1","id":"r1","detail":"Deux lignes confirmées"}}
   },
   "cas": [
+    {"id":"v471-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.7.1"}},
+    {"id":"v471-refus","commande":"Aucun renouvellement depuis un profil non rattaché","avant":[],"argv":["usages","reserve"],"attendu":{"code":2,"contient":"ARCHI SUR LE POSTE"}},
     {"id":"v47-etat","commande":"Organisation unique","avant":[],"argv":["organisation"],"attendu":{"code":0,"contient":"non configurée","exclut":"signature.pem"}},
     {"id":"v47-lecture","commande":"Organisation unique","avant":[],"argv":["organisation","publier"],"attendu":{"code":2,"contient":"LECTURE SEULE","exclut":"signature.pem"}},
     {"id":"v47-restauration","commande":"Organisation unique","avant":[],"argv":["organisation","restaurer"],"attendu":{"code":2,"contient":"LECTURE SEULE","exclut":"signature.pem"}},
