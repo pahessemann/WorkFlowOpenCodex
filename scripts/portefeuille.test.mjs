@@ -51,7 +51,7 @@ test('Détail en pause et brouillon, une seule issue avec son DEV, filtre ciblé
   const cfg=base();
   for(const [id,st] of [['a','en_pause'],['b','brouillon'],['c','en_cours']])fichier(cfg,'campagnes/'+id+'.json',campagne(id,st));
   fichier(cfg,'chats.json',{a:{...dev,issue:'D-a'},b:cadre});
-  const p=point(cfg);
+  const p=point(cfg,[],{tout:true});
   assert.equal(p.suivi.bilan.campagnes,3);
   assert.equal(p.suivi.taches.length,4);
   assert.equal(p.suivi.bilan.dev_independants,0);
@@ -99,7 +99,7 @@ test('Cas ACCUEIL · six dépendances hors activité, aucune intervention et ale
     fichier(cfg,'campagnes/'+id+'.json',c);
   }
   fichier(cfg,'executant/btrfs.json',{sauvegarde:{resultat:'exit-code',le:'Mon 2026-12-21 02:30:16 CET'}});
-  const p=point(cfg);
+  const p=point(cfg,[],{tout:true});
   assert.equal(p.suivi.bilan.blocages,0);
   assert.equal(p.suivi.bilan.dependances_hors_activite,6);
   assert.equal(p.suivi.taches.filter(t=>t.bloque).length,0);
@@ -139,4 +139,84 @@ test('Rapport vide ou partiel, jamais de tableau sans contenu',()=>{
     assert.ok(p.rendu.endsWith(p.ligne_etat));
   }
   assert.match(point({...cfg,registre_distant:true}).rendu,/Point partiel/);
+});
+
+
+// Les trois sections sont observées, y compris si l'une ne contient rien.
+const id=n=>'10000000-0000-4000-8000-'+String(n).padStart(12,'0');
+const vue=(a=[],d=[],c=[],actifs=[])=>({actifs:actifs.map(id),sections:['01 Campagnes','02 Développement','03 Cadrage & prototypes'].map((name,k)=>({name,itemKeys:[a,d,c][k].map(n=>'codex:thread:local:'+id(n))}))});
+test('Une seule campagne suivie, trois brouillons et une ancienne pause. Le fil prime sur le titre',()=>{
+  const cfg=base();
+  const reg={[id(1)]:{role:'AUTO',statut:'actif'},[id(2)]:{role:'AUTO',statut:'archive'}};
+  for(let n=1;n<=5;n++){
+    const c=campagne('lot'+n,n<3?'en_pause':'brouillon');
+    if(n<3)c.chat=id(n);
+    if(n!==1)c.items[0].blocked_by=['Y'];
+    fichier(cfg,'campagnes/'+c.id+'.json',c);
+  }
+  fichier(cfg,'chats.json',reg);
+  const p=point(cfg,[],{sections:vue([1,1,2])});
+  assert.equal(p.suivi.bilan.campagnes,1);
+  assert.equal(p.suivi.bilan.campagnes_en_execution,0);
+  assert.equal(p.suivi.bilan.dependances_hors_activite,0);
+  assert.deepEqual(p.suivi.groupes.map(x=>x.id),['lot1']);
+  assert.doesNotMatch(p.rendu,/lot2|lot3|lot4|lot5/);
+  const tout=point(cfg,[],{tout:true});
+  assert.equal(tout.suivi.bilan.campagnes,5);
+  assert.equal(tout.suivi.bilan.dependances_hors_activite,4);
+  assert.match(point(cfg,['lot2']).rendu,/lot2/);
+});
+test('Deux CADRE dont un clos, un DEV, des homonymes, un ancien GO et un fil libre',()=>{
+  const cfg=base();
+  fichier(cfg,'chats.json',{[id(1)]:cadre,[id(2)]:{...cadre,statut:'clos',derniere_ligne_le:'2020-01-01',derniere_ligne:'✅ TERMINÉ · Revu · Toi : rien'},
+    [id(3)]:dev,[id(4)]:{...dev,workflow:'libre',objet:'INTERDIT'},
+    [id(5)]:{...cadre,objet:'PERIME',derniere_ligne_le:'2020-01-01'},
+    [id(6)]:{...dev,statut:'a_creer',objet:'RESERVATION'}});
+  const p=point(cfg,[],{sections:vue([],[3,4],[1,2])});
+  const b=p.suivi.bilan;
+  assert.deepEqual([b.cadres_suivis,b.cadrages,b.dev_suivis,b.termines,b.ouvertures],[2,1,1,0,0]);
+  assert.match(p.rendu,/1 fil terminé/);
+  assert.doesNotMatch(p.rendu,/INTERDIT|PERIME|RESERVATION/);
+  assert.equal(p.actions_paul.length,1);
+});
+test('Exécution sans fil, décision déplacée et DEV actif non classé restent signalés',()=>{
+  const cfg=base();
+  fichier(cfg,'campagnes/live.json',campagne('live'));
+  fichier(cfg,'chats.json',{[id(1)]:cadre,[id(2)]:dev});
+  const p=point(cfg,[],{sections:vue([],[1])});
+  assert.equal(p.suivi.bilan.campagnes,0);
+  assert.equal(p.suivi.bilan.campagnes_en_execution,1);
+  assert.equal(p.suivi.bilan.dev_suivis,0);
+  assert.equal(p.suivi.scope.ecarts.length,3);
+  assert.match(p.rendu,/Exécution signalée/);
+  assert.match(p.rendu,/choisir A ou B/);
+});
+test('Un transfert vérifié conserve la campagne et ne double pas le cadreur',()=>{
+  const cfg=base();
+  fichier(cfg,'campagnes/test.json',{...campagne('test','en_pause'),chat:id(1)});
+  fichier(cfg,'chats.json',{[id(1)]:{role:'AUTO',statut:'clos',remplace_par:id(2)},[id(2)]:{role:'AUTO',statut:'actif',remplace:id(1)},
+    [id(3)]:{...cadre,remplace_par:id(4)},[id(4)]:cadre});
+  const p=point(cfg,[],{sections:vue([2],[],[3,4])});
+  assert.equal(p.suivi.bilan.cadres_suivis,1);
+  assert.ok(p.suivi.groupes[0].lien.endsWith(id(2)));
+});
+test('Vue incomplète refusée, serveur indisponible signalé, pagination en lecture seule',async()=>{
+  const cfg=base();
+  assert.throws(()=>point(cfg,[],{sections:{sections:[]}}));
+  cfg.appServerSocket=path.join(cfg.etat,'absent');
+  assert.match(point(cfg).rendu,/liste Codex indisponible/);
+  const {interroger}=await import('./point-codex.mjs');
+  const r=await interroger({call:async(method,o)=>{
+    assert.equal(method,'thread/list');assert.equal(o.archived,false);
+    return o.cursor?{data:[{id:id(2),section:{name:'02 Développement'},status:{type:'active'}}]}:{data:[{id:id(1),name:'INTERDIT',section:{name:'01 Campagnes'}}],nextCursor:'suite'};
+  }},[id(2)]);
+  assert.deepEqual(r,[{id:id(2),type:'dev',actif:true}]);
+});
+test('Adaptateur Codex transmet les identifiants seuls sans titres ni autres sections',async()=>{
+  const {pointDepuisCodex}=await import('./point-depuis-codex.mjs');
+  const v=vue([1],[2],[3]);
+  v.sections.push({name:'Privé',itemKeys:['INTERDIT']});
+  const rendu=await pointDepuisCodex({mcp__codex_app__list_threads:async()=>({content:[{text:JSON.stringify({...v,threads:[{title:'INTERDIT',id:id(2),status:'active'}]})}]}),
+    exec_command:async({cmd})=>{assert.ok(cmd.includes(id(2)));assert.doesNotMatch(cmd,/INTERDIT|Privé/);return {exit_code:0,output:'rapport'};}});
+  assert.equal(rendu,'rapport');
 });

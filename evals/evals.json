@@ -1,5 +1,5 @@
 {
-  "version": "4.9.1",
+  "version": "4.9.2",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -17,11 +17,13 @@
     "integration": {"argv":["coordination","essai","integrer","--json-stdin"],"entree":{"chat":"c1","id":"r1","detail":"Deux lignes confirmées"}}
   },
   "cas": [
+    {"id":"v492-tout","commande":"Inclure les registres hors suivi","avant":[],"argv":["point","--tout","--texte"],"attendu":{"code":0,"contient":"Vue complète"}},
+    {"id":"v492-perimetre","commande":"Distinguer suivies et en exécution","avant":[],"argv":["point"],"attendu":{"code":0,"contient":["campagnes_suivies","campagnes_en_execution","cadres_suivis","dev_suivis"]}},
     {"id":"v491-vide","commande":"Rapport vide sans tableau de campagnes vide","avant":[],"argv":["point","--texte"],"attendu":{"code":0,"contient":["Aucune campagne ouverte","Aucun blocage actif confirmé"],"exclut":"| Campagne |"}},
     {"id":"v491-perimetre","commande":"Sources et dépendances distinctes","avant":[],"argv":["point"],"attendu":{"code":0,"contient":["perimetre","dependances_hors_activite","services"]}},
     {"id":"v490-point","commande":"Point général de gestion","avant":[],"argv":["point","--texte"],"attendu":{"code":0,"contient":"DEV indépendants"}},
     {"id":"v490-point-json","commande":"Point consolidé sans campagne active","avant":[],"argv":["point"],"attendu":{"code":0,"contient":"verifications"}},
-    {"id":"v491-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.9.1"}},
+    {"id":"v492-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.9.2"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},

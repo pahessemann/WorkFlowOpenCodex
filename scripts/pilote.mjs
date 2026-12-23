@@ -25,7 +25,8 @@ import {serviceUsage} from './usages.mjs';
 import {personnel} from './perso.mjs';
 import { collecter, consolider, synthese } from './portefeuille.mjs';
 import { dossiers as dossiersPoint } from './coordination.mjs';
-export const VERSION = '4.9.1';
+import {lireSections,lireServeur} from './point-codex.mjs';
+export const VERSION = '4.9.2';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -2375,7 +2376,7 @@ function detailCible(p) {
   return L;
 }
 
-function sourcePoint(cfg, now) {
+function sourcePoint(cfg, now, sonder,tout) {
   const alertes=[];
   const probleme=source=>alertes.push(cfg.hote+' · '+source+' indisponible ou incomplet');
   let reg={}, dossiers=[];
@@ -2387,23 +2388,29 @@ function sourcePoint(cfg, now) {
   const campagnes=listerCampagnes(cfg);
   if(fs.existsSync(dossierCampagnes(cfg)) && fs.readdirSync(dossierCampagnes(cfg)).some(n=>
     /^[a-zA-Z0-9_-]+\.json$/.test(n) && !campagnes.some(c=>n===c.id+'.json')))probleme('registre des campagnes');
-  return collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,alertes});
+  const codex=sonder?lireServeur(cfg,reg):null;
+  if(sonder&&cfg.appServerSocket&&!codex)probleme('liste Codex');
+  return {...collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout}),codex};
 }
 
-export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false } = {}) {
+export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false, tout=false, sections=null } = {}) {
   const distant=cfg.hote==='local' && (cfg.registre_distant || cfg.atelier_simule);
   if(noms.length){
     if(distant)return appelAtelier(cfg,['point',...noms]);
     const p=pointHote(cfg,noms,maintenant);
     return {...p,rendu:rendrePoint(p)};
   }
-  const ici=sourcePoint(cfg,maintenant);
+  let vue=null;
+  if(sections&&!tout){
+    try{vue=lireSections(sections);}catch{refuser('SECTIONS INCOMPLÈTES','Relire les sections ou lancer le point sans entrée applicative.');}
+  }
+  const ici=sourcePoint(cfg,maintenant,!vue,tout);
   if(collecte)return {version:VERSION,source:ici,rapport:pointHote(cfg,[],maintenant)};
   const sources=[ici];
   let p;
   if(distant){
     try{
-      const r=appelAtelier(cfg,['point','--collecte'],undefined,15000);
+      const r=appelAtelier(cfg,['point','--collecte',...(tout?['--tout']:[])],undefined,15000);
       if(r.version!==VERSION || !r.source || !r.rapport)throw new Error('incompatible');
       sources.push(r.source);
       p=r.rapport;
@@ -2416,7 +2423,7 @@ export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false 
     p.chats_archives_24h.push(...chatsArchives24h(cfg,maintenant));
   }
   p.actions_humaines=p.actions_paul;
-  consolider(p,sources,maintenant,formatLigne);
+  consolider(p,sources,maintenant,formatLigne,{vue,tout});
   return {...p,rendu:rendrePoint(p)};
 }
 
@@ -3046,7 +3053,7 @@ export function gardeCpu(cfg, i) {
 }
 
 // ---------- CLI ----------
-function options(argv) { const o = { _: [] }; for (let k = 0; k < argv.length; k++) { const a = argv[k]; if (a === '--prive') { o.prive = true; continue; } if (a.startsWith('--')) { const n = a.slice(2); const v = argv[k + 1] && !argv[k + 1].startsWith('--') ? argv[++k] : true; o[n] = v; } else o._.push(a); } return o; }
+function options(argv) { const o = { _: [] }; for (let k = 0; k < argv.length; k++) { const a = argv[k]; if (a === '--prive' || a === '--tout') { o[a.slice(2)] = true; continue; } if (a.startsWith('--')) { const n = a.slice(2); const v = argv[k + 1] && !argv[k + 1].startsWith('--') ? argv[++k] : true; o[n] = v; } else o._.push(a); } return o; }
 // v2.7 : une commande visant une issue transférée (scission) est rejouée sur la campagne sœur.
 export function executer(argv, cfg = null) { try { return executerBrut(argv, cfg); } catch (e) { if (e instanceof Refus && e.titre === 'ISSUE TRANSFÉRÉE' && e.de && e.vers && argv.includes(e.de)) return executerBrut(argv.map((x) => x === e.de ? e.vers : x), cfg); throw e; } }
 const COMMANDES_LANCEUR_SEUL = ['discuter', 'discute', 'discussion', 'cadrage', 'prototype', 'issue', 'iteration', 'milestone', 'cloture', 'cadrage-court', 'finaliser', 'projet', 'evolution']; // archi a sa propre sous-commande (archi enregistrer) // v2.19.1 : « lancer » oublié par un chat lanceur
@@ -3170,7 +3177,7 @@ function executerBrut(argv, cfg = null) {
     case 'statut': return statutIssue(C(), a[0], a[1], a[2], a[3], { attend: o.attend && o.attend !== true ? o.attend : (o.attend === true ? 'inconnue' : null), quoi: o.quoi, rappel: o.rappel, sansFusion: o['sans-fusion'] ?? null, irreversible: o.reserve ?? o.irreversible ?? null });
     case 'revue': return revueIssue(C(), a[0], a[1], a[2], { sha: o.sha }); // v2.21
     case 'arret': return qualifierArret(C(), a[0], a[1], { attend: o.attend, quoi: o.quoi, rappel: o.rappel, lever: !!o.lever, irreversible: o.reserve ?? o.irreversible ?? null });
-    case 'point': { const r = point(C(), a, {collecte:!!o.collecte}); return o.texte ? { __texte: r.rendu } : r; }
+    case 'point': { const r = point(C(), a, {collecte:!!o.collecte,tout:!!o.tout,sections:o['json-stdin']?entree460():null}); return o.texte ? { __texte: r.rendu } : r; }
     case 'essai': return essai(C(), a[0], a[1], a[2]);
     case 'reprise': return reprise(C(), a[0], a[1], a[2], a[3]);
     case 'decision': {

@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.9.2 — Suivi des sections Codex
+
+Le point utilise les sections Campagnes, Développement et Cadrage. `$dev point --tout` élargit la vue aux dossiers hors suivi. Une exécution hors section reste signalée. [Guide](references/point.md)
+
 ## 4.9.1 — Rapport de suivi plus lisible
 
 Les actions à prendre apparaissent en tête du point. Les états anciens sont à reconfirmer. Le rapport sépare les blocages actifs des dépendances en attente. [Guide](references/point.md)

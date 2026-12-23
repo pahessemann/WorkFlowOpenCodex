@@ -4,8 +4,8 @@
   const maintenant = Date.now(); const il_y_a = (min) => new Date(maintenant - min * 60000).toISOString();
   const bloc = (n, etat) => '**' + n + '** · 12/35 closes · ' + etat + '\n- 👤 Toi (1) : 1. valider le scénario de tri → débloque DEMO-4\n- 🤖 Agents (6) : DEMO-1 recette · DEMO-2 dev · DEMO-3 revue · +3';
   const point = { releve_le: il_y_a(0.4), erreur: null, point: { suivi: {
-    bilan:{cadrages:1,dev_independants:1,verifications:1,campagnes:3,blocages:2,dependances_hors_activite:1},alertes:[],perimetre:['poste','atelier'],services:['Sauvegarde en échec sur atelier · exemple'],
-    groupes:[{id:'demo-catalogue',closes:12,total:35,etat:'en_cours'},{id:'demo-export',closes:27,total:28,etat:'en_pause'},{id:'demo-outils',closes:2,total:2,etat:'en_cours'}],
+    scope:{mode:'codex',ecarts:[],limites:[]},bilan:{cadres_suivis:1,dev_suivis:1,cadrages:1,dev_independants:1,verifications:1,campagnes:3,blocages:2,dependances_hors_activite:1},alertes:[],perimetre:['poste','atelier'],services:['Sauvegarde en échec sur atelier · exemple'],
+    groupes:[{id:'demo-catalogue',closes:12,total:35,suivie:true,etat:'en_cours'},{id:'demo-export',closes:27,total:28,suivie:true,etat:'en_pause'},{id:'demo-outils',closes:2,total:2,suivie:true,etat:'en_cours'}],
     taches:[{famille:'issue',issue:'DEMO-4',attend:'paul',bloque:true,situation:'Décision demandée',campagne:'demo-catalogue'},
       {famille:'issue',issue:'DEMO-5',attend:'agents',bloque:true,situation:'Cadrage en cours',campagne:'demo-catalogue'},
       {famille:'cadre',projet:'Catalogue',role:'CADRE',nom:'Format d’export',etat:'EN COURS',le:il_y_a(10)},

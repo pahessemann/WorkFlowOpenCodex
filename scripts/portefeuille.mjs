@@ -11,7 +11,7 @@ const joindre = (...m) => m.filter(Boolean).join(' · ');
 const voila = a => a && !a.prive ? [a.id+' — '+a.question,...a.options.map(o=>o.code+' — '+o.libelle+' → '+o.consequences),
   'Conseil '+a.conseil+' — '+a.motif,'Portée du GO — '+a.go,'Réponse — '+a.reponse].map(texte) : [];
 
-export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,alertes}) {
+export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout=false}) {
   const taches=[], groupes=[], hote=cfg.hote;
   const ajouter=t=>taches.push({hote,...t});
   const ouverts=valeurs(reg).filter(x=>['CADRE','DEV'].includes(x.role) && !x.remplace_par &&
@@ -23,13 +23,14 @@ export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,a
       vus.add(id);id=reg[id].remplace_par;
     }
     const x=reg[id];
-    if(x && !x.clos && !['archive','clos','a_creer'].includes(x.statut))return x;
+    if(x && !x.clos && !x.archive_le && !['archive','clos','a_creer'].includes(x.statut) && !['perso','personnel'].includes(x.profil) && !x.personnel)return x;
   };
   for(const c of campagnes){
     const liste=issues(c), fin=c.statut==='close';
     const projet=texte(c.projet||c.id), ferme=recent(c.close_le,now);
-    if(!fin || ferme) groupes.push({id:c.id,projet,etat:c.statut,le:date(c.close_le||c.maj),total:liste.length,
-      closes:liste.filter(i=>i.statut==='close').length,lien:fil(responsable(c.chat)?.chat_id),go:!fin && !!c.attente_go});
+    const pilote=responsable(c.chat);
+    if(!fin || ferme || tout) groupes.push({id:c.id,projet,etat:c.statut,le:date(c.close_le||c.maj),total:liste.length,
+      closes:liste.filter(i=>i.statut==='close').length,lien:pilote&&!pilote.prive&&['AUTO','SUP'].includes(pilote.role)?fil(pilote.chat_id):null,go:!fin && !!c.attente_go});
     for(const i of liste){
       const clos=i.statut==='close', le=date(clos?i.close_le:i.arret?.le||i.maj||i.admise_le||c.maj);
       if(clos?!recent(le,now):fin)continue;
@@ -74,7 +75,7 @@ export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,a
   for(const x of ouverts){
     const ferme=x.clos||x.statut==='clos', prive=!!x.prive;
     const le=date(ferme?x.clos_le||x.derniere_ligne_le:x.derniere_ligne_le);
-    if(ferme && !recent(le,now))continue;
+    if(ferme && !recent(le,now) && !fil(x.chat_id))continue;
     const ligne=!prive && lireLigneEtat(x.derniere_ligne||x.ligne_etat);
     const etat=ligne?.etat||x.etat_ligne||x.statut;
     const attente=x.statut==='attente_go';
@@ -92,10 +93,71 @@ export function collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,a
   return {hote,taches,groupes,alertes};
 }
 
-export function consolider(p,sources,now,formatLigne){
+// Ne pas confondre l'existence d'un dossier et sa présence dans la barre latérale.
+function selectionner(sources,groupes,taches,vue,tout,now){
+  const ecarts=[], suivis=new Map(), sections=vue??sources.flatMap(s=>s.codex||[]);
+  const limites=[];
+  if(!vue){
+    for(const s of sources)if(!s.codex)limites.push(s.hote==='local'?'poste':s.hote);
+  }
+  for(const x of sections){
+    const precedent=suivis.get(x.id);
+    suivis.set(x.id,precedent&&precedent.type!==x.type?{...x,type:'ambigu'}:x);
+  }
+  const partiel=!vue&&!sources.some(s=>s.codex);
+  const voir=t=>suivis.get(t.lien?.split('/').at(-1));
+  const instances=new Set();
+  for(const g of groupes){
+    g.suivie=voir(g)?.type==='campagne';
+    const actif=g.etat==='en_cours'||voir(g)?.actif;
+    const signale=g.etat!=='close';
+    const alerte=g.go||signale&&taches.some(t=>t.campagne===g.id&&!t.termine&&
+      (t.action||t.attend||['preflight','en_cours','revue','recette','bloquee'].includes(t.etat)||voir(t)?.actif));
+    if(!tout&&!g.suivie&&(actif||alerte)){
+      ecarts.push({type:'campagne',nom:g.id,raison:actif?'Exécution signalée hors de la section Campagnes':'Décision ou arrêt hors de la section Campagnes',lien:g.lien});
+    }
+    // Une campagne en cours conserve toujours sa progression et ses arrêts.
+    if(tout||g.suivie||actif||alerte||g.etat==='close')instances.add(g.id);
+  }
+  const retenus=groupes.filter(g=>instances.has(g.id));
+  const visibles=taches.filter(t=>{
+    if(t.type==='issue')return instances.has(t.campagne);
+    if(t.type==='fil'&&t.etat==='a_creer'&&!tout&&!partiel)return false;
+    const x=voir(t);
+    const role=t.role==='CADRE'?'cadre':t.role==='DEV'?'dev':null;
+    t.suivi=!!role&&x?.type===role;
+    t.tour_actif=!!x?.actif;
+    if(t.suivi)return true;
+    if(t.termine)return (tout||partiel)&&recent(t.le,now);
+    if(tout)return true;
+    if(partiel)return true;
+    const urgence=!t.termine && (t.tour_actif || (t.action&&!t.controle) ||
+      (!t.controle&&(t.bloque||['EN COURS','en_cours'].includes(t.etat))) ||
+      (t.type!=='fil' && (t.action||t.bloque||t.etat==='en_cours'||t.controle?.startsWith('Accusé'))) ||
+      (t.etat==='BLOQUÉ') || (t.campagne&&instances.has(t.campagne)&&t.type!=='fil'));
+    if(urgence||x){
+      t.hors_section=true;
+      ecarts.push({type:role,nom:libelle(t),raison:x?.type==='ambigu'?'Classement contradictoire':
+        x?.type?'Fil dans une autre section':t.tour_actif?'Tour actif hors section':'Suivi à vérifier hors section',lien:t.lien});
+      return true;
+    }
+    return false;
+  });
+  const distincts=(role,filtre)=>new Set(visibles.filter(t=>t.suivi&&t.role===role&&filtre(t)).map(t=>t.lien)).size;
+  return {groupes:retenus,taches:visibles,meta:{
+    mode:tout?'tout':partiel?'registres':'codex',limites,ecarts,
+    campagnes_suivies:retenus.filter(g=>g.suivie).length,
+    cadres_suivis:distincts('CADRE',()=>true),cadres_termines:distincts('CADRE',t=>t.termine),
+    dev_suivis:distincts('DEV',t=>!t.campagne),tours_actifs:new Set(visibles.filter(t=>t.tour_actif).map(t=>t.lien)).size
+  }};
+}
+
+
+export function consolider(p,sources,now,formatLigne,{vue=null,tout=false}={}){
   const alertes=[...new Set(sources.flatMap(s=>s.alertes))];
-  const groupes=sources.flatMap(s=>s.groupes);
-  const taches=[], uniques=new Map(), actions=p.actions_paul;
+  let groupes=[...new Map(sources.flatMap(s=>s.groupes).map(g=>[g.id,g])).values()];
+  let taches=[];
+  const uniques=new Map(), actions=p.actions_paul;
   const toutes=sources.flatMap(s=>s.taches);
   const issues=toutes.filter(t=>t.type==='issue');
   const decisions=new Set(toutes.filter(t=>t.type==='sujet'&&t.action&&t.lien).map(t=>t.lien));
@@ -134,6 +196,10 @@ export function consolider(p,sources,now,formatLigne){
     }
     taches.push(t);
   }
+  const selection=selectionner(sources,groupes,taches,vue,tout,now);
+  ({groupes,taches}=selection);
+  const scope=selection.meta;
+  if(scope.mode==='registres' && !alertes.length && sources.some(s=>s.taches.length||s.groupes.length))scope.repli=true;
   for(const a of actions){
     const cible=issues.filter(t=>a.issues.includes(t.issue)&&a.campagnes.includes(t.campagne));
     a.rappels=p.campagnes.filter(c=>a.campagnes.includes(c.campagne)).flatMap(c=>c.arrets)
@@ -159,7 +225,7 @@ export function consolider(p,sources,now,formatLigne){
       t.rappel=[];
       if(t.etat==='À TOI'||t.etat==='attente_go')t.etat='à reconfirmer';
     }
-    t.famille=t.termine?'termine':t.etat==='a_creer'?'ouverture':t.type==='issue'?'issue':
+    t.famille=t.hors_section?'ecart':t.termine&&!(t.suivi&&!tout)?'termine':t.etat==='a_creer'?'ouverture':t.type==='issue'?'issue':
       t.role==='CADRE'?'cadre':t.role==='DEV'&&!t.campagne?'dev':'lie';
     t.libelle=libelle(t);
     t.situation=situation(t);
@@ -169,10 +235,12 @@ export function consolider(p,sources,now,formatLigne){
     decisions:actions.length,cadrages:ouverts.filter(t=>t.famille==='cadre').length,
     ouvertures:ouverts.filter(t=>t.famille==='ouverture').length,
     dev_independants:ouverts.filter(t=>t.famille==='dev').length,
-    campagnes:groupes.filter(g=>g.etat!=='close').length,
+    campagnes:groupes.filter(g=>g.etat!=='close'&&(tout||scope.mode==='registres'||g.suivie)).length,
+    campagnes_en_execution:groupes.filter(g=>g.etat==='en_cours').length,
+    campagnes_suivies:scope.campagnes_suivies, cadres_suivis:scope.cadres_suivis,dev_suivis:scope.dev_suivis,
     en_cours:ouverts.filter(t=>!t.controle&&!t.bloque&&(!t.campagne||statut.get(t.campagne)==='en_cours')&&['EN COURS','en_cours','investigation','preflight','revue','recette'].includes(t.etat)).length,
     blocages:blocages.length,dependances_hors_activite:ouverts.filter(t=>t.dependance_hors_activite).length,
-    verifications:ouverts.filter(t=>t.controle).length,termines:taches.length-ouverts.length
+    verifications:ouverts.filter(t=>t.controle).length,termines:taches.filter(t=>t.termine&&recent(t.le,now)).length
   };
   const perimetre=[...new Set(sources.map(s=>s.hote==='local'?'poste':s.hote).filter(Boolean))];
   const services=[];
@@ -182,7 +250,7 @@ export function consolider(p,sources,now,formatLigne){
     const le=systeme?date(systeme[1]+'T'+systeme[2]+(systeme[3]==='CEST'?'+02:00':'+01:00')):date(sauvegarde.le);
     services.push('Échec de la sauvegarde sur '+p.ressources.hote+(le?' le '+quand(le):'')+'. Cause à vérifier.');
   }
-  p.suivi={bilan,taches,groupes,alertes,perimetre,services};
+  p.suivi={bilan,taches,groupes,alertes,perimetre,services,scope};
   const attente=actions[0];
   const court=joindre(alertes.length?'Point partiel':'Point global',
     nombre(actions.length,'action'),bilan.verifications && nombre(bilan.verifications,'état')+' à vérifier',
@@ -210,7 +278,8 @@ function libelle(t){
     && !sujet.toLowerCase().includes(t.projet.toLowerCase()) && t.type!=='issue'?t.projet.replaceAll('-',' '):'',sujet),58);
 }
 function situation(t){
-  if(t.termine)return courtTexte(t.suite)||'Terminé';
+  if(t.termine)return joindre('Terminé',courtTexte(t.suite,64));
+  if(t.tour_actif&&!t.action)return t.controle?'Tour Codex actif · état à confirmer':'Tour Codex actif';
   if(t.controle){
     if(t.controle==='État ancien ou horloge à vérifier'){
       // Ne pas citer une ancienne consigne exécutable. Le lien garde le contexte.
@@ -252,17 +321,26 @@ export function synthese(p,tempsRestant,h){
   }
   for(const alerte of alertes)L.push('','⚠ **Point partiel** — '+alerte);
   for(const msg of services)L.push('','🔴 **Alerte infrastructure** — '+msg);
+  const scope=p.suivi.scope;
+  const live=scope.mode==='codex';
+  if(scope.mode==='tout')L.push('','**Vue complète** · Registres, pauses et brouillons inclus.');
+  if(scope.mode!=='tout'&&scope.limites.length)L.push('','ℹ️ Sections Codex non vérifiées sur '+scope.limites.map(n=>n==='poste'?'le poste':n).join(' et ')+
+    (live?' · seuls les fils confirmés et les alertes sont affichés.':' · vue de repli des registres.'));
+  if(scope.ecarts.length){
+    L.push('','**Hors des sections suivies**','');
+    for(const e of scope.ecarts)L.push('- '+sujet(e.nom,e.lien)+' — '+e.raison);
+  }
   const par=f=>taches.filter(t=>t.famille===f);
   const ordre={en_cours:0,en_pause:1,brouillon:2};
-  const campagnes=groupes.filter(g=>g.etat!=='close').sort((a,b)=>ordre[a.etat]-ordre[b.etat]);
+  const campagnes=groupes.filter(g=>g.etat!=='close'&&(!live||g.suivie)).sort((a,b)=>ordre[a.etat]-ordre[b.etat]);
   const nombreEtat=s=>campagnes.filter(g=>g.etat===s).length;
   L.push('');
   tableau(L,['Activité','Nombre','Situation'],[
-    ['🟣 Cadrages',b.cadrages,nombre(par('cadre').filter(t=>t.controle).length,'état')+' à vérifier'],
-    ['🟢 Campagnes',b.campagnes,joindre(nombreEtat('en_cours')+' en cours',nombreEtat('en_pause')+' en pause',nombre(nombreEtat('brouillon'),'brouillon'))],
-    ['🔵 DEV indépendants',b.dev_independants,nombre(par('dev').filter(t=>t.controle).length,'état')+' à vérifier'],
+    ['🟣 Cadrages',live?b.cadres_suivis:b.cadrages,live?nombre(b.cadrages,'sujet ouvert','sujets ouverts')+' · '+nombre(scope.cadres_termines,'fil terminé','fils terminés'):nombre(par('cadre').filter(t=>t.controle).length,'état')+' à vérifier'],
+    ['🟢 Campagnes',b.campagnes,joindre(nombreEtat('en_cours')+' en cours',nombreEtat('en_pause')+' en pause',nombreEtat('brouillon')&&nombre(nombreEtat('brouillon'),'brouillon'))],
+    ['🔵 DEV indépendants',live?b.dev_suivis:b.dev_independants,nombre(par('dev').filter(t=>t.controle).length,'état')+' à vérifier'],
     ['🟠 États à vérifier',b.verifications,b.ouvertures?'Dont '+nombre(b.ouvertures,'ouverture')+' à confirmer':'Tous travaux confondus'],
-    ['✅ Terminés en 24 h',b.termines,b.en_cours?nombre(b.en_cours,'travail en cours','travaux en cours'):'Aucun travail actif confirmé']
+    ['✅ Terminés en 24 h',b.termines,scope.tours_actifs?nombre(scope.tours_actifs,'tour Codex actif','tours Codex actifs'):b.en_cours?nombre(b.en_cours,'travail en cours','travaux en cours'):'Aucun travail actif confirmé']
   ]);
   L.push('','### 🟢 **Campagnes**','');
   tableau(L,['Campagne','Avancement','État'],campagnes.map(g=>[sujet(g.id,g.lien),progression(g),etat(g.etat)]),'Aucune campagne ouverte signalée.');
@@ -274,8 +352,9 @@ export function synthese(p,tempsRestant,h){
   if(b.dependances_hors_activite)L.push('',
     nombre(b.dependances_hors_activite,'issue dépend','issues dépendent')+' d’autres travaux dans des campagnes en pause ou en préparation.');
   L.push('','**État par campagne**','');
-  if(!campagnes.length)L.push('Aucun délai à estimer.');
-  for(const g of campagnes){
+  const detail=groupes.filter(g=>g.etat!=='close');
+  if(!detail.length)L.push('Aucun délai à estimer.');
+  for(const g of detail){
     const c=p.campagnes.find(x=>x.campagne===g.id);
     const items=par('issue').filter(t=>t.campagne===g.id);
     const micro=items.map(t=>sujet(t.issue,t.lien!==g.lien?t.lien:null)+' · '+cellule(t.situation));
@@ -288,7 +367,7 @@ export function synthese(p,tempsRestant,h){
         +(e.plafond_sans_toi<c.total?' · sans décision, '+h(e.sinon)+' pour atteindre '+e.plafond_sans_toi+'/'+c.total:''));
     }
   }
-  const sections=[['cadre','🟣 Cadrages'],['dev','🔵 DEV indépendants'],['lie','🔗 Travaux liés'],['termine','✅ Terminés en 24 h']];
+  const sections=[['cadre','🟣 Cadrages'],['dev','🔵 DEV indépendants'],['lie','🔗 Travaux liés'],['ecart','⚠️ Travaux à rapprocher'],['termine','✅ Fils terminés']];
   for(const [type,titre] of sections){
     const items=par(type).sort((a,b)=>(b.le||'').localeCompare(a.le||''));
     if(!items.length)continue;
@@ -298,6 +377,9 @@ export function synthese(p,tempsRestant,h){
   const ouvertures=par('ouverture');
   if(ouvertures.length)L.push('','**Ouvertures à confirmer** — '+ouvertures.map(t=>cellule(t.libelle)).join(', '));
   const fins=groupes.filter(g=>g.etat==='close');
-  if(fins.length)L.push('','Campagnes clôturées en 24 h — '+fins.map(g=>sujet(g.id,g.lien)).join(', '));
+  if(fins.length){
+    L.push('',scope.mode==='tout'?'**Historique des campagnes clôturées**':'**Campagnes clôturées en 24 h**','');
+    for(const g of fins)L.push('- '+sujet(g.id,g.lien)+' · '+g.closes+'/'+g.total+' · '+jourCourt(g.le));
+  }
   return L;
 }

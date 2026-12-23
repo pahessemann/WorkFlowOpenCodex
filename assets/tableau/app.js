@@ -99,8 +99,9 @@
     if (suivi) {
       suivi.hidden = !p.suivi;
       if (p.suivi) {
-        const {bilan:b, taches, groupes, alertes,services=[],perimetre=[]}=p.suivi;
-        $('#nb-suivi').textContent = [perimetre.join(' et '),b.cadrages+' cadrages',b.dev_independants+' DEV indépendants',b.verifications+' à vérifier'].filter(Boolean).join(' · ');
+        const {bilan:b, taches, groupes, alertes,services=[],perimetre=[],scope={}}=p.suivi;
+        const live=scope.mode==='codex';
+        $('#nb-suivi').textContent = [perimetre.join(' et '),(live?b.cadres_suivis:b.cadrages)+' CADRE',(live?b.dev_suivis:b.dev_independants)+' DEV indépendants',b.verifications+' à vérifier'].filter(Boolean).join(' · ');
         const zone = $('#suivi-detail');
         zone.replaceChildren();
         const ajouter = (parent, tag, texte) => {
@@ -108,6 +109,8 @@
           el.textContent = texte; parent.append(el); return el;
         };
         for(const msg of [...alertes,...services])ajouter(zone,'p','⚠ '+msg).className='alerte-suivi';
+        if(scope.limites?.length)ajouter(zone,'p','Sections Codex non vérifiées · '+scope.limites.join(', '));
+        for(const e of scope.ecarts||[])ajouter(zone,'p',e.nom+' — '+e.raison).className='alerte-suivi';
         const table=(titre,items,campagne=false)=>{
           if(!items.length)return;
           ajouter(zone,'h3',titre);
@@ -132,9 +135,9 @@
             }
           }
         };
-        table('Campagnes',groupes.filter(g=>g.etat!=='close'),true);
+        table(live?'Campagnes suivies':'Campagnes',groupes.filter(g=>g.etat!=='close'&&(!live||g.suivie)),true);
         if(b.dependances_hors_activite)ajouter(zone,'p','Issues avec dépendances en pause ou en préparation · '+b.dependances_hors_activite);
-        const familles={cadre:'Cadrages',dev:'DEV indépendants',lie:'Travaux liés',ouverture:'Ouvertures à confirmer',termine:'Terminés en 24 h'};
+        const familles={cadre:'Cadrages',dev:'DEV indépendants',lie:'Travaux liés',ouverture:'Ouvertures à confirmer',ecart:'Hors section',termine:'Fils terminés'};
         for(const [k,titre] of Object.entries(familles))table(titre,taches.filter(t=>t.famille===k).sort((a,b)=>(b.le||'').localeCompare(a.le||'')));
       }
     }
@@ -209,7 +212,13 @@
     try {
       const [v, p, c, k] = await Promise.all([fetch('/api/version').then((x) => x.json()), fetch('/api/point').then((x) => x.json()), fetch('/api/chats').then((x) => x.json()), fetch('/api/campagnes').then((x) => x.json())]);
       version = v; $('#version').textContent = 'v' + v.version; periode = Number(v.rafraichissement_s) || 60; campagnesInfo = k.campagnes || [];
-      afficherPoint(p); afficherChats(c);
+      afficherPoint(p);
+      if(p.point?.suivi?.scope?.mode==='codex'){
+        const {groupes,taches}=p.point.suivi;
+        const presents=new Set([...groupes,...taches].map(t=>t.lien).filter(Boolean));
+        c.chats=(c.chats||[]).filter(t=>!['AUTO','SUP','CADRE','DEV'].includes(t.role)||presents.has('codex://threads/'+t.chat_id));
+      }
+      afficherChats(c);
       const erreurs = [p.erreur ? 'point : ' + p.erreur : null, c.erreur ? 'chats : ' + c.erreur : null, k.erreur ? 'campagnes : ' + k.erreur : null, c.atelier_injoignable ? 'ATELIER INJOIGNABLE — ' + c.atelier_injoignable : null].filter(Boolean);
       bandeau(erreurs.length ? erreurs.join(' · ') + (p.point ? ' (derniers chiffres conservés)' : '') : '', !!p.point);
     } catch (e) { bandeau('Serveur du tableau injoignable : ' + e.message + ' — relancer node pilote.mjs tableau servir', false); }

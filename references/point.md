@@ -1,6 +1,13 @@
-# Pilotage global · `$dev point` · 4.9.1
+# Pilotage global · `$dev point` · 4.9.2
 
-Depuis ACCUEIL ou un chat du workflow, lancer `node <pilote> point --texte`. Restituer intégralement le rapport du pilote en texte normal, ligne d’état comprise. Sans `--texte`, le JSON conserve les champs historiques et ajoute `suivi` avec le bilan, les groupes, les tâches et les alertes. Le [tableau](tableau.md) utilise les mêmes données.
+## Choisir la vue
+
+- **`$dev point` depuis Codex sur le poste.** Appeler `pointDepuisCodex(tools)` de [l’adaptateur de lecture](../scripts/point-depuis-codex.mjs) avec les outils de l’application. Lire le code installé vérifié et exécuter la fonction dans l’environnement d’outils du chat, comme pour le renouvellement des fils. Le résultat est le rapport à restituer. L’adaptateur lit `list_threads({limit:50})`, transmet uniquement les trois sections de travail (name et itemKeys des fils) et les identifiants actifs, en JSON UTF-8 sur l’entrée standard de `node <pilote> point --texte --json-stdin`. Les identifiants viennent de la section entière, indépendamment de la liste des fils récents. Ne jamais transmettre de prévisualisation, titre ni conversation.
+- **Sans accès aux outils de l’application**, lancer `node <pilote> point --texte`. Le pilote consulte la liste paginée des fils sur les serveurs Codex disponibles. Le tableau automatique utilise cette vue. La couverture des sections peut différer si un hôte ne dispose pas de serveur. Sans aucune liste, la vue de repli des registres est indiquée. Ne jamais déduire une absence de travail d’une panne.
+- **`$dev point --tout`** lance `node <pilote> point --tout --texte`. Inclure les pauses historiques, les brouillons, les travaux hors section et les campagnes clôturées. Les chats archivés ne redeviennent pas des tâches. Une campagne nommée conserve son affichage détaillé.
+- **Suivi.** Croiser les identifiants de 01 Campagnes, 02 Développement et 03 Cadrage & prototypes avec les rôles du pilote. Un titre seul ne prouve rien. Un fil terminé encore classé reste visible avec son état. Les compteurs de fils suivis sont distincts des tâches ouvertes et des campagnes en exécution. Une exécution hors section, une attente humaine confirmée ou un arrêt à traiter restent signalés à part. Aucun effet sur les missions.
+
+Sans `--texte`, le JSON expose les détails de couverture et les écarts dans `suivi.scope`, les compteurs dans `suivi.bilan` et les liens, tâches et campagnes dans `suivi.taches` et `suivi.groupes`. Le [tableau](tableau.md) utilise les mêmes données.
 
 - Depuis le poste, le point global rapproche les registres de travail locaux et ceux de l’atelier configuré. Sur atelier seul, la vue couvre cet hôte. Une panne de la liaison donne un point partiel. Une source muette ne prouve jamais l’absence de travail.
 - `$dev point <campagne…>` reste ciblé, y compris pour une campagne en pause. Le détail de progression, les estimations et les places des campagnes actives gardent leur portée initiale.
