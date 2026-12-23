@@ -81,10 +81,37 @@
   function afficherPoint(r) {
     const p = r.point; if (!p) return; releveLe = r.releve_le;
     const actions = p.actions_humaines ?? p.actions_paul ?? []; const toi = $('#toi'); toi.classList.toggle('urgent', actions.length > 0); toi.classList.toggle('calme', actions.length === 0);
-    $('#actions-humaines').innerHTML = actions.length ? actions.map((a) => '<li>' + esc(a.action) + ' <span class="issues">' + esc((a.issues || []).join(', ')) + (a.campagne ? ' · ' + esc(a.campagne) : '') + '</span></li>').join('') : '<li class="vide">Rien ne t’attend.</li>';
+    $('#actions-humaines').innerHTML = actions.length ? actions.map((a) => '<li>' + esc(a.action) + ' <span class="issues">' + esc((a.issues || []).join(', ')) + (a.campagne ? ' · ' + esc(a.campagne) : '') + '</span></li>').join('') : '<li class="vide">Aucune action confirmée dans les données disponibles.</li>';
     $('#ligne-point').textContent = actions.length ? '' : p.ligne_etat || '';
     const eg = $('#etat-global'); eg.textContent = p.ligne_etat || ''; eg.className = 'etat-global ' + classeEtat(p.ligne_etat);
     $('#c-toi').textContent = actions.length; $('#c-toi').parentElement.classList.toggle('alerte', actions.length > 0);
+    const suivi = $('#suivi');
+    if (suivi) {
+      suivi.hidden = !p.suivi;
+      if (p.suivi) {
+        const {bilan:b, taches, groupes, alertes} = p.suivi;
+        $('#nb-suivi').textContent = b.cadrages+' cadrage(s) · '+b.dev_independants+' DEV indépendant(s) · '+b.verifications+' à vérifier';
+        const zone = $('#suivi-detail');
+        zone.replaceChildren();
+        const ajouter = (parent, tag, texte) => {
+          const el = document.createElement(tag);
+          el.textContent = texte; parent.append(el); return el;
+        };
+        for (const a of alertes) ajouter(zone,'p','⚠ '+a);
+        const lignes = [...groupes,...taches];
+        for (const projet of [...new Set(lignes.map(t=>t.projet))].sort()) {
+          const details = ajouter(zone,'details','');
+          const items = lignes.filter(t=>t.projet===projet);
+          ajouter(details,'summary',projet+' · '+items.length);
+          details.open = items.some(t=>t.controle || t.action);
+          for (const t of items) {
+            const ligne = ajouter(details,'p',[t.role,t.nom || t.id,t.campagne,t.etat,t.le && new Date(t.le).toLocaleString('fr-FR'),t.suite,t.controle].filter(Boolean).join(' · '));
+            if (/^codex:\/\/threads\/[0-9a-f-]{36}$/i.test(t.lien)) ajouter(ligne,'a',' Ouvrir le fil').href=t.lien;
+            for (const rappel of t.rappel||[]) ajouter(details,'div',rappel);
+          }
+        }
+      }
+    }
     const camps = p.campagnes || []; $('#c-campagnes').textContent = camps.filter((c) => c.statut === 'en_cours').length; $('#nb-campagnes').textContent = camps.length ? camps.length + (camps.length > 1 ? ' campagnes' : ' campagne') : '';
     const conteneur = $('#liste-campagnes'); conteneur.innerHTML = '';
     for (const c of camps) {
@@ -164,4 +191,3 @@
   setInterval(() => { restant -= 1; if (restant <= 0) rafraichir(); else if (!enCours) horloge(); }, 1000);
   fetch('/api/version').then((x) => x.json()).then((v) => { version = v; preparerFormulaires(); chargerJournal(); rafraichir(); }).catch(() => { preparerFormulaires(); bandeau('Serveur du tableau injoignable — relancer node pilote.mjs tableau servir', false); });
 })();
-

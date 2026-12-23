@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.9.0 — Point global sur les travaux
+
+`$dev point` réunit les campagnes, les cadrages et les développements indépendants du poste et de l’atelier. Les décisions et blocages sont regroupés par travail. [Guide](references/point.md)
+
 ## 4.8.0 — Choix de l’hôte personnel
 
 Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande. [Guide](references/perso.md)

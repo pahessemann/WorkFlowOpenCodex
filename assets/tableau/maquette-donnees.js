@@ -3,7 +3,11 @@
   sessionStorage.setItem('jeton', 'maquette');
   const maintenant = Date.now(); const il_y_a = (min) => new Date(maintenant - min * 60000).toISOString();
   const bloc = (n, etat) => '**' + n + '** · 12/35 closes · ' + etat + '\n- 👤 Toi (1) : 1. valider le scénario de tri → débloque DEMO-4\n- 🤖 Agents (6) : DEMO-1 recette · DEMO-2 dev · DEMO-3 revue · +3';
-  const point = { releve_le: il_y_a(0.4), erreur: null, point: { coordination: ['exemple · q1 · cadre → specialiste-format · en traitement'], genere_le: il_y_a(0.4), ligne_etat: '⏸ À TOI · point de 3 campagne(s) fait · Toi : valider le scénario de tri (DEMO-4) ; décider pour DEMO-6',
+  const point = { releve_le: il_y_a(0.4), erreur: null, point: { suivi: {
+    bilan:{cadrages:1,dev_independants:1,verifications:1},alertes:[],groupes:[],
+    taches:[{projet:'Catalogue',role:'CADRE',nom:'Format d’export',etat:'EN COURS',le:il_y_a(10)},
+      {projet:'Catalogue',role:'DEV',nom:'Contrôler le fichier',etat:'EN ATTENTE',controle:'État ancien à vérifier',le:il_y_a(1500)}]},
+    coordination: ['exemple · q1 · cadre → specialiste-format · en traitement'], genere_le: il_y_a(0.4), ligne_etat: '⏸ À TOI · point de 3 campagne(s) fait · Toi : valider le scénario de tri (DEMO-4) ; décider pour DEMO-6',
     actions_humaines: [{ action: 'valider le scénario de tri (proposé : oui, sur les données de démonstration)', issues: ['DEMO-4'], campagne: 'demo-catalogue' }, { action: 'décider pour DEMO-6 : format des dates (proposé : ISO)', issues: ['DEMO-6', 'DEMO-7'], campagne: 'demo-export' }],
     campagnes: [
       { campagne: 'demo-catalogue', mode: 'auto', statut: 'en_cours', closes: 12, total: 35, closes_24h: 4, places: { occupees: 7, max: 15 }, estimation: { si_actions_faites: [9, 18], fiabilite: 'moyenne' }, ligne_etat: '⏸ À TOI · 6 agents au travail · Toi : valider le scénario de tri', bloc: bloc('demo-catalogue', '⏸ À TOI'), arrets: [{ issue: 'DEMO-4', attend: 'humain', quoi: 'valider le scénario de tri (proposé : oui)' }, { issue: 'DEMO-5', attend: 'agents', quoi: 'cadrage de déblocage en cours' }] },
@@ -38,4 +42,3 @@
     return reponse({ refus: 'INCONNU' });
   };
 })();
-

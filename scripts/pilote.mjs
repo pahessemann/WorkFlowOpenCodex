@@ -23,7 +23,9 @@ import {lireConfigProfil,commandeProfils,rattacherFil,cheminProfil} from './prof
 import {commandes460,commande460,brancher,evenement} from './integration460.mjs';
 import {serviceUsage} from './usages.mjs';
 import {personnel} from './perso.mjs';
-export const VERSION = '4.8.0';
+import { collecter, consolider, synthese } from './portefeuille.mjs';
+import { dossiers as dossiersPoint } from './coordination.mjs';
+export const VERSION = '4.9.0';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -613,7 +615,7 @@ export function goLivraison(cfg, nom, plan) { refuserSiLivraisonManuelle(cfg, li
 }
 function viaAtelier(cfg, args, entree, delai = 120000) {
   const q = (x) => "'" + String(x).replace(/'/g, "'\\''") + "'";
-  const r = spawnSync('ssh', ['-o', 'BatchMode=yes', cfg.ssh.atelier, 'node ' + q(cfg.pilote_atelier) + ' ' + args.map(q).join(' ')], { input: entree, encoding: 'utf8', windowsHide: true, timeout: delai });
+  const r = spawnSync('ssh', ['-o', 'BatchMode=yes', cfg.ssh.atelier, 'node ' + q(cfg.pilote_atelier) + ' ' + args.map(q).join(' ')], { input: entree, encoding: 'utf8', windowsHide: true, timeout: delai, maxBuffer: 16*1024*1024 });
   if (r.status !== 0) refuser('ATELIER INJOIGNABLE', (r.stderr || r.stdout || '').trim().slice(0, 300), 6);
   return JSON.parse(r.stdout);
 }
@@ -2336,9 +2338,12 @@ export function estimerReste(cfg, c, l, attenteResponsable, maintenant = Date.no
 const h = (f) => !f ? 'non mesurable' : f[1] === 0 ? '0 h' : f[0] === f[1] ? f[0] + ' h' : f[0] + ' à ' + f[1] + ' h';
 const tempsRestant = (e) => { const n = (e.au_poste || []).length; if (n && e.si_actions_faites && e.si_actions_faites[1] === 0) return 'en attente du poste (' + e.au_poste.join(', ') + ')'; return h(e.si_actions_faites) + (e.fiabilite === 'faible' && e.si_actions_faites !== null ? ' · estimation faible' : '') + (n ? ' + ' + n + ' en attente du poste' : ''); }; // v2.20.1
 export function rendrePoint(p) {
-  const L = ['**Campagnes**', '', '| Campagne | Avancement | Clôtures 24 h | Reste | Temps restant (heures de travail des agents) |', '|---|---|---|---|---|'];
+  p={...p,actions_paul:p.actions_humaines ?? p.actions_paul ?? []};
+  const L = [...synthese(p), '**Campagnes**', '', '| Campagne | Avancement | Clôtures 24 h | Reste | Temps restant (heures de travail des agents) |', '|---|---|---|---|---|'];
   for (const c of p.campagnes) { const e = c.estimation; const sinon = e.plafond_sans_toi < c.total ? ' ; sans tes actions : ' + h(e.sinon) + ', plafond ' + e.plafond_sans_toi + '/' + c.total : '';
     L.push('| ' + c.campagne + ' (' + ({ auto: 'AUTO', supervise: 'SUP' }[c.mode] || String(c.mode || '').toUpperCase()) + ') | ' + c.closes + '/' + c.total + ' (' + c.pourcent + ' %) | ' + c.closes_24h + ' | ' + c.reste + ' | ' + tempsRestant(e) + sinon + ' |'); }
+  const aCloturer = p.campagnes.filter((c) => c.statut === 'en_cours' && c.total > 0 && c.closes === c.total && c.reste === 0);
+  if (aCloturer.length) { L.push('', '**Campagnes à clôturer**', ''); for (const c of aCloturer) L.push('- ' + c.campagne + ' : toutes les issues sont closes, mais la campagne est encore enregistrée en cours ; vérifier le bilan puis la clôturer.'); }
   if (p.campagnes.some((c) => c.bloc)) { L.push('', '**État par campagne**', ''); for (const c of p.campagnes) if (c.bloc) L.push(c.bloc, ''); L.pop(); } // v2.10
   const arrets = p.campagnes.flatMap((c) => c.arrets.map((a) => ({ ...a, campagne: c.campagne })));
   L.push('', '**Blocages**', ''); if (!arrets.length) L.push('Aucun.'); else { // v2.20.2 : ce qui t’attend, puis ce que les agents règlent seuls
@@ -2348,8 +2353,7 @@ export function rendrePoint(p) {
     L.push('', '🤖 **Les agents s’en chargent seuls** (' + seuls.length + ')');
     if (seuls.length) { L.push('', '| Issue | Campagne | Attend | Cause |', '|---|---|---|---|'); for (const a of seuls) L.push('| ' + a.issue + ' | ' + a.campagne + ' | ' + ({ poste: 'poste Windows', a_qualifier: 'à qualifier', agents: 'agents' }[a.attend] || a.qui) + ' | ' + court(a.quoi, 110) + ' |'); }
   }
-  const actionsHumaines = p.actions_humaines ?? p.actions_paul ?? [];
-  L.push('', '**Ce que tu dois faire**', ''); if (!actionsHumaines.length) L.push('Rien.'); else actionsHumaines.forEach((a, k) => L.push((k + 1) + '. ' + a.action + ' — débloque ' + a.debloque + ' issue(s) (' + a.issues.join(', ') + ')'));
+  L.push('', '**Ce que tu dois faire**', ''); if (!p.actions_paul.length) L.push('Rien.'); else p.actions_paul.forEach((a, k) => L.push((k + 1) + '. ' + a.action + (a.travail ? '' : ' — débloque ' + a.debloque + ' issue(s) (' + a.issues.join(', ') + ')')));
   const ab = p.abonnement; if (ab) { const d = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '?'); const v = ab.vitesse_pt_h; L.push('', '**Abonnement** : ' + [ab.anthropic ? 'Anthropic ' + ab.anthropic.pct + ' % de la semaine' + (v !== null && v !== undefined ? ' (+' + String(v).replace('.', ',') + ' pt/h)' : '') + ', remise à zéro ' + d(ab.anthropic.remise) : null, ab.fable_pct !== null && ab.fable_pct !== undefined ? 'Fable ' + ab.fable_pct + ' %' : null, ab.codex ? 'Codex ' + ab.codex.pct + ' %, remise à zéro ' + d(ab.codex.remise) : null, 'fournisseur : ' + (ab.mode === 'auto' ? 'auto → ' + ab.effectif : ab.effectif)].filter(Boolean).join(' · ')); if ((ab.comptes || []).length > 1) L.push('Comptes Anthropic : ' + ab.comptes.map((c) => c.compte + ' ' + c.pct + ' %' + (c.actif ? ' (actif)' : '') + ', remise à zéro ' + d(c.remise)).join(' · ') + (ab.consommer ? ' 🔥 à consommer : compte ' + ab.consommer.compte + ', ' + ab.consommer.reste + ' % libres avant sa remise à zéro dans ' + ab.consommer.heures + ' h' : '') + (ab.conseil ? ' ⚠ le compte ' + ab.conseil.compte + ' se réinitialise dans ' + ab.conseil.heures + ' h avec ' + (100 - ab.conseil.pct) + ' % libres : bascule au prochain relevé (ou pilote.mjs abonnement compte ' + ab.conseil.id + ')' : '')); } // v2.17, v2.19.4
   const r = p.ressources; L.push('', '**Ressources** (' + r.hote + ') : RAM libre ' + r.ram_libre_gio + ' Gio' + (r.disque_libre_gio !== null && r.disque_libre_gio !== undefined ? ' · disque libre ' + r.disque_libre_gio + ' Gio' + (r.disque_seuil_gio && r.disque_libre_gio < r.disque_seuil_gio ? ' ⚠' : '') : '') + (r.volume?.non_alloue_gio !== undefined ? ' (volume : ' + r.volume.non_alloue_gio + ' Gio non alloués' + (r.volume.non_alloue_gio < 15 ? ' ⚠' : '') + (r.volume.sauvegarde && !['success', 'inconnu'].includes(r.volume.sauvegarde.resultat) ? ' ; sauvegarde en échec (' + r.volume.sauvegarde.resultat + ') ⚠' : '') + ')' : '') + ' · charge ' + r.charge_1min + ' pour ' + r.coeurs + ' cœurs' + (r.pression_cpu_60s !== null ? ' · attente CPU ' + r.pression_cpu_60s + ' % sur 60 s' : '') + ' · places : ' + p.campagnes.map((c) => c.campagne + ' ' + c.places.occupees + '/' + c.places.max).join(', '));
   const ar = p.chats_archives_24h || []; if (ar.length) L.push('', '**Chats archivés (24 h)** : ' + ar.length + ' — ' + ar.slice(0, 6).join(' ; ') + (ar.length > 6 ? ' ; …' : ''));
@@ -2357,8 +2361,52 @@ export function rendrePoint(p) {
   L.push('', p.ligne_etat);
   return L.join('\n');
 }
-export function point(cfg, noms = [], { maintenant = Date.now() } = {}) {
-  if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['point', ...noms]);
+function sourcePoint(cfg, now) {
+  const alertes=[];
+  const probleme=source=>alertes.push(cfg.hote+' · '+source+' indisponible ou incomplet');
+  let reg={}, dossiers=[];
+  const f=fichierChats(cfg);
+  const brut=lireJson(f,null);
+  if(fs.existsSync(f) && (!brut || typeof brut!=='object' || Array.isArray(brut)))probleme('registre des chats');
+  try { reg=lireRegistreChats(cfg); } catch { probleme('registre des chats'); }
+  try { dossiers=dossiersPoint(cfg); } catch { probleme('suivi des missions'); }
+  const campagnes=listerCampagnes(cfg);
+  if(fs.existsSync(dossierCampagnes(cfg)) && fs.readdirSync(dossierCampagnes(cfg)).some(n=>
+    /^[a-zA-Z0-9_-]+\.json$/.test(n) && !campagnes.some(c=>n===c.id+'.json')))probleme('registre des campagnes');
+  return collecter({cfg,reg,campagnes,dossiers,issues,lireLigneEtat,now,alertes});
+}
+
+export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false } = {}) {
+  const distant=cfg.hote==='local' && (cfg.registre_distant || cfg.atelier_simule);
+  if(noms.length){
+    if(distant)return appelAtelier(cfg,['point',...noms]);
+    const p=pointHote(cfg,noms,maintenant);
+    return {...p,rendu:rendrePoint(p)};
+  }
+  const ici=sourcePoint(cfg,maintenant);
+  if(collecte)return {version:VERSION,source:ici,rapport:pointHote(cfg,[],maintenant)};
+  const sources=[ici];
+  let p;
+  if(distant){
+    try{
+      const r=appelAtelier(cfg,['point','--collecte'],undefined,15000);
+      if(r.version!==VERSION || !r.source || !r.rapport)throw new Error('incompatible');
+      sources.push(r.source);
+      p=r.rapport;
+    } catch { ici.alertes.push('Atelier indisponible ou incompatible · vérifier la liaison et la version'); }
+  }
+  if(!p)p=pointHote(cfg,[],maintenant);
+  else {
+    try { p.coordination=[...new Set([...p.coordination,...resumeCoordination(cfg)])]; }
+    catch { ici.alertes.push('Coordination du poste indisponible'); }
+    p.chats_archives_24h.push(...chatsArchives24h(cfg,maintenant));
+  }
+  p.actions_humaines=p.actions_paul;
+  consolider(p,sources,maintenant,formatLigne);
+  return {...p,rendu:rendrePoint(p)};
+}
+
+function pointHote(cfg,noms,maintenant) {
   const choisies = noms.length ? noms.map((n) => lireCampagne(cfg, n)) : listerCampagnes(cfg).filter((c) => c.statut === 'en_cours');
   const actions = new Map(); const campagnes = [];
   for (const c of choisies) {
@@ -2385,10 +2433,11 @@ export function point(cfg, noms = [], { maintenant = Date.now() } = {}) {
   const n = campagnes.length; const qualifier = campagnes.flatMap((c) => c.arrets.filter((a) => a.attend === 'a_qualifier').map((a) => a.issue));
   const toi = actionsHumaines.slice(0, 2).map((a) => a.action + ' (' + a.issues.join(', ') + ')').join(' ; ') + (actionsHumaines.length > 2 ? ' ; et ' + (actionsHumaines.length - 2) + ' autre(s) action(s)' : '');
   const ligne_etat = actionsHumaines.length ? formatLigne('⏸', 'point de ' + n + ' campagne(s) fait' + (qualifier.length ? ', ' + qualifier.length + ' blocage(s) à qualifier' : ''), toi) : formatLigne('✅', 'point de ' + n + ' campagne(s) fait, rien ne t’attend' + (qualifier.length ? ' ; ' + qualifier.length + ' blocage(s) à qualifier par les orchestrateurs' : ''), 'rien');
-  try { releverAbonnement(cfg, { maintenant }); } catch {}
+
   const p = { genere_le: new Date(maintenant).toISOString(), campagnes, actions_humaines: actionsHumaines, actions_paul: actionsHumaines, ressources, abonnement: resumeAbonnement(cfg, maintenant), chats_archives_24h: chatsArchives24h(cfg, maintenant), ligne_etat, consigne: 'Recopie intégralement le champ rendu, y compris quand il finit par ⏸ À TOI. Toutes les rubriques du point restent visibles.' };
-  p.coordination=resumeCoordination(cfg,noms.length?noms:null);
-  return { ...p, rendu: rendrePoint(p) };
+  try { p.coordination=resumeCoordination(cfg,noms.length?noms:null); }
+  catch { p.coordination=['Coordination à vérifier']; }
+  return p;
 }
 
 // ---------- v2.5 : passerelle poste Windows (references/poste.md) ----------
@@ -3107,7 +3156,7 @@ function executerBrut(argv, cfg = null) {
     case 'statut': return statutIssue(C(), a[0], a[1], a[2], a[3], { attend: o.attend && o.attend !== true ? o.attend : (o.attend === true ? 'inconnue' : null), quoi: o.quoi, rappel: o.rappel, sansFusion: o['sans-fusion'] ?? null, irreversible: o.reserve ?? o.irreversible ?? null });
     case 'revue': return revueIssue(C(), a[0], a[1], a[2], { sha: o.sha }); // v2.21
     case 'arret': return qualifierArret(C(), a[0], a[1], { attend: o.attend, quoi: o.quoi, rappel: o.rappel, lever: !!o.lever, irreversible: o.reserve ?? o.irreversible ?? null });
-    case 'point': { const r = point(C(), a); return o.texte ? { __texte: r.rendu } : r; }
+    case 'point': { const r = point(C(), a, {collecte:!!o.collecte}); return o.texte ? { __texte: r.rendu } : r; }
     case 'essai': return essai(C(), a[0], a[1], a[2]);
     case 'reprise': return reprise(C(), a[0], a[1], a[2], a[3]);
     case 'decision': {

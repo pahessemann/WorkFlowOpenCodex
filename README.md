@@ -1,8 +1,8 @@
-# WorkFlowOpenCodex · 4.8.0
+# WorkFlowOpenCodex · 4.9.0
 
 Avec `$dev`, vous pilotez un projet depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous revenez, vous retrouvez les choix validés, les tests effectués et la prochaine action.
 
-[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.8.0.pdf) · [Notes de version](CHANGELOG.md)
+[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.9.0.pdf) · [Notes de version](CHANGELOG.md)
 
 ## Par où commencer ?
 
@@ -14,13 +14,13 @@ Dans Codex, ouvrez **ACCUEIL** avec `$dev accueil`. Indiquez le résultat souhai
 | Travailler sur un projet personnel | `$dev perso <sujet>` demande où travailler si plusieurs hôtes répondent. Voir [la configuration et le choix de l’hôte](references/perso.md). |
 | Vérifier les règles de votre organisation | `$dev organisation` indique la révision du poste et celle de chaque atelier configuré. Voir [la diffusion signée](references/autorite.md). |
 | Retrouver les arbitrages en attente | `$dev decisions` rappelle les options, leurs conséquences et la portée du GO. |
-| Suivre plusieurs travaux | `$dev global` résume les interventions autorisées. `$dev tableau` ouvre la vue interactive. |
+| Suivre plusieurs travaux | [`$dev point`](references/point.md) réunit campagnes, cadrages et DEV indépendants. `$dev tableau` ouvre la vue interactive. |
 
 **Pour essayer le tableau sans installation**, téléchargez et décompressez [la branche principale](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/heads/main.zip), puis ouvrez `assets/accueil/demo.html` dans votre navigateur. Les neuf vues utilisent des données fictives, hors ligne. Dans *Décisions*, sélectionnez une option pour voir ce que sa validation autorise.
 
-### 4.8.0 · Choix de l’hôte personnel
+### 4.9.0 · Point global sur les travaux
 
-Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande. [Consulter le guide](references/perso.md)
+`$dev point` réunit les campagnes, les cadrages et les développements indépendants du poste et de l’atelier. Les décisions et blocages sont regroupés par travail. [Consulter le guide](references/point.md)
 
 ### Fonctions disponibles
 
@@ -52,13 +52,13 @@ Le socle demande de vérifier le mandat avant de livrer. Une équipe peut écrir
 
 ## Installer avec un agent
 
-Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.8.0](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
+Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.9.0](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
 
 Pour configurer une organisation, copiez cette consigne dans un chat privé autorisé à lire ses règles.
 
 ```text
 Installe WorkFlowOpenCodex depuis https://github.com/pahessemann/WorkFlowOpenCodex
-(branche main, vérifier la version 4.8.0 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
+(branche main, vérifier la version 4.9.0 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
 
 Vérifie d’abord si le poste possède déjà un profil ORGANISATION.md.
 Conserve les fichiers privés et les réglages existants.
