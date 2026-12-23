@@ -6,9 +6,9 @@ const racine = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 const pilote = path.join(racine, 'scripts', 'pilote.mjs');
 const { cas, preparations = {} } = JSON.parse(fs.readFileSync(path.join(racine, 'evals', 'evals.json'), 'utf8'));
 const base = () => ({ hote: 'local', deploiement_serveurs: true, admission: { dev_max: 4, lourdes_max: 1 },
-  modeles: { cerveau: 'claude-opus-5-5', dev: ['claude-opus-5-5', 'claude-sonnet-5-5'], controle: ['claude-sonnet-5-5', 'gpt-6.2-sol'], ouvrier: ['claude-haiku-5-5', 'gpt-6-luna'],
-    lecteur: { jusqu_a_100k: 'claude-haiku-5-5', au_dela: 'claude-sonnet-5-5', fallback: 'gpt-6.1-terra' }, second_regard: 'gpt-6.2-astra', recours: 'claude-fable-5-1', oeil: 'claude-fable-5-1',
-    reserves: ['claude-fable-5-2'], sous_agents: ['claude-haiku-5-5', 'claude-opus-5-5', 'claude-fable-5-1', 'gpt-6-luna'], fable_autorise: false } });
+  modeles: { cerveau: 'claude-opus-5-6', dev: ['claude-opus-5-6', 'claude-sonnet-5-6'], controle: ['claude-sonnet-5-6', 'gpt-6.2-sol'], ouvrier: ['claude-haiku-5-5', 'gpt-6-luna'],
+    lecteur: { jusqu_a_100k: 'claude-haiku-5-5', au_dela: 'claude-sonnet-5-6', fallback: 'gpt-6.1-terra' }, second_regard: 'gpt-6.3-astra', recours: 'claude-fable-5-1', oeil: 'claude-fable-5-1',
+    reserves: ['claude-fable-5-2'], sous_agents: ['claude-haiku-5-5', 'claude-opus-5-6', 'claude-fable-5-1', 'gpt-6-luna'], fable_autorise: false } });
 // Sans argument, jouer tout le catalogue. Sinon, chaque argument est un identifiant exact.
 const ids = process.argv.slice(2);
 const inconnus = ids.filter(id => !cas.some(c => c.id === id));
@@ -64,4 +64,3 @@ for (const c of selection) {
 }
 console.log(JSON.stringify({ total: selection.length, reussis: ok, echecs }, null, 2));
 process.exitCode = echecs.length ? 1 : 0;
-

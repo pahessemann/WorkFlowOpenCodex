@@ -68,7 +68,7 @@ test('tableau : atelier injoignable, les derniers chiffres restent et l’erreur
 });
 
 test('tableau : pilote réel avec atelier simulé, point et chats des deux hôtes', async () => {
-  const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'tableau-reel-')); const cfgHote = (h) => ({ hote: h, etat: path.join(racine, h), admission: { dev_max: 4, lourdes_max: 1 }, modeles: { cerveau: 'claude-opus-5-5', dev: ['claude-opus-5-5'], controle: ['claude-sonnet-5-5'], ouvrier: ['claude-haiku-5-5'], lecteur: { jusqu_a_100k: 'claude-haiku-5-5', au_dela: 'claude-sonnet-5-5' }, sous_agents: ['claude-haiku-5-5', 'claude-opus-5-5'] }, opencodex_dir: path.join(racine, h, 'ocx') });
+  const racine = fs.mkdtempSync(path.join(os.tmpdir(), 'tableau-reel-')); const cfgHote = (h) => ({ hote: h, etat: path.join(racine, h), admission: { dev_max: 4, lourdes_max: 1 }, modeles: { cerveau: 'claude-opus-5-6', dev: ['claude-opus-5-6'], controle: ['claude-sonnet-5-6'], ouvrier: ['claude-haiku-5-5'], lecteur: { jusqu_a_100k: 'claude-haiku-5-5', au_dela: 'claude-sonnet-5-6' }, sous_agents: ['claude-haiku-5-5', 'claude-opus-5-6'] }, opencodex_dir: path.join(racine, h, 'ocx') });
   const at = cfgHote('atelier'); fs.mkdirSync(path.join(at.etat, 'campagnes'), { recursive: true });
   fs.writeFileSync(path.join(at.etat, 'campagnes', 'demo.json'), JSON.stringify({ id: 'demo', projet: 'p', mode: 'auto', statut: 'en_cours', items: [{ type: 'issue_standalone', linear_id: 'DEV-1', projet: 'p', statut: 'en_cours' }, { type: 'issue_standalone', linear_id: 'DEV-2', projet: 'p', statut: 'close', close_le: new Date().toISOString() }] }));
   fs.writeFileSync(path.join(at.etat, 'chats.json'), JSON.stringify({ x1: { chat_id: 'x1', titre: '🟢 AUTO · p · demo · 50%', statut: 'actif', role: 'AUTO', dossier: '01 Campagnes', derniere_ligne: '▶ EN COURS · DEV-1 dev · Toi : rien' } }));
@@ -212,4 +212,3 @@ test('tableau 3.5 : la page et la maquette sont cohérentes avec app.js, sans bo
     assert.match(page, /aria-live="polite"/); assert.match(page, /role="tablist"/);
   } finally { await s.fermer(); }
 });
-

@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.9.3 — Routage des modèles OpenCodex
+
+Les exemples et la reprise de fil passent à Opus 5.6, Sonnet 5.6 et Astra 6.3. Les références historiques et le fournisseur sont conservés. [Guide](references/modeles.md)
+
 ## 4.9.2 — Suivi des sections Codex
 
 Le point utilise les sections Campagnes, Développement et Cadrage. `$dev point --tout` élargit la vue aux dossiers hors suivi. Une exécution hors section reste signalée. [Guide](references/point.md)

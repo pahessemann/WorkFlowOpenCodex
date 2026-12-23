@@ -1,5 +1,5 @@
 {
-  "version": "4.9.2",
+  "version": "4.9.3",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -23,7 +23,10 @@
     {"id":"v491-perimetre","commande":"Sources et dépendances distinctes","avant":[],"argv":["point"],"attendu":{"code":0,"contient":["perimetre","dependances_hors_activite","services"]}},
     {"id":"v490-point","commande":"Point général de gestion","avant":[],"argv":["point","--texte"],"attendu":{"code":0,"contient":"DEV indépendants"}},
     {"id":"v490-point-json","commande":"Point consolidé sans campagne active","avant":[],"argv":["point"],"attendu":{"code":0,"contient":"verifications"}},
-    {"id":"v492-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.9.2"}},
+    {"id":"v493-opus","commande":"Cadrage standard","avant":[],"argv":["modele","cadrage","standard","compact"],"attendu":{"code":0,"contient":"claude-opus-5-6"}},
+    {"id":"v493-sonnet","commande":"Tests standard","avant":[],"argv":["modele","tests","standard","compact"],"attendu":{"code":0,"contient":"claude-sonnet-5-6"}},
+    {"id":"v493-astra","commande":"Tests sensibles avec relais","avant":[],"argv":["modele","tests","sensible","compact"],"attendu":{"code":0,"contient":"gpt-6.3-astra"}},
+    {"id":"v493-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.9.3"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
@@ -758,7 +761,7 @@
       ],
       "attendu": {
         "code": 0,
-        "contient": "claude-sonnet-5-5"
+        "contient": "claude-sonnet-5-6"
       }
     },
     {
@@ -917,7 +920,7 @@
       ],
       "attendu": {
         "code": 0,
-        "contient": "claude-opus-5-5"
+        "contient": "claude-opus-5-6"
       }
     },
     {
@@ -1515,7 +1518,7 @@
         "mon-api",
         "#1 essai",
         "--modele",
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "--issue",
         "DEV-1",
         "--consigne",
@@ -1546,7 +1549,7 @@
           "mon-api",
           "#1 essai",
           "--modele",
-          "claude-opus-5-5",
+          "claude-opus-5-6",
           "--issue",
           "DEV-1",
           "--consigne",
@@ -1573,7 +1576,7 @@
         "service-demo",
         "#0 livraison",
         "--modele",
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "--livraison"
       ],
       "attendu": {
@@ -1951,7 +1954,7 @@
       "avant": [
         {
           "fichier": "chats.json",
-          "contenu": "{\"ARCHI1\":{\"role\":\"ARCHI\",\"titre\":\"🏛 ARCHI · workflow\",\"objet\":\"workflow\",\"projet\":\"workflow\",\"dossier\":\"00 Accueil\",\"modele\":\"claude-opus-5-5\",\"hote\":\"local\",\"statut\":\"actif\",\"derniere_activite\":\"2026-11-20T10:00:00Z\"}}"
+          "contenu": "{\"ARCHI1\":{\"role\":\"ARCHI\",\"titre\":\"🏛 ARCHI · workflow\",\"objet\":\"workflow\",\"projet\":\"workflow\",\"dossier\":\"00 Accueil\",\"modele\":\"claude-opus-5-6\",\"hote\":\"local\",\"statut\":\"actif\",\"derniere_activite\":\"2026-11-20T10:00:00Z\"}}"
         }
       ],
       "argv": [
@@ -1977,7 +1980,7 @@
       "avant": [
         {
           "fichier": "chats.json",
-          "contenu": "{\"ARCHI1\":{\"role\":\"ARCHI\",\"titre\":\"🏛 ARCHI · workflow\",\"objet\":\"workflow\",\"projet\":\"workflow\",\"modele\":\"claude-opus-5-5\",\"hote\":\"local\",\"statut\":\"actif\"}}"
+          "contenu": "{\"ARCHI1\":{\"role\":\"ARCHI\",\"titre\":\"🏛 ARCHI · workflow\",\"objet\":\"workflow\",\"projet\":\"workflow\",\"modele\":\"claude-opus-5-6\",\"hote\":\"local\",\"statut\":\"actif\"}}"
         }
       ],
       "argv": [
@@ -2022,7 +2025,7 @@
     },
     {
       "id": "archi-absent-bloc",
-      "commande": "$dev archi sans chat ARCHI sur le poste : bloc à coller (titre, dossier 00 Accueil, Opus 5.5)",
+      "commande": "$dev archi sans chat ARCHI sur le poste : bloc à coller (titre, dossier 00 Accueil, Opus 5.6)",
       "argv": [
         "lancer",
         "archi",
@@ -2508,7 +2511,7 @@
         "cadrage",
         "transition-paquets",
         "--depuis-modele",
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "--depuis-role",
         "ARCHI",
         "--fiche",
@@ -3216,7 +3219,7 @@
         "mon-api",
         "issue test",
         "--modele",
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "--issue",
         "DEV-1",
         "--consigne",
@@ -3243,7 +3246,7 @@
         "TEMOIN-FICTIF-410",
         "--prive",
         "--modele",
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "--consigne",
         "Examiner TEMOIN-FICTIF-410"
       ],
@@ -3274,7 +3277,7 @@
           "TEMOIN-FICTIF-410",
           "--prive",
           "--modele",
-          "claude-opus-5-5",
+          "claude-opus-5-6",
           "--consigne",
           "Examiner TEMOIN-FICTIF-410"
         ]
@@ -3310,7 +3313,7 @@
           "TEMOIN-FICTIF-410",
           "--prive",
           "--modele",
-          "claude-opus-5-5",
+          "claude-opus-5-6",
           "--consigne",
           "Examiner TEMOIN-FICTIF-410"
         ],
@@ -3347,7 +3350,7 @@
           "TEMOIN-FICTIF-410",
           "--prive",
           "--modele",
-          "claude-opus-5-5",
+          "claude-opus-5-6",
           "--consigne",
           "Examiner TEMOIN-FICTIF-410"
         ],
@@ -3383,7 +3386,7 @@
           "TEMOIN-FICTIF-410",
           "--prive",
           "--modele",
-          "claude-opus-5-5",
+          "claude-opus-5-6",
           "--consigne",
           "Examiner TEMOIN-FICTIF-410"
         ],
@@ -3660,7 +3663,7 @@
         "demo",
         "essai",
         "--modele",
-        "claude-opus-5-5",
+        "claude-opus-5-6",
         "--consigne",
         "Examiner le fichier."
       ],

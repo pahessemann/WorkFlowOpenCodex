@@ -26,7 +26,7 @@ import {personnel} from './perso.mjs';
 import { collecter, consolider, synthese } from './portefeuille.mjs';
 import { dossiers as dossiersPoint } from './coordination.mjs';
 import {lireSections,lireServeur} from './point-codex.mjs';
-export const VERSION = '4.9.2';
+export const VERSION = '4.9.3';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -137,8 +137,8 @@ export async function relancerOrchestrateur(cfg, nom, texte) {
   if (relaisSuspendu(lireRegistreChats(cfg), c.chat) || clearEnAttente(cfg)) return { action: 'relais clear en attente' };
   const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg)); const e = cfg.execution || {};
   try { const lu = await s.call('thread/read', { threadId: c.chat }).catch(() => null); const st = lu?.thread?.status?.type; if (st === 'active') return { action: 'déjà au travail' };
-    if (!lu?.thread || st === 'notLoaded') await s.call('thread/resume', { threadId: c.chat, model: c.chat_modele, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' }).catch(() => null);
-    await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: c.chat_effort || 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte }] }); return { action: 'relancé' }; } finally { s.fermer(); }
+    if (!lu?.thread || st === 'notLoaded') await s.call('thread/resume', { threadId: c.chat, model: modeleCampagne(cfg,c), approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' }).catch(() => null);
+    await s.call('turn/start', { threadId: c.chat, model: modeleCampagne(cfg,c), effort: c.chat_effort || 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte }] }); return { action: 'relancé' }; } finally { s.fermer(); }
 }
 export async function reprendreCampagne(cfg, nom, motif = 'reprise décidée par le responsable') {
   if (cfg.hote === 'local' && (cfg.registre_distant || cfg.atelier_simule)) return appelAtelier(cfg, ['reprendre', nom, '--motif', motif]);
@@ -171,9 +171,20 @@ function rolesSelonMode(cfg, effectif, tache, criticite, p, f, entree = 0) {
   return [p, f];
 }
 // Modèle réellement envoyé à chaque thread/start, thread/resume et turn/start : en mode gpt, les chats existants passent aussi chez OpenAI.
+// À la reprise, conserver le fournisseur et le registre historique du fil.
+function modeleActuel(m) {
+  if (m === 'gpt-6.2-astra') return 'gpt-6.3-astra';
+  return typeof m === 'string' ? m.replace(/^((?:anthropic2?\/)?claude-(?:opus|sonnet)-5-)5$/, (_, prefixe) => prefixe + '6') : m;
+}
+export function modeleCampagne(cfg, c) {
+  const original = modeleActuel(c.chat_modele_avant_ocx), courant = modeleActuel(c.chat_modele); const ids = idsModeles(cfg);
+  const alternatifs = { [ids.H]: ids.Terra, [ids.S]: ids.Sol, [ids.O]: ids.Astra, [ids.F]: ids.Astra };
+  return original && alternatifs[String(original).replace(/^anthropic2?\//, '')] === courant ? original : courant;
+}
 export function modeleEffectif(cfg, m) {
+  m = modeleActuel(m);
   if (!m || !cfg?.modeles) return m; let eff; try { eff = modeFournisseur(cfg).effectif; } catch { return m; } const fable = cfg.modeles.fable_standby && /^(anthropic[/])?claude-fable-/.test(String(m)) && !modelesReserves(cfg).some((x) => String(m).endsWith(x)); if (fable) return catalogue(cfg, eff === 'gpt' ? idsModeles(cfg).Astra : idsModeles(cfg).O); if (eff !== 'gpt') return m; // v2.19.3 : Fable 5.1 en standby, chats existants compris
-  const ids = idsModeles(cfg); const court = String(m).replace(/^anthropic\//, ''); const cible = { [ids.H]: ids.Terra, [ids.S]: ids.Sol, [ids.O]: ids.Astra, [ids.F]: ids.Astra }[court]; return cible ? catalogue(cfg, cible) : m;
+  const ids = idsModeles(cfg); const court = String(m).replace(/^anthropic2?\//, ''); const cible = { [ids.H]: ids.Terra, [ids.S]: ids.Sol, [ids.O]: ids.Astra, [ids.F]: ids.Astra }[court]; return cible ? catalogue(cfg, cible) : m;
 }
 function avecMode(cfg) { if (cfg && !cfg.transformerModele) Object.defineProperty(cfg, 'transformerModele', { value: (m) => modeleEffectif(cfg, m), enumerable: false, configurable: true }); return cfg; }
 export function relevesAbonnement(cfg, n = 200) { const f = fichierAbonnement(cfg); if (!fs.existsSync(f)) return []; return fs.readFileSync(f, 'utf8').split('\n').filter(Boolean).slice(-n).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean); }
@@ -225,7 +236,7 @@ export function gardeBoucle(cfg, nom, id, tache, { maintenant = Date.now() } = {
     recents.push({ tache, le: new Date(maintenant).toISOString() }); i.neufs = recents; return { issue: id, tache, a_neuf_12h: memes.length + 1, avant_cadreur: max }; });
 }
 function refusActifs(cfg) { const r = lireJson(path.join(cfg.etat, 'refus.json'), {}); const now = Date.now(); return Object.keys(r).filter((m) => Date.parse(r[m].jusque) > now); }
-export function catalogue(cfg, id) { return (cfg.modeles.catalogue || {})[id] || id; }
+export function catalogue(cfg, id) { id = modeleActuel(id); return (cfg.modeles.catalogue || {})[id] || id; }
 function modelesReserves(cfg) { return [...(cfg.modeles.reserves || []), ...(cfg.modeles.reserve_paul || [])]; }
 function controlerModele(cfg, id, sousAgent) {
   if (modelesReserves(cfg).includes(id)) refuser('MODÈLE RÉSERVÉ AU RESPONSABLE', id + ' n’est jamais attribué automatiquement');
@@ -450,8 +461,8 @@ export function verifierValidationLocale(cfg, nom) {
 function lireEnv(f) { const o = {}; if (!fs.existsSync(f)) return o; for (const l of fs.readFileSync(f, 'utf8').split(/\r?\n/)) { const m = l.match(/^([A-Z0-9_]+)=(.*)$/); if (m) o[m[1]] = m[2]; } return o; }
 // ---------- fiche d'issue : mentions de modèle, nature du livrable ----------
 const ALIAS_MODELES = [[/\bfable\s*5[.,]2\b|claude-fable-5-2/i, 'claude-fable-5-2'], [/\bfable\s*5[.,]1\b|claude-fable-5-1/i, 'claude-fable-5-1'], [/\bfable\b(?!\s*5)/i, 'claude-fable'],
-  [/\bopus\b|claude-opus/i, 'claude-opus-5-5'], [/\bsonnet\b|claude-sonnet/i, 'claude-sonnet-5-5'], [/\bhaiku\b|claude-haiku/i, 'claude-haiku-5-5'],
-  [/gpt-6\.2-astra|\bastra\b/i, 'gpt-6.2-astra'], [/gpt-6\.2-sol\b/i, 'gpt-6.2-sol'], [/gpt-6-luna|\bluna\b/i, 'gpt-6-luna'], [/gpt-6\.1-terra|\bterra\b/i, 'gpt-6.1-terra'], [/\bgpt-\d[\w.-]*/i, 'gpt']];
+  [/\bopus\b|claude-opus/i, 'claude-opus-5-6'], [/\bsonnet\b|claude-sonnet/i, 'claude-sonnet-5-6'], [/\bhaiku\b|claude-haiku/i, 'claude-haiku-5-5'],
+  [/gpt-6\.3-astra|\bastra\b/i, 'gpt-6.3-astra'], [/gpt-6\.2-sol\b/i, 'gpt-6.2-sol'], [/gpt-6-luna|\bluna\b/i, 'gpt-6-luna'], [/gpt-6\.1-terra|\bterra\b/i, 'gpt-6.1-terra'], [/\bgpt-\d[\w.-]*/i, 'gpt']];
 export function mentionsModele(cfg, texte) {
   const vus = new Set(); const res = [];
   for (const [re, id] of ALIAS_MODELES) { if (re.test(texte || '') && !vus.has(id)) { vus.add(id); res.push({ modele: id, reserve_paul: modelesReserves(cfg).includes(id) }); } }
@@ -634,10 +645,10 @@ export async function posterSup(cfg, nom, texte) {
   const c = lireCampagne(cfg, nom); if (!c.chat) return { campagne: nom, poste: false, raison: 'campagne sans chat' };
   const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg));
   try { const lu = await s.call('thread/read', { threadId: c.chat, includeTurns: true }).catch(() => null); const t = (lu?.thread?.turns || []).at(-1);
-    if (!lu?.thread || lu.thread.status?.type === 'notLoaded') { const e = cfg.execution || {}; await s.call('thread/resume', { threadId: c.chat, model: c.chat_modele, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' }).catch(() => null); } // v2.8.2 : chat recréé ou non chargé
+    if (!lu?.thread || lu.thread.status?.type === 'notLoaded') { const e = cfg.execution || {}; await s.call('thread/resume', { threadId: c.chat, model: modeleCampagne(cfg,c), approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' }).catch(() => null); } // v2.8.2 : chat recréé ou non chargé
     const entree = '📦 Message de pilote.mjs (livraison, information) — note-le au journal, n\'exécute rien sur les serveurs :\n' + texte;
     const r = t?.status === 'inProgress' ? await s.call('turn/steer', { threadId: c.chat, expectedTurnId: t.id, input: [{ type: 'text', text: entree }] }).catch(() => null) : null;
-    if (!r) await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: 'low', ...parametresTour(cfg), input: [{ type: 'text', text: entree }] });
+    if (!r) await s.call('turn/start', { threadId: c.chat, model: modeleCampagne(cfg,c), effort: 'low', ...parametresTour(cfg), input: [{ type: 'text', text: entree }] });
     return { campagne: nom, poste: true, chat: c.chat }; } finally { s.fermer(); }
 }
 function lancerSsh(cfg, alias, commande, delaiS = 60) {
@@ -766,8 +777,8 @@ export function etatExecutant(cfg, nom = null) {
 // ---------- v2.3 : registre des chats, lanceur, ménage ----------
 export const STATUTS_CHAT = ['actif', 'attente_go', 'bloque', 'clos', 'archive', 'a_creer'];
 const sectionDe = (dossier) => String(dossier || '').split(' / ')[0];
-const NOMS_COURTS = { 'claude-opus-5-5': 'Opus 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', 'claude-haiku-5-5': 'Haiku 5.5', 'claude-fable-5-1': 'Fable 5.1', 'claude-fable-5-2': 'Fable 5.2', 'gpt-6-luna': 'Luna', 'gpt-6.2-sol': 'Sol', 'gpt-6.2-astra': 'Astra', 'gpt-6.1-terra': 'Terra' };
-export const nomCourt = (m) => NOMS_COURTS[String(m || '').replace(/^[a-z]+\//, '')] || m;
+const NOMS_COURTS = { 'claude-opus-5-5': 'Opus 5.5', 'claude-sonnet-5-5': 'Sonnet 5.5', 'gpt-6.2-astra': 'Astra 6.2', 'claude-opus-5-6': 'Opus 5.6', 'claude-sonnet-5-6': 'Sonnet 5.6', 'claude-haiku-5-5': 'Haiku 5.5', 'claude-fable-5-1': 'Fable 5.1', 'claude-fable-5-2': 'Fable 5.2', 'gpt-6-luna': 'Luna', 'gpt-6.2-sol': 'Sol', 'gpt-6.3-astra': 'Astra 6.3', 'gpt-6.1-terra': 'Terra' };
+export const nomCourt = (m) => NOMS_COURTS[String(m || '').replace(/^[a-z]+\d*\//, '')] || m;
 const normaliserObjet = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9#]+/g, ' ').trim();
 const jetons = (t) => new Set(normaliserObjet(t).split(' ').filter((x) => x.length > 2));
 const proximite = (a, b) => { const A = jetons(a), B = jetons(b); if (!A.size || !B.size) return 0; let n = 0; for (const x of A) if (B.has(x)) n++; return n / (A.size + B.size - n); };
@@ -1058,7 +1069,7 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
       return {action:'ouvrir',chat:id,hote:x.hote,titre:x.titre,modele:x.modele,dossiers,ligne:'→ '+x.titre,poster:ligneCommande+'\n'+fiche};
     }
   }
-  const ici = !cadreNeuf && !(cadre && garder) && !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\//, '') === r.modele && !['AIDE', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
+  const ici = !cadreNeuf && !(cadre && garder) && !prive && !spec.nouveau && depuisModele && String(depuisModele).replace(/^[a-z]+\d*\//, '') === r.modele && !['AIDE', 'ARCHI', 'AUTO', 'SUP', 'PROJET'].includes(String(depuisRole || '').toUpperCase()); // v2.18 : un chat 💬 PROJET délègue toujours // ARCHI et les orchestrateurs délèguent toujours (v2.6.3)
   if (ici) return { action: 'executer_ici', commande: ligneCommande, modele: r.modele, consigne: 'le modèle du chat courant est celui du routeur : exécuter ici' };
   const resume = String(fiche || '').trim();
   if (spec.inline) {
@@ -1116,7 +1127,7 @@ async function lancerDiscussion(cfg, { args, projet, resume, ligneCommande, r, p
 }
 // ----- ménage -----
 // ----- 🏛 ARCHI : chat unique de l'architecte du workflow, sur le poste, modèle fixe hors routeur (archi.md) -----
-export const modeleArchi = (cfg) => cfg.modeles.archi || cfg.modeles.cerveau || 'claude-opus-5-5';
+export const modeleArchi = (cfg) => cfg.modeles.archi || cfg.modeles.cerveau || 'claude-opus-5-6';
 const estTitreArchi = (t) => /^🏛\uFE0F?\sARCHI\s·\sworkflow/u.test(String(t || ''));
 export function premierMessageArchi(cfg, modele) {
   return ['▣ 🏛 ARCHI — workflow', 'Rôle    : architecte du workflow $dev v' + VERSION + ' : conçoit, outille et vérifie ; n’exécute ni campagne, ni issue, ni livraison',
@@ -1453,7 +1464,7 @@ export async function ouvrirChat(cfg, nom) {
   if (c.statut !== 'en_cours') refuser('CAMPAGNE NON LANCÉE', nom + ' doit être en_cours');
   if (c.chat) refuser('CHAT DÉJÀ OUVERT', c.chat);
   const autonome = cfg.workflow_autonome === true; // v3.1 : un seul chat Opus qui gère toute la campagne
-  const r = autonome ? (() => { const m = cfg.modeles?.campagne || 'claude-opus-5-5'; return { modele: m, catalogue: catalogue(cfg, m) }; })() : router(cfg, { tache: 'pilotage', criticite: 'standard' });
+  const r = autonome ? (() => { const m = cfg.modeles?.campagne || 'claude-opus-5-6'; return { modele: m, catalogue: catalogue(cfg, m) }; })() : router(cfg, { tache: 'pilotage', criticite: 'standard' });
   const effort = autonome ? (cfg.campagne_effort || 'high') : 'medium';
   const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg));
   try {
@@ -1554,7 +1565,7 @@ export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 
       s ||= await connecter(avecMode(cfg));
       const lu = await s.call('thread/read', { threadId: c.chat, includeTurns: false }).catch((e) => ({ erreur: e.message }));
       let etatChat = lu?.thread?.status?.type || lu?.erreur || 'inconnu';
-      if (etatChat === 'notLoaded') { const rep = await s.call('thread/resume', { threadId: c.chat, model: c.chat_modele, approvalPolicy: (cfg.execution || {}).approvalPolicy || 'never', sandbox: (cfg.execution || {}).sandbox || 'workspace-write' }).catch((e) => ({ erreur: e.message })); etatChat = rep?.erreur ? 'reprise impossible : ' + rep.erreur : 'idle'; if (!rep?.erreur) modifierCampagne(cfg, c.id, (cc) => { delete cc.dernier_reveil; }); }
+      if (etatChat === 'notLoaded') { const rep = await s.call('thread/resume', { threadId: c.chat, model: modeleCampagne(cfg,c), approvalPolicy: (cfg.execution || {}).approvalPolicy || 'never', sandbox: (cfg.execution || {}).sandbox || 'workspace-write' }).catch((e) => ({ erreur: e.message })); etatChat = rep?.erreur ? 'reprise impossible : ' + rep.erreur : 'idle'; if (!rep?.erreur) modifierCampagne(cfg, c.id, (cc) => { delete cc.dernier_reveil; }); }
       if (c.recreer_chat && regR[c.chat]?.statut !== 'attente_go' && etatChat === 'idle' && !issues(c).some((i) => ['preflight', 'en_cours', 'revue', 'recette'].includes(i.statut))) { res.push(await recreerChatCampagne(cfg, c, s)); }
       const titreVoulu = regR[c.chat]?.prive ? regR[c.chat].titre : titreCampagne(c).titre;
       if (lu?.thread && lu.thread.name !== titreVoulu) await s.call('thread/name/set', { threadId: c.chat, name: titreVoulu }).catch(() => {});
@@ -1566,12 +1577,12 @@ export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 
       if (etatChat === 'idle' && restant.length && !digestDu) { dr = decisionReprise(cfg, c, { maintenant, intervalleMin }); if (dr.memoriser) modifierCampagne(cfg, c.id, (cc) => { cc.empreinte_repos = dr.empreinte; cc.repos_le = maintenant.toISOString(); }); }
       if (!parChat && etatChat === 'idle' && restant.length) { try { const ca = await cadreursAuto(cfg, lireCampagne(cfg, c.id), { maintenant }); if (ca) res.push(ca); } catch (e) { res.push({ campagne: c.id, action: 'cadreurs', erreur: e.message }); } } // v2.9
       if (parChat) { const attendResponsable = regR[c.chat]?.statut === 'attente_go'; const memB = memoireBasse(cfg); if (etatChat !== 'idle' || !restant.length || attendResponsable || memB !== null || !(digestDu || dr?.relancer)) { res.push({ campagne: c.id, chat: etatChat, action: 'aucune', restant: restant.length, ...(attendResponsable ? { raison: 'attend le responsable (v3.1)' } : memB !== null ? { raison: 'mémoire basse : ' + memB + ' Gio disponibles (v3.6.6)' } : dr ? { raison: dr.raison } : {}) }); continue; }
-        const tA = await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: c.chat_effort || 'high', ...parametresTour(cfg), input: [{ type: 'text', text: 'Reprise automatique de la campagne ' + c.id + ' par le réveil : poursuis ta mission. ' + consigneCampagneAutonome(cfg, c) }] });
+        const tA = await s.call('turn/start', { threadId: c.chat, model: modeleCampagne(cfg,c), effort: c.chat_effort || 'high', ...parametresTour(cfg), input: [{ type: 'text', text: 'Reprise automatique de la campagne ' + c.id + ' par le réveil : poursuis ta mission. ' + consigneCampagneAutonome(cfg, c) }] });
         modifierCampagne(cfg, c.id, (cc) => { cc.dernier_reveil = maintenant.toISOString(); if (digestDu) cc.dernier_digest = jour; cc.empreinte_repos = null; delete cc.repos_le; });
         res.push({ campagne: c.id, action: 'reprise (campagne autonome, v3.1)', tour: tA.turn?.id, restant: restant.length, ...(dr ? { raison: dr.raison } : {}) }); continue; }
       if (etatChat !== 'idle' || (!restant.length && !digestDu) || (!digestDu && !dr?.relancer)) { res.push({ campagne: c.id, chat: etatChat, action: 'aucune', restant: restant.length, ...(dr ? { raison: dr.raison } : {}) }); continue; }
       const texte = cfg.workflow_autonome === true ? ('Reprise de la campagne ' + c.id + '. ' + consigneAutonome(cfg, c)) : digestDu ? 'Digest quotidien : produis le digest des dernières 24 h (node ' + RACINE + '/scripts/pilote.mjs digest ' + c.id + ', 15 lignes maximum, rubrique « À confirmer » comprise), puis reprends la campagne. ' + limitesTexte(cfg) + ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>) (v2.10).' : 'Reprise automatique : node ' + RACINE + '/scripts/pilote.mjs contexte ' + c.id + ', puis admets les issues éligibles et poursuis. Rappel : charges lourdes uniquement via pilote.mjs lourde ' + c.id + ' -- <commande>. Aucun agent concurrent : relance seulement les issues listées dans a_relancer. Les issues de a_relancer sont déjà admises et gardent leur place : vérifie chaque propriétaire et sa fiche, reprends uniquement après arrêt confirmé (sous-agent dev, revue ou recette selon son statut), sans attendre de place libre ; des places toutes occupées n’empêchent que les nouvelles admissions. Une passe qui ne relance rien alors que a_relancer n’est pas vide est une erreur. Les issues de a_recetter reçoivent chacune leur recette propre, puis passent à close. Un choix dans le mandat n\'est pas un motif d\'arrêt : prends l\'option la plus prudente conforme aux règles, note-la avec pilote.mjs decision et continue ; ne termine jamais un tour sur une question tant que du travail reste admissible. ' + limitesTexte(cfg) + ' Une recette qu’atelier ne peut pas faire part au poste Windows : node ' + RACINE + '/scripts/pilote.mjs poste deposer ' + c.id + ' <ID> --fiche <f> (l’issue sort du quota) ; les retours arrivent dans retours_poste. Avant de passer une issue en bloquee (hors action irréversible), cherche une solution ou une décision avec un cadreur : node ' + RACINE + '/scripts/pilote.mjs lancer cadrage deblocage-<ID> --depuis-role AUTO --projet <projet> --nouveau --fiche-stdin (fiche de 15 lignes : blocage, essais, options ; le cadreur conclut par pilote.mjs decision <campagne> <ID> "Conclusion du cadreur : … ; réservé au responsable : oui|non") ; dans les limites du mandat validé, le cadreur propose une décision et, si autorisé, publie une issue corrective (pilote.mjs campagne ajouter) et écrit sa conclusion au journal ; l’issue reste en_attente (pilote.mjs arret … --attend agents --quoi "cadrage de déblocage") et ne passe bloquee --attend responsable que si le cadreur conclut à un motif réservé au responsable, avec sa réponse proposée. v2.9 : --attend responsable est refusé sans cette conclusion (CADREUR REQUIS) ; motif réservé au responsable d’emblée (action irréversible ou root, secret à fournir, hors mandat) : --reserve "<motif>". Ne demande jamais une décision au responsable dans ton texte : seule la ligne d’état lui parle. Une issue qui attend le responsable, le poste ou l’environnement ne compte plus dans tes places : continue d’admettre tant que dev_max et ouvertes_max le permettent. Si la campagne ne bouge plus pendant 2 h, le réveil lance lui-même les cadreurs. v2.11 : une action réservée au responsable que conclut un cadreur (root dans atelier : root-atelier ; CLI du déployeur sur le serveur : serveur-cli ; livraison sous GO ou mandat anticipé : livraison) se demande par pilote.mjs executant demander <campagne> <type> --issue <ID> (…) ; l’exécutant de l’hôte la traite en 5 min, même poste éteint, et inscrit le résultat au journal (pilote.mjs executant etat <campagne>). Ne la mets pas --attend responsable : dépose toujours la demande d’abord (v2.14.1) ; seul un refus « aucun mandat » de l’exécutant justifie --attend responsable. Termine ton tour par la ligne rendue par node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' (champ ligne), seule en dernière ligne.';
-      const t = await s.call('turn/start', { threadId: c.chat, model: c.chat_modele, effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte + (digestDu ? '' : ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), avec les décisions manquantes puis au plus cinq lignes de bilan au-dessus.') }] });
+      const t = await s.call('turn/start', { threadId: c.chat, model: modeleCampagne(cfg,c), effort: 'medium', ...parametresTour(cfg), input: [{ type: 'text', text: texte + (digestDu ? '' : ' Termine ton tour par la sortie de node ' + RACINE + '/scripts/pilote.mjs ligne-etat ' + c.id + ' --texte, recopiée à l’identique en texte normal (ni bloc de code, ni balise <pre>), avec les décisions manquantes puis au plus cinq lignes de bilan au-dessus.') }] });
       modifierCampagne(cfg, c.id, (cc) => { cc.dernier_reveil = maintenant.toISOString(); if (digestDu) cc.dernier_digest = jour; cc.empreinte_repos = null; delete cc.repos_le; });
       res.push({ campagne: c.id, action: digestDu ? 'digest' : 'reprise', tour: t.turn?.id, restant: restant.length, ...(dr ? { raison: dr.raison } : {}) });
     }

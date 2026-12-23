@@ -10,7 +10,7 @@ function scenario(profil = true) {
   const etat = fs.mkdtempSync(path.join(os.tmpdir(), 'cadre-'));
   const config = path.join(etat, 'poste.local.json');
   fs.writeFileSync(config, JSON.stringify({ etat, hote: 'atelier', appServerFactice: 'journal',
-    modeles: { cerveau: 'claude-opus-5-5', controle: ['claude-sonnet-5-5', 'gpt-6.2-sol'], ouvrier: ['claude-haiku-5-5', 'gpt-6-luna'], lecteur: { fallback: 'gpt-6.1-terra' } } }));
+    modeles: { cerveau: 'claude-opus-5-6', controle: ['claude-sonnet-5-6', 'gpt-6.2-sol'], ouvrier: ['claude-haiku-5-5', 'gpt-6-luna'], lecteur: { fallback: 'gpt-6.1-terra' } } }));
   if (profil) fs.writeFileSync(path.join(etat, 'ORGANISATION.md'), '# Profil\r\ncadreur_neuf_par_defaut: true\r\n');
   const cfg = lireConfig(config);
   const lancer = options => lancerCommande(cfg, { commande: 'cadrage', projet: 'demo', args: ['export catalogue'], depuisRole: 'ARCHI', ...options });

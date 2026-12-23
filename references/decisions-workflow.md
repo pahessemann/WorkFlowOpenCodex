@@ -59,3 +59,5 @@ Les deux hôtes peuvent être décalés. Pour les nouvelles liaisons, vérifier 
 4.9.1 · Les actions à prendre apparaissent en tête du point. Les états anciens sont à reconfirmer. Le rapport sépare les blocages actifs des dépendances en attente.
 
 4.9.2 · Le point utilise les sections Campagnes, Développement et Cadrage. `$dev point --tout` élargit la vue aux dossiers hors suivi. Une exécution hors section reste signalée.
+
+4.9.3 · Les exemples et la reprise de fil passent à Opus 5.6, Sonnet 5.6 et Astra 6.3. Les références historiques et le fournisseur sont conservés.

@@ -7,12 +7,12 @@ import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import * as P from './pilote.mjs';
 
-const OPUS = 'claude-opus-5-5', SONNET = 'claude-sonnet-5-5', HAIKU = 'claude-haiku-5-5', FABLE51 = 'claude-fable-5-1', FABLE52 = 'claude-fable-5-2';
+const OPUS = 'claude-opus-5-6', SONNET = 'claude-sonnet-5-6', HAIKU = 'claude-haiku-5-5', FABLE51 = 'claude-fable-5-1', FABLE52 = 'claude-fable-5-2';
 export function configTest(extra = {}) {
   const etat = fs.mkdtempSync(path.join(os.tmpdir(), 'pilote-'));
   return { hote: 'local', deploiement_serveurs: true, etat, opencodex_dir: path.join(etat, 'ocx'), admission: { dev_max: 4, lourdes_max: 1, pression_cpu_fichier: path.join(etat, 'pression-cpu-absente') }, // tests indépendants de la charge réelle de l'hôte
     modeles: { cerveau: OPUS, dev: [OPUS, SONNET], controle: [SONNET, 'gpt-6.2-sol'], ouvrier: [HAIKU, 'gpt-6-luna'],
-      lecteur: { jusqu_a_100k: HAIKU, au_dela: SONNET, fallback: 'gpt-6.1-terra' }, second_regard: 'gpt-6.2-astra', recours: FABLE51, oeil: FABLE51,
+      lecteur: { jusqu_a_100k: HAIKU, au_dela: SONNET, fallback: 'gpt-6.1-terra' }, second_regard: 'gpt-6.3-astra', recours: FABLE51, oeil: FABLE51,
       reserve_paul: [FABLE52], sous_agents: [HAIKU, OPUS, FABLE51, 'gpt-6-luna'], fable_autorise: false },
     contexte: { resume_large_max_tokens: 8000, log_brut_max_tokens: 2000 }, ...extra };
 }
@@ -71,7 +71,7 @@ test('gardes de volume et refus fournisseur', () => {
 test('escalade et circuit-breaker', () => {
   const c = configTest();
   assert.equal(P.escalade(c, { criticite: 'leger', essai: 2 }).modele, SONNET);
-  assert.equal(P.escalade(c, { criticite: 'standard', essai: 3, nature: 'bug' }).modele, 'gpt-6.2-astra');
+  assert.equal(P.escalade(c, { criticite: 'standard', essai: 3, nature: 'bug' }).modele, 'gpt-6.3-astra');
   assert.equal(code(() => P.escalade(c, { criticite: 'standard', essai: 4 })), 'CIRCUIT-BREAKER');
   P.composer(c, { nom: 'essai-cb', projet: 'p', ids: ['DEV-1'] });
   P.essai(c, 'essai-cb', 'DEV-1', 'echec'); P.essai(c, 'essai-cb', 'DEV-1', 'echec');
@@ -445,7 +445,7 @@ test('fiche : mention de modèle ignorée et signalée, Fable 5.2 réservé au r
 
 test('chats de travail : créés par pilote.mjs en accès de l’hôte ; accès restreint relancé sans élévation', async () => {
   const c = configTest({ hote: 'atelier', execution: { sandbox: 'danger-full-access', approvalPolicy: 'never' } }); c.appServerFactice = path.join(c.etat, 'as.jsonl');
-  const r = await P.ouvrirChatTravail(c, { role: 'DEV', projet: 'p', objet: '#1 x', modele: 'claude-opus-5-5', consigne: 'Traiter DEV-1.' });
+  const r = await P.ouvrirChatTravail(c, { role: 'DEV', projet: 'p', objet: '#1 x', modele: 'claude-opus-5-6', consigne: 'Traiter DEV-1.' });
   const appels = () => fs.readFileSync(c.appServerFactice, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
   const tour = appels().find((x) => x.method === 'turn/start');
   assert.deepEqual(tour.params.sandboxPolicy, { type: 'dangerFullAccess' }); assert.equal(tour.params.approvalPolicy, 'never');
@@ -518,7 +518,7 @@ test('ligne d’état : 5 états lus, ligne absente ou incomplète refusée (v2.
 });
 
 test('v2.13 : sous-agents Sonnet, Sol et Astra ; nom de catalogue ; relais OpenAI quand Anthropic refuse', () => {
-  const c = configTest(); const SOL = 'gpt-6.2-sol', ASTRA = 'gpt-6.2-astra';
+  const c = configTest(); const SOL = 'gpt-6.2-sol', ASTRA = 'gpt-6.3-astra';
   c.modeles = { ...c.modeles, sous_agents: [HAIKU, SONNET, OPUS, SOL, ASTRA], catalogue: { [SONNET]: 'anthropic/' + SONNET, [OPUS]: 'anthropic/' + OPUS, [HAIKU]: 'anthropic/' + HAIKU }, fable_autorise: true };
   const d = P.router(c, { tache: 'dev', criticite: 'standard', sousAgent: true });
   assert.equal(d.modele, SONNET); assert.equal(d.catalogue, 'anthropic/' + SONNET);
@@ -1088,7 +1088,7 @@ test('2.7 : après scission, une commande sur l’ancienne campagne est redirig�
 });
 test('2.7 : voie de recette : issues en recette hors des places, triées par issues retenues, ligne d’état propre', () => {
   const at = campagneScission();
-  P.modifierCampagne(at, 'cmp', (c) => { c.voie_recette = { chat: 'C-TEST', modele: 'anthropic/claude-sonnet-5-5' }; });
+  P.modifierCampagne(at, 'cmp', (c) => { c.voie_recette = { chat: 'C-TEST', modele: 'anthropic/claude-sonnet-5-6' }; });
   const k = P.contexte(at, 'cmp');
   assert.equal(k.a_relancer.includes('FR-2'), false, 'FR-2 appartient à la voie'); assert.deepEqual(k.a_recetter, []); assert.equal(k.voie_recette, 'C-TEST');
   assert.match(k.consigne, /Voie de recette dédiée/); assert.equal(k.a_relancer[0], 'API-1', 'API-1 débloque le plus d’issues');
@@ -1347,7 +1347,7 @@ test('2.11.1 : clôture refusée quand la tête du worktree n’est ni poussée 
 });
 
 test('2.17 : modes de fournisseur, cadreurs sur Fable 5.1, mode auto, chats existants en mode gpt, relevé et garde de boucle', async () => {
-  const c = configTest(); c.modeles.sous_agents = [HAIKU, SONNET, OPUS, 'gpt-6.2-sol', 'gpt-6.2-astra']; const ocx = c.opencodex_dir; fs.mkdirSync(ocx, { recursive: true });
+  const c = configTest(); c.modeles.sous_agents = [HAIKU, SONNET, OPUS, 'gpt-6.2-sol', 'gpt-6.3-astra']; const ocx = c.opencodex_dir; fs.mkdirSync(ocx, { recursive: true });
   const quotas = (pct, fable, codex) => { const now = Date.now(); fs.writeFileSync(path.join(ocx, 'provider-account-quota-cache.json'), JSON.stringify({ rows: { 'anthropic\u0000aaaaaa11': { weeklyPercent: pct, weeklyResetAt: now + 86400000, updatedAt: now, displayWindows: fable === null ? [] : [{ label: 'Fable', scope: 'model', percent: fable, resetAt: now + 86400000 }] } } })); fs.writeFileSync(path.join(ocx, 'codex-quota-cache.json'), JSON.stringify({ quotas: { __main__: { weeklyPercent: codex, weeklyResetAt: Math.round(now / 1000) + 86400 } } })); };
   const m = (tache, criticite, o = {}) => P.router(c, { tache, criticite, ...o }).modele;
   quotas(40, 3, 20);
@@ -1355,14 +1355,14 @@ test('2.17 : modes de fournisseur, cadreurs sur Fable 5.1, mode auto, chats exis
   assert.equal(m('dev', 'standard'), SONNET); assert.equal(m('revue', 'standard'), SONNET); assert.equal(m('pilotage', 'standard'), HAIKU);
   quotas(40, 85, 20); assert.equal(m('cadrage', 'sensible'), OPUS, 'fenêtre Fable au-delà de 80 % : retour à Opus');
   P.choisirFournisseur(c, 'mixte');
-  assert.equal(m('revue', 'standard'), 'gpt-6.2-sol'); assert.equal(m('tests', 'sensible'), 'gpt-6.2-astra'); assert.equal(m('dev', 'standard'), SONNET); assert.equal(m('pilotage', 'standard'), HAIKU); assert.equal(m('automatisation', 'leger'), 'gpt-6-luna');
+  assert.equal(m('revue', 'standard'), 'gpt-6.2-sol'); assert.equal(m('tests', 'sensible'), 'gpt-6.3-astra'); assert.equal(m('dev', 'standard'), SONNET); assert.equal(m('pilotage', 'standard'), HAIKU); assert.equal(m('automatisation', 'leger'), 'gpt-6-luna');
   const g = P.choisirFournisseur(c, 'gpt'); assert.equal(g.effectif, 'gpt'); assert.equal(g.roster.action, 'non appliqué');
-  assert.equal(m('pilotage', 'standard'), 'gpt-6.1-terra'); assert.equal(m('dev', 'standard'), 'gpt-6.2-sol'); assert.equal(m('dev', 'sensible'), 'gpt-6.2-astra'); assert.equal(m('cadrage', 'standard'), 'gpt-6.2-astra'); assert.equal(m('automatisation', 'leger'), 'gpt-6-luna');
+  assert.equal(m('pilotage', 'standard'), 'gpt-6.1-terra'); assert.equal(m('dev', 'standard'), 'gpt-6.2-sol'); assert.equal(m('dev', 'sensible'), 'gpt-6.3-astra'); assert.equal(m('cadrage', 'standard'), 'gpt-6.3-astra'); assert.equal(m('automatisation', 'leger'), 'gpt-6-luna');
   assert.equal(m('dev', 'standard', { sousAgent: true }), 'gpt-6.2-sol'); assert.equal(m('dev', 'standard', { entree: 300000 }), SONNET, 'au-delà de 272 k, retour chez Anthropic');
-  assert.equal(P.escalade(c, { criticite: 'standard', essai: 2 }).modele, 'gpt-6.2-astra');
+  assert.equal(P.escalade(c, { criticite: 'standard', essai: 2 }).modele, 'gpt-6.3-astra');
   assert.equal(P.modeleEffectif(c, 'anthropic/claude-haiku-5-5'), 'gpt-6.1-terra', 'orchestrateur existant relancé sur Terra'); assert.equal(P.modeleEffectif(c, 'gpt-6-luna'), 'gpt-6-luna');
   c.appServerFactice = path.join(c.etat, 'app.jsonl'); const { connecter } = await import('./appserver.mjs'); const s = await connecter(Object.defineProperty(c, 'transformerModele', { value: (x) => P.modeleEffectif(c, x), configurable: true }));
-  await s.call('turn/start', { threadId: 't', model: 'anthropic/claude-opus-5-5' }); assert.equal(JSON.parse(fs.readFileSync(c.appServerFactice, 'utf8').trim().split('\n').pop()).params.model, 'gpt-6.2-astra');
+  await s.call('turn/start', { threadId: 't', model: 'anthropic/claude-opus-5-6' }); assert.equal(JSON.parse(fs.readFileSync(c.appServerFactice, 'utf8').trim().split('\n').pop()).params.model, 'gpt-6.3-astra');
   P.choisirFournisseur(c, 'claude'); assert.equal(P.modeleEffectif(c, 'anthropic/claude-haiku-5-5'), 'anthropic/claude-haiku-5-5'); assert.equal(m('pilotage', 'standard'), HAIKU);
   P.choisirFournisseur(c, 'auto'); quotas(60, 3, 20); assert.equal(P.modeFournisseur(c).effectif, 'claude'); quotas(88, 3, 20); assert.equal(P.modeFournisseur(c).effectif, 'mixte'); quotas(97, 3, 20); assert.equal(P.modeFournisseur(c).effectif, 'gpt'); quotas(97, 3, 96); assert.equal(P.modeFournisseur(c).effectif, 'mixte', 'Codex épuisé aussi : mixte');
   assert.equal(code(() => P.choisirFournisseur(c, 'openai')), 'MODE INCONNU');
@@ -1604,7 +1604,7 @@ test('3.1 : une campagne autonome est un seul chat Opus qui gère tout ; le rév
   fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
   fs.writeFileSync(path.join(c.etat, 'campagnes', 'auto.json'), JSON.stringify({ id: 'auto', projet: 'p', mode: 'auto', statut: 'en_cours', contrat: '/x/contrat.md', items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'en_attente', blocked_by: [] }] }));
   const o = await P.ouvrirChat(c, 'auto');
-  assert.equal(o.modele, 'claude-opus-5-5'); assert.equal(o.effort, 'high'); assert.equal(o.autonome, true); assert.equal(P.lireCampagne(c, 'auto').chat_autonome, true);
+  assert.equal(o.modele, 'claude-opus-5-6'); assert.equal(o.effort, 'high'); assert.equal(o.autonome, true); assert.equal(P.lireCampagne(c, 'auto').chat_autonome, true);
   const tours = () => fs.readFileSync(c.appServerFactice, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l)).filter((x) => x.method === 'turn/start');
   const t1 = tours().at(-1); assert.equal(t1.params.effort, 'high');
   for (const attendu of [/un seul chat qui gère toute la campagne/, /une seule issue/, /mandat/, /deployer livrer <application> <environnement> --sha <SHA40>/, /production est toujours refusée par le pilote/, /ORGANISATION\.md/, /Linear/, /contrat \/x\/contrat\.md/]) assert.match(t1.params.input[0].text, attendu);
@@ -1736,7 +1736,7 @@ test('clear recrée une campagne en attente, transmet la fiche puis archive apr�
   const c = configTest({ hote: 'atelier', projets: {} }); c.appServerFactice = path.join(c.etat, 'clear-app.jsonl');
   fs.mkdirSync(path.join(c.etat, 'campagnes'), { recursive: true });
   fs.writeFileSync(path.join(c.etat, 'campagnes', 'lot.json'), JSON.stringify({ id: 'lot', projet: 'p', mode: 'auto', statut: 'en_cours', chat: 'auto1', chat_autonome: true, items: [{ type: 'issue_standalone', linear_id: 'DEV-1', statut: 'en_cours' }] }));
-  P.inscrireChat(c, { chat_id: 'auto1', role: 'AUTO', projet: 'p', objet: 'lot', titre: '🟢 AUTO · p · lot', dossier: '01 Campagnes', modele: 'anthropic/claude-opus-5-5', hote: 'atelier', campagne: 'lot', lien: { type: 'campagne', id: 'lot' } });
+  P.inscrireChat(c, { chat_id: 'auto1', role: 'AUTO', projet: 'p', objet: 'lot', titre: '🟢 AUTO · p · lot', dossier: '01 Campagnes', modele: 'anthropic/claude-opus-5-6', hote: 'atelier', campagne: 'lot', lien: { type: 'campagne', id: 'lot' } });
   await assert.rejects(P.clearCreerAtelier(c, 'auto1', ''), (e) => e.titre === 'REPRISE INCOMPLÈTE');
   assert.equal(P.lireCampagne(c, 'lot').chat, 'auto1'); assert.equal(fs.existsSync(c.appServerFactice), false, 'fiche absente : aucun chat créé');
   const x = await P.clearCreerAtelier(c, 'auto1', 'Décision : poursuivre DEV-1 depuis son état actuel.');
@@ -1830,5 +1830,39 @@ test('4.4 : les canaux, la campagne et le cadrage délégué reçoivent la règl
   for (const message of [relais.consigne, P.premierMessageAccueil(cfg, 'modele'),
       P.premierMessageAide(cfg, 'modele'), P.consigneAutonome(cfg, { id: 'demo' })]) {
     assert.match(message, /À chaque relance.*numéros stables.*toutes les options.*GO distinct/);
+  }
+});
+
+test('4.9.3 · anciennes reprises, fournisseurs et modèles non remplacés', () => {
+  const c = configTest();
+  P.choisirFournisseur(c, 'claude');
+  for (const [ancien, actuel] of [
+    ['claude-opus-5-5', OPUS], ['anthropic/claude-sonnet-5-5', 'anthropic/' + SONNET],
+    ['anthropic2/claude-opus-5-5', 'anthropic2/' + OPUS], ['gpt-6.2-astra', 'gpt-6.3-astra'],
+    [HAIKU, HAIKU], ['gpt-6.2-sol', 'gpt-6.2-sol'], [FABLE52, FABLE52],
+    ['autre/claude-opus-5-5', 'autre/claude-opus-5-5'], ['claude-sonnet-5-5-test', 'claude-sonnet-5-5-test']
+  ]) {
+    assert.equal(P.modeleEffectif(c, ancien), actuel);
+    assert.equal(P.modeleEffectif(c, actuel), actuel);
+  }
+  const fil = Object.freeze({ chat_modele: 'gpt-6.2-astra', chat_modele_avant_ocx: 'anthropic/claude-opus-5-5' });
+  assert.equal(P.modeleCampagne(c, fil), 'anthropic/' + OPUS);
+  assert.equal(P.modeleCampagne(c, { chat_modele: fil.chat_modele }), 'gpt-6.3-astra');
+  assert.equal(P.nomCourt(fil.chat_modele), 'Astra 6.2');
+  assert.equal(P.nomCourt('anthropic2/' + SONNET), 'Sonnet 5.6');
+  P.choisirFournisseur(c, 'gpt');
+  assert.equal(P.modeleEffectif(c, fil.chat_modele_avant_ocx), 'gpt-6.3-astra');
+  assert.equal(P.modeleEffectif(c, 'anthropic2/claude-sonnet-5-5'), 'gpt-6.2-sol');
+});
+
+test('4.9.3 · catalogue de délégation et alias', () => {
+  const c = configTest();
+  c.modeles.catalogue = { [OPUS]: 'anthropic/' + OPUS, [SONNET]: 'anthropic/' + SONNET };
+  c.modeles.sous_agents = [HAIKU, SONNET, OPUS, 'gpt-6.2-sol', 'gpt-6.3-astra'];
+  assert.equal(P.catalogue(c, 'claude-opus-5-5'), 'anthropic/' + OPUS);
+  assert.deepEqual(P.mentionsModele(c, 'Opus, Sonnet, Astra').map(x => x.modele), [OPUS, SONNET, 'gpt-6.3-astra']);
+  for (const [criticite, modele] of [['standard', SONNET], ['sensible', OPUS]]) {
+    const r = P.router(c, { tache: 'dev', criticite, sousAgent: true });
+    assert.equal(r.catalogue, 'anthropic/' + modele);
   }
 });

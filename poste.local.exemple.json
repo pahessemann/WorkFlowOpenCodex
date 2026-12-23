@@ -19,13 +19,13 @@
     }
   },
   "modeles": {
-    "cerveau": "claude-opus-5-5",
+    "cerveau": "claude-opus-5-6",
     "dev": [
-      "claude-opus-5-5",
-      "claude-sonnet-5-5"
+      "claude-opus-5-6",
+      "claude-sonnet-5-6"
     ],
     "controle": [
-      "claude-sonnet-5-5",
+      "claude-sonnet-5-6",
       "gpt-6.2-sol"
     ],
     "ouvrier": [
@@ -34,28 +34,28 @@
     ],
     "lecteur": {
       "jusqu_a_100k": "claude-haiku-5-5",
-      "au_dela": "claude-sonnet-5-5",
+      "au_dela": "claude-sonnet-5-6",
       "fallback": "gpt-6.1-terra"
     },
-    "second_regard": "gpt-6.2-astra",
+    "second_regard": "gpt-6.3-astra",
     "recours": "claude-fable-5-1",
     "oeil": "claude-fable-5-1",
     "sous_agents": [
       "claude-haiku-5-5",
-      "claude-opus-5-5",
+      "claude-opus-5-6",
       "claude-fable-5-1",
       "gpt-6-luna"
     ],
     "fable_autorise": false,
     "catalogue": {
-      "claude-opus-5-5": "anthropic/claude-opus-5-5",
-      "claude-sonnet-5-5": "anthropic/claude-sonnet-5-5",
+      "claude-opus-5-6": "anthropic/claude-opus-5-6",
+      "claude-sonnet-5-6": "anthropic/claude-sonnet-5-6",
       "claude-haiku-5-5": "anthropic/claude-haiku-5-5",
       "claude-fable-5-1": "anthropic/claude-fable-5-1",
       "claude-fable-5-2": "anthropic/claude-fable-5-2"
     },
     "aide": "gpt-6-luna",
-    "archi": "claude-opus-5-5"
+    "archi": "claude-opus-5-6"
   },
   "contexte": {
     "resume_large_max_tokens": 8000,

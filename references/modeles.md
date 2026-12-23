@@ -9,3 +9,8 @@ Le pilote choisit à partir de la tâche, de sa criticité (`leger`, `standard`,
 - Pour un contexte volumineux, faire lire les éléments nécessaires et transmettre un résumé borné. Conserver les références des preuves afin que le relecteur puisse vérifier le diff exact. La revue indépendante démarre dans un contexte neuf.
 - Les modes `fournisseur claude|mixte|gpt|auto` et le suivi `abonnement` nécessitent des fournisseurs, modèles et données de quota compatibles. Le basculement de compte suppose une configuration multi-compte autorisée.
 - En cas d’indisponibilité, suivre le repli rendu par le routeur. Après un échec, `essai` et `escalade` conservent la trace et évitent de répéter une tentative identique. Déclarer les modèles réservés dans `modeles.reserves`. Le pilote les écarte de l’attribution automatique.
+
+
+## Reprise des modèles
+
+Les exemples et la reprise de fil passent à Opus 5.6, Sonnet 5.6 et Astra 6.3. Les références historiques et le fournisseur sont conservés.
