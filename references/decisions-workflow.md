@@ -46,3 +46,6 @@ Pour éviter les pertes de contexte, CADRE conserve la vue du projet et présent
 ## 17 décembre 2026 · 4.6.0 · Réserves de recette
 
 Les deux hôtes peuvent être décalés. Pour les nouvelles liaisons, vérifier la fraîcheur par défi signé à usage unique et refuser le mélange de protocoles. Éprouver le quorum hors des disques partagés, contrôler la copie distante après dépôt et vérifier l’origine exacte de l’interface. Voir `transport-ateliers.mjs`, `continuite-rpc.mjs`, `secours460.mjs`, `tableau.mjs`, `migration460.mjs` et les essais T03, T10–12, T21, T25–30, T36 et T43–45. Le GO couvre la recette sur copies. L’activation reste distincte.
+
+
+4.7.0 · Un poste pilote une organisation. ARCHI valide ses règles et les ateliers en reçoivent une copie en lecture seule. La commande `$dev organisation` permet de repérer une divergence et de consulter la dernière révision.

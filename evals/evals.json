@@ -1,5 +1,5 @@
 {
-  "version": "4.6.0",
+  "version": "4.7.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -17,6 +17,9 @@
     "integration": {"argv":["coordination","essai","integrer","--json-stdin"],"entree":{"chat":"c1","id":"r1","detail":"Deux lignes confirmées"}}
   },
   "cas": [
+    {"id":"v47-etat","commande":"Organisation unique","avant":[],"argv":["organisation"],"attendu":{"code":0,"contient":"non configurée","exclut":"signature.pem"}},
+    {"id":"v47-lecture","commande":"Organisation unique","avant":[],"argv":["organisation","publier"],"attendu":{"code":2,"contient":"LECTURE SEULE","exclut":"signature.pem"}},
+    {"id":"v47-restauration","commande":"Organisation unique","avant":[],"argv":["organisation","restaurer"],"attendu":{"code":2,"contient":"LECTURE SEULE","exclut":"signature.pem"}},
     {"id": "v46-r2-replique", "commande": "Hors mandat · replique", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-repliquer", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
     {"id": "v46-r2-verification", "commande": "Hors mandat · verification", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-verifier", "demo", "0000000000000000000000000000000000000000000000000000000000000000"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}},
     {"id": "v46-r2-reception", "commande": "Hors mandat · reception", "config": {"hote": "atelier", "profil_id": "groupe"}, "avant": [], "argv": ["secours-recevoir", "--json-stdin"], "attendu": {"code": 2, "contient": "ACTION REFUSÉE", "exclut": "temoin-confidentiel"}, "entree": {"autre": "temoin-confidentiel"}},

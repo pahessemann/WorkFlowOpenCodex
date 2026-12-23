@@ -13,6 +13,7 @@ import { spawnSync, spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 
+import { statut as statutAutorite, installationActive } from './autorite.mjs';
 export const RACINE = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
 export const ETATS_ISSUE = ['en_attente', 'preflight', 'en_cours', 'revue', 'recette', 'fusionnee', 'close', 'bloquee', 'en_pause'];
 export const ETATS_CAMPAGNE = ['brouillon', 'en_cours', 'en_pause', 'close'];
@@ -20,7 +21,7 @@ export const CRITICITES = ['leger', 'standard', 'sensible'];
 export const MAX_ESSAIS = 3;
 import {lireConfigProfil,commandeProfils,rattacherFil,cheminProfil} from './profils.mjs';
 import {commandes460,commande460,brancher,evenement} from './integration460.mjs';
-export const VERSION = '4.6.0';
+export const VERSION = '4.7.0';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -3011,6 +3012,7 @@ function executerBrut(argv, cfg = null) {
   if(cmd==='lancer'&&(['profils','profil','perso'].includes(a[0])||commandes460.has(a[0])))return executerBrut(argv.slice(1),cfg);
   const entree460=()=>o['json-stdin']?JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,'')):{};
   const nettoye=argv.filter(x=>x!=='--json-stdin');
+  if(cmd==='version')return {version:VERSION};
   if(cmd==='fil-destination'){
     if(argv.length!==2||argv[1]!=='--json-stdin'||!routageActif())throw Error('Destination refusée');
     const intention=entree460();
@@ -3038,6 +3040,13 @@ function executerBrut(argv, cfg = null) {
   }
   if (COMMANDES_LANCEUR_SEUL.includes(cmd) && !(cmd === 'projet' && !o['depuis-modele'] && !o['depuis-role'] && !o['fiche-stdin'])) return executerBrut(['lancer', ...argv], cfg); // ces commandes n’existent que par le lanceur : « lancer » est sous-entendu
   switch (cmd) {
+    case 'organisation': {
+      if (a.length || Object.keys(o).some(k=>k!=='_')) refuser('LECTURE SEULE','organisation');
+      if (C().profil_type==='personnel' || process.env.PILOTE_PERSO) refuser('ACCÈS REFUSÉ','organisation');
+      if (!installationActive(RACINE) || path.resolve(C().etat)!==path.resolve(RACINE,'../../../.pilote'))
+        return {etat:'non configurée'};
+      return statutAutorite();
+    }
     case 'etat': if (a[0] === 'chats') return chatsEtat(C(), { chats: o['chats-stdin'] ? JSON.parse(fs.readFileSync(0, 'utf8') || '[]') : o['chats-fichier'] ? lireJson(o['chats-fichier'], []) : [], local: !!o.local }); return etat(C(), a[0]);
     case 'modele': { const r = router(C(), { tache: a[0], criticite: a[1], volumetrie: a[2] || 'compact', sousAgent: !!o['sous-agent'], entree: Number(o.entree || 0), trivial: !!o.trivial }); const camp = o.campagne && o.campagne !== true ? o.campagne : a[3]; if (o['sous-agent'] && camp && o.issue && o.issue !== true) r.garde_boucle = gardeBoucle(C(), camp, o.issue, a[0]); return r; } // v2.17 : garde de boucle
     case 'fournisseur': return choisirFournisseur(C(), a[0]);

@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { absolu, contient, exiger, lireJson, lireTexte, modifierIndex, objet, proteger, RefusProfil, verifierChemin } from './profils-fichiers.mjs';
 
+import { installationActive, politiqueActive } from './autorite.mjs';
 const contextes = new WeakMap();
 const visibilites = ['confidentielle', 'synthetique', 'detaillee'];
 const slug = v => typeof v === 'string' && /^[a-z0-9][a-z0-9_-]{0,62}$/.test(v) && !Object.hasOwn(Object.prototype, v);
@@ -38,6 +39,10 @@ function routage(base) {
   exiger(manifeste.version === 1 && slug(hote) && objet(environnements) && liste(gestionnaires));
   exiger(index.version === 1 && Number.isSafeInteger(index.revision) && index.revision >= 0);
   exiger(objet(index.profils) && objet(index.fils));
+  // Un environnement personnel ne consomme jamais la place de l'organisation.
+  const pros = Object.values(environnements).filter(e=>e?.type==='professionnel');
+  exiger(pros.length <= 1, 'Une seule organisation professionnelle par installation.');
+  exiger(!installationActive(base) || !pros.length, 'Organisation déjà rattachée au poste.');
   const racines = [];
   const comptes = new Set();
   for (const [id, env] of Object.entries(environnements)) {
@@ -199,7 +204,7 @@ function amorcer(fichier, options, avecPolitique = false) {
   exiger(objet(cfg) && !cfg.profils_actifs && cfg.profil_type !== 'personnel', indisponible);
   const politique = path.join(base, 'ORGANISATION.md');
   cfg.cadreur_neuf_par_defaut = fs.existsSync(politique) &&
-    preference(fs.readFileSync(politique, 'utf8').replace(/^\uFEFF/, ''));
+    preference((installationActive(base) ? politiqueActive(base) : fs.readFileSync(politique, 'utf8')).replace(/^\uFEFF/, ''));
   return cfg;
 }
 

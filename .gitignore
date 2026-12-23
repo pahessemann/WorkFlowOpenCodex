@@ -1,6 +1,8 @@
 poste.local.json
 node_modules/
 /ORGANISATION.md
+/.autorite-470
+/.revision-*.tmp
 
 /profils.local.json*
 /profils.index.json*

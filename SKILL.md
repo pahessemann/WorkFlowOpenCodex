@@ -3,9 +3,11 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.6.0
+# Orchestrateur de développement · 4.7.0
 
 ## À l’ouverture et à la reprise
+
+Un seul profil professionnel par installation. Seul ARCHI du poste modifie le workflow et ses règles. Pour `$dev organisation`, consulter [le contrôle des copies](references/autorite.md).
 
 ### Sélection préalable du contexte
 

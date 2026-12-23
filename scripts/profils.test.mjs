@@ -486,3 +486,11 @@ test('T02 le pilote candidat retrouve le même fil dans un second processus isol
   assert.equal(refus.status, 2);
   assert.doesNotMatch(refus.stdout + refus.stderr, /Autre contenu|Sujet confidentiel/);
 });
+
+test('V47 une seconde organisation même désactivée bloque le routage et la modification',t=>{
+  const b=banc(t);
+  b.manifeste.environnements.seconde={...b.manifeste.environnements.ocre,compte:'uid:65439',racine:path.join(b.base,'seconde'),autorise:false};
+  b.enregistrer();
+  assert.throws(()=>b.lire({gestion:true}),/seule organisation/);
+  assert.throws(()=>b.gerer(['creer','seconde']),/seule organisation/);
+});

@@ -57,11 +57,14 @@ try {
     .some(cle => process.env[cle] !== undefined) || routagePresent(base) || routagePresent(racine);
   const profils = gere ? await import('./profils.mjs') : null;
   const politique = path.join(racine, 'ORGANISATION.md');
+  const ancre = lstatSync(path.join(racine, '.autorite-470'), {throwIfNoEntry:false}) ||
+    (lstatSync(path.join(racine,'scripts','autorite.mjs'),{throwIfNoEntry:false}) && (await import('./autorite.mjs')).installationActive(racine));
+  if (ancre && commande === 'installer') throw Error('Politique administrée par ARCHI');
   if (commande === 'installer') {
     const cible = gere ? profils.installationProfil(fichier, options, source) : { politique, source };
     console.log(installer(cible.source, cible.politique));
   } else {
-    const organisation = gere ? profils.lirePolitiqueProfil(fichier, options) : lire(politique, 'ORGANISATION.md');
+    const organisation = gere ? profils.lirePolitiqueProfil(fichier, options) : ancre ? (await import('./autorite.mjs')).politiqueActive(path.resolve(racine)) : lire(politique, 'ORGANISATION.md');
     const workflow = lire(socle, 'WORKFLOW.md');
     process.stdout.write('WORKFLOW.md\n' + workflow + '\nORGANISATION.md\n' + organisation + '\n');
   }

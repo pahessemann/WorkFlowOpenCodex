@@ -1,5 +1,7 @@
 # Sélection du profil et ouverture d’un fil
 
+Un poste pilote une organisation. ARCHI valide ses règles et les ateliers en reçoivent une copie en lecture seule. La commande `$dev organisation` permet de repérer une divergence et de consulter la dernière révision. [Guide](autorite.md)
+
 Le pilote résout le profil **avant toute lecture de la configuration de travail ou de sa politique**. Le chat libre reste hors du pilote. Un titre, une ressemblance de sujet et un chemin transmis par le chat ne prouvent aucun rattachement.
 
 ## Depuis l’accueil

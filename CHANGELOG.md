@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.7.0 — Organisation unique et diffusion signée
+
+Un poste pilote une organisation. ARCHI valide ses règles et les ateliers en reçoivent une copie en lecture seule. La commande `$dev organisation` permet de repérer une divergence et de consulter la dernière révision. [Guide](references/autorite.md)
+
 ## 4.6.0 — Profils, ateliers et décisions dans ACCUEIL — 17/12/2026
 
 - Chaque fil reste lié à son profil. `$dev perso` ouvre un espace personnel isolé avec un cadrage adapté à la demande.
