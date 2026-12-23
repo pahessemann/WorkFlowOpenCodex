@@ -45,7 +45,7 @@ function banc(t, local = 'bleu') {
       projets: { ['projet-' + id]: { chemin, externe: temoin } },
       ssh: { atelier: temoin }, cache: temoin
     };
-    fs.writeFileSync(path.join(racine, 'ORGANISATION.md'), id === 'bleu' ? 'Règles bleues' :
+    fs.writeFileSync(path.join(racine, id === 'bleu' ? 'CONSIGNES.md':'ORGANISATION.md'), id === 'bleu' ? 'Règles bleues' :
       temoin + '\ncadreur_neuf_par_defaut: true\n');
   }
   function enregistrer() {
@@ -99,7 +99,7 @@ test('T02 démarrage, délégation, rattachement, reprise et réveil sans tentat
   for (const o of [{ parent: 'bleu' }, { chat: 'fil-1' }, { profil: 'bleu', chat: 'fil-1', projet: 'projet-bleu' }]) {
     assert.deepEqual(lire(o), cfg);
   }
-  assert.ok(acces.includes(path.join(racines.bleu, 'ORGANISATION.md')));
+  assert.ok(!acces.some(p => /(?:ORGANISATION|WORKFLOW)\.md$/i.test(p)));
   assert.ok(!acces.some(p => p.startsWith(racines.ocre) || p === fichier || p === path.join(base, 'ORGANISATION.md')));
   t.mock.restoreAll();
 });
@@ -109,7 +109,7 @@ test('T02 nouvelle instance du lecteur, politique sélectionnée et erreur sans 
   rattacherFil(lire({ perso: true }), 'fil-2');
   const resultat = cli('lire', '--chat', 'fil-2', '--perso');
   assert.equal(resultat.status, 0, resultat.stderr);
-  assert.ok(resultat.stdout.endsWith('ORGANISATION.md\nRègles bleues\n'));
+  assert.equal(resultat.stdout,'CONSIGNES.md\nRègles bleues\n');
   fs.writeFileSync(path.join(racines.bleu, 'poste.local.json'), temoin);
   const refuse = cli('lire', '--profil', 'bleu');
   assert.notEqual(refuse.status, 0);
@@ -119,7 +119,7 @@ test('T02 nouvelle instance du lecteur, politique sélectionnée et erreur sans 
 
 test('T02 installation gérée confinée et réinstallation sans écrasement', t => {
   const { cli, racines } = banc(t);
-  const cible = path.join(racines.bleu, 'ORGANISATION.md');
+  const cible = path.join(racines.bleu, 'CONSIGNES.md');
   fs.renameSync(cible, path.join(racines.bleu, 'source.md'));
   assert.notEqual(cli('installer', path.join(racines.ocre, 'ORGANISATION.md'), '--perso').status, 0);
   assert.equal(fs.existsSync(cible), false);
@@ -127,6 +127,7 @@ test('T02 installation gérée confinée et réinstallation sans écrasement', t
   fs.writeFileSync(path.join(racines.bleu, 'source.md'), 'Autre');
   assert.equal(cli('installer', 'source.md', '--perso').status, 0);
   assert.equal(fs.readFileSync(cible, 'utf8'), 'Règles bleues');
+  assert.equal(fs.existsSync(path.join(racines.bleu,'ORGANISATION.md')),false);
 });
 
 test('T02 seul un adaptateur local du profil sélectionné peut être transmis au pilote', t => {

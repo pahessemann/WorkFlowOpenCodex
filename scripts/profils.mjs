@@ -160,8 +160,12 @@ function charger(r, o, avecPolitique) {
     projets[nom] = type === 'personnel' ? { chemin } : { ...projet, chemin };
   }
   if (o.projet !== undefined) exiger(Object.hasOwn(projets, o.projet), 'Projet non configuré.');
-  const politique = lireTexte(racine, 'ORGANISATION.md');
-  if (avecPolitique) return politique;
+  const personnelle = type === 'personnel';
+  const politique = personnelle ? null : lireTexte(racine, 'ORGANISATION.md');
+  if (avecPolitique) {
+    if (personnelle) return {personnel:true,texte:lireTexte(racine,'CONSIGNES.md')};
+    return {personnel:false,texte:politique};
+  }
   // Les options de transport et d’intégration de l’autre mode ne traversent pas cette frontière.
   const cfg = {
     ...(type === 'personnel' ? { modeles: prive.modeles } : prive),
@@ -351,7 +355,9 @@ export function installationProfil(fichier, options, source) {
     const r = routage(path.dirname(path.resolve(fichier)));
     const id = selectionner(r, o);
     const { racine } = r.environnements[id];
-    const politique = verifierChemin(racine, 'ORGANISATION.md', 'fichier', true);
+    const perso = r.environnements[id].type === 'personnel';
+    if(perso) exiger(!/^(?:ORGANISATION|WORKFLOW)\.md$/i.test(path.basename(source)));
+    const politique = verifierChemin(racine, perso ? 'CONSIGNES.md' : 'ORGANISATION.md', 'fichier', true);
     verifierChemin(racine, racine, 'dossier');
     return { politique, source: verifierChemin(racine, source, 'fichier', true) };
   });

@@ -64,9 +64,14 @@ try {
     const cible = gere ? profils.installationProfil(fichier, options, source) : { politique, source };
     console.log(installer(cible.source, cible.politique));
   } else {
-    const organisation = gere ? profils.lirePolitiqueProfil(fichier, options) : ancre ? (await import('./autorite.mjs')).politiqueActive(path.resolve(racine)) : lire(politique, 'ORGANISATION.md');
-    const workflow = lire(socle, 'WORKFLOW.md');
-    process.stdout.write('WORKFLOW.md\n' + workflow + '\nORGANISATION.md\n' + organisation + '\n');
+    const profil = gere ? profils.lirePolitiqueProfil(fichier,options) : null;
+    if(profil?.personnel) {
+      process.stdout.write('CONSIGNES.md\n'+profil.texte+'\n');
+    } else {
+      const organisation = profil ? profil.texte : ancre ? (await import('./autorite.mjs')).politiqueActive(path.resolve(racine)) : lire(politique, 'ORGANISATION.md');
+      const workflow = lire(socle, 'WORKFLOW.md');
+      process.stdout.write('WORKFLOW.md\n' + workflow + '\nORGANISATION.md\n' + organisation + '\n');
+    }
   }
 } catch {
   console.error('ORGANISATION.md inaccessible. Vérifier la sélection du profil et son installation.');

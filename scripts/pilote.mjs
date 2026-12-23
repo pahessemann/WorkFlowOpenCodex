@@ -22,7 +22,8 @@ export const MAX_ESSAIS = 3;
 import {lireConfigProfil,commandeProfils,rattacherFil,cheminProfil} from './profils.mjs';
 import {commandes460,commande460,brancher,evenement} from './integration460.mjs';
 import {serviceUsage} from './usages.mjs';
-export const VERSION = '4.7.1';
+import {personnel} from './perso.mjs';
+export const VERSION = '4.8.0';
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -1954,15 +1955,15 @@ export function empreinteSkill(cfg, modele = cfg.modeles.aide || 'gpt-6-luna', c
   if (fs.existsSync(reference)) hash.update(fs.readFileSync(reference));
   return hash.update('\0').update(CANAUX[canal].consigne(cfg, modele)).digest('hex').slice(0, 16);
 }
-const rappelPersonnel = 'Pour toute question sur un projet perso ou personnel, répondre directement avec $dev perso <sujet> dans 🏠 ACCUEIL. Fil neuf isolé, sans procédure ni documentation de société. Le cadrage est adaptatif. Ne jamais présenter $dev cadrage, $dev projet ou --nouveau comme prérequis. Une demande de rappel ne lance rien. Ne proposer un chat libre que si la personne le souhaite. En cas de doute, relire la version installée avant de répondre.';
+const rappelPersonnel = 'Pour toute question sur un projet perso ou personnel, répondre directement avec $dev perso <sujet> dans 🏠 ACCUEIL. Hôte au choix avec $dev perso --hote local <sujet> ou $dev perso --hote atelier <sujet>. En cas de choix multiple, demander l’hôte. Fil neuf isolé avec PROJET.md et CONSIGNES.md personnels, sans procédure ni documentation de société. Le cadrage est adaptatif. Ne jamais présenter $dev cadrage, $dev projet ou --nouveau comme prérequis. Une demande de rappel ne lance rien. Ne proposer un chat libre que si la personne le souhaite. En cas de doute, relire la version installée avant de répondre.';
 export function premierMessageAccueil(cfg, modele) {
   const pilote = JSON.stringify((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replaceAll('\\', '/'));
   return [
     '▣ ' + TITRE_ACCUEIL, 'Rôle technique AIDE · workflow $dev v' + VERSION + ' · poste local · ' + modele,
-    lectureProfil, 'Lis ' + cheminSkill(cfg) + ' et references/aide.md.',
+    'Lis ' + cheminSkill(cfg) + ' et references/aide.md. Pour une demande personnelle, choisir le parcours personnel avant toute lecture de profil. Pour un travail professionnel exclusivement, appliquer ensuite cette consigne : ' + lectureProfil,
     rappelPersonnel,
     'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si une ouverture demandée est ambiguë, pose une seule question sur sa destination.',
-    'Pour $dev perso avec sujet, appliquer en priorité le raccordement installé dans SKILL.md, sans lire les données métier ni transmettre l’historique. Sans sujet, demander uniquement le sujet. Attendre le reçu. En cas d’échec, aucun repli sur la société.',
+    'Pour $dev perso avec sujet, lire uniquement references/perso.md et appliquer scripts/perso-codex.mjs depuis le poste avant toute donnée métier. Le chat est visible dans Codex, le projet travaille sur l’hôte choisi. Pas de liaison 4.6 pour le personnel. Ne jamais relancer une ancienne demande. Sans sujet, demander uniquement le sujet. Attendre la relecture native et le reçu. En cas d’échec, aucun repli.',
     'Pour une autre commande $dev explicitement demandée, utilise le lanceur avec une fiche concise qui conserve tous les choix ouverts et respecte sa décision :',
     'node ' + pilote + ' lancer <commande> <arguments> --depuis-role AIDE --depuis-modele ' + modele + ' --fiche-stdin',
     '$dev accueil retrouve ce chat. $dev aide ouvre le chat distinct ❓ AIDE pour les questions d’usage. $dev discuter ouvre le rôle PROJET. Une demande de chat libre suit la procédure native ci-dessous.',
@@ -1981,7 +1982,7 @@ export function premierMessageAccueil(cfg, modele) {
 export function premierMessageAide(cfg, modele) {
   return [
     '▣ ' + TITRE_AIDE, 'Assistance d’usage du workflow $dev v' + VERSION + ' · poste local · ' + modele,
-    lectureProfil, 'Lis ' + cheminSkill(cfg) + ' et references/aide.md.',
+    'Lis ' + cheminSkill(cfg) + ' et references/aide.md. Pour une demande personnelle, choisir le parcours personnel avant toute lecture de profil. Pour un travail professionnel exclusivement, appliquer ensuite cette consigne : ' + lectureProfil,
     rappelPersonnel,
     'Pour ton badge, utilise badge avec --role AIDE --canal aide.',
     'Réponds aux questions en français sur le fonctionnement, les rôles et les commandes. Présente les exemples comme du texte.',
@@ -3025,6 +3026,12 @@ function executerBrut(argv, cfg = null) {
   const entree460=()=>o['json-stdin']?JSON.parse(fs.readFileSync(0,'utf8').replace(/^\uFEFF/,'')):{};
   const nettoye=argv.filter(x=>x!=='--json-stdin');
   if(cmd==='version')return {version:VERSION};
+  // Avant toute lecture de la configuration de travail ou de sa politique.
+  if(cmd==='perso') {
+    if(process.env.PILOTE_CONFIG && !argv.includes('--hote') && !argv.includes('--json-stdin'))
+      return {action:'assistant',question:'Quel environnement isolé préparer depuis ACCUEIL ?'};
+    return personnel(argv.slice(1),entree460());
+  }
   if(cmd==='fil-destination'){
     if(argv.length!==2||argv[1]!=='--json-stdin'||!routageActif())throw Error('Destination refusée');
     const intention=entree460();

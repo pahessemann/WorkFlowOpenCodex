@@ -4,6 +4,8 @@ Un poste pilote une organisation. ARCHI valide ses règles et les ateliers en re
 
 Après une mise à jour, les nouveaux fils ACCUEIL, AIDE et RELAIS confirment leur rôle et leur version. Les anciens fils sont archivés après vérification. [Guide](references/usages.md)
 
+Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande. [Guide](references/perso.md)
+
 ## Espace de travail et autorité
 
 Sélectionner le profil avant la lecture des données privées. Conserver ce rattachement pendant toute la vie du fil. Pour changer, ouvrir un autre fil sans réutiliser l’historique. Un fil personnel travaille directement ou propose de fractionner un travail complexe. Aucun outil, journal, document ou service de l’organisation n’est consulté ni modifié depuis ce fil.

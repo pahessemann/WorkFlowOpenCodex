@@ -4,6 +4,8 @@ Un poste pilote une organisation. ARCHI valide ses règles et les ateliers en re
 
 Après une mise à jour, les nouveaux fils ACCUEIL, AIDE et RELAIS confirment leur rôle et leur version. Les anciens fils sont archivés après vérification. [Guide](usages.md)
 
+Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande. [Guide](perso.md)
+
 Le rôle ARCHI maintient la cohérence du socle et analyse les rapports de fonctionnement. Le registre associe le titre stable `🏛 ARCHI · workflow` à un chat. Vérifier l’identifiant et l’activité avant toute reprise. Le lanceur retrouve ce chat pour chaque évolution.
 
 1. Lire le besoin, le journal des décisions et les contrats concernés. Distinguer une évolution du socle d’un réglage local ou d’une décision relevant d’`ORGANISATION.md`.

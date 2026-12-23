@@ -1,5 +1,7 @@
 # Lancer une commande explicite depuis ACCUEIL ou un chat de travail
 
+Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande. [Guide](perso.md)
+
 En 4.6.0, vérifier le profil avant toute lecture privée. Pour `perso`, utiliser le routage isolé. `global` et `decisions` appliquent les droits de la source. Une réponse dans le tableau passe par le pilote. Voir le [guide ACCUEIL](accueil460.md).
 
 Depuis [🏠 ACCUEIL](aide.md), seules les commandes de workflow explicitement demandées empruntent ce parcours. Pour une commande de rôle, transmettre `--depuis-role AIDE` avec le modèle réel d’ACCUEIL. Une demande de chat libre passe par la création native locale. Une question, même si elle cite une commande, reçoit sa réponse dans ACCUEIL. ❓ AIDE répond en français et indique `$dev accueil` à qui souhaite ouvrir un chat.

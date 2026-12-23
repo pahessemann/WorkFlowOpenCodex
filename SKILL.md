@@ -3,7 +3,7 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.7.1
+# Orchestrateur de développement · 4.8.0
 
 ## À l’ouverture et à la reprise
 
@@ -11,7 +11,7 @@ Un seul profil professionnel par installation. Seul ARCHI du poste modifie le wo
 
 ### Sélection préalable du contexte
 
-Pour `$dev perso <sujet>`, `$dev profils` et `$dev profil`, commencer par `node scripts/pilote.mjs perso "<sujet>"` ou la commande de gestion correspondante. Ne lire aucune politique, mémoire ni configuration métier avant le routage. Confier la demande personnelle au service isolé, sans transmettre l’historique. Attendre son accusé avant d’annoncer un fil. Si le service manque, rester à l’étape de préparation. Un chat libre reste hors du pilote.
+Pour `$dev perso [--hote local|atelier] <sujet>`, appliquer [le parcours personnel](references/perso.md) avant toute lecture de la politique ou des données professionnelles. ACCUEIL ouvre le fil sur demande explicite. AIDE explique. Pour `$dev profils` et `$dev profil`, utiliser la commande de gestion correspondante. Un chat libre reste hors du pilote.
 
 Pour les autres commandes, sélectionner le seul profil autorisé de ce fil. Suspendre en cas de contradiction. Voir [profils](references/profils.md) et [ACCUEIL](references/accueil460.md) pour le routage, les ateliers, la supervision, les sauvegardes et la reprise.
 

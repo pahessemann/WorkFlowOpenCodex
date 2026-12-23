@@ -2,6 +2,8 @@
 
 Après une mise à jour, les nouveaux fils ACCUEIL, AIDE et RELAIS confirment leur rôle et leur version. Les anciens fils sont archivés après vérification. [Guide](usages.md)
 
+Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande. [Guide](perso.md)
+
 En 4.6.0, vérifier le profil avant toute lecture privée. Pour `perso`, utiliser le routage isolé. `global` et `decisions` appliquent les droits de la source. Une réponse dans le tableau passe par le pilote. Voir le [guide ACCUEIL](accueil460.md).
 
 Les deux chats du poste ont des identifiants distincts et se retrouvent dans `00 Accueil`. `$dev accueil` mène au chat historique renommé 🏠 ACCUEIL. `$dev aide` mène au chat d’assistance ❓ AIDE, rangé à côté.

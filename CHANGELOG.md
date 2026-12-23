@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.8.0 — Choix de l’hôte personnel
+
+Depuis ACCUEIL, `$dev perso --hote local <sujet>` ou `$dev perso --hote atelier <sujet>` ouvre un espace isolé. Le projet crée ses propres documents. Un hôte indisponible suspend la demande. [Guide](references/perso.md)
+
 ## 4.7.1 — Renouvellement des chats d’usage
 
 Après une mise à jour, les nouveaux fils ACCUEIL, AIDE et RELAIS confirment leur rôle et leur version. Les anciens fils sont archivés après vérification. [Guide](references/usages.md)
