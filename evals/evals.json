@@ -1,5 +1,5 @@
 {
-  "version": "4.10.0",
+  "version": "4.11.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -46,7 +46,7 @@
     {"id":"v494-lecture","commande":"Contrôle du catalogue hors atelier","avant":[],"argv":["catalogue-codex"],"attendu":{"code":0,"contient":"hors atelier"}},
     {"id":"v495-archive","commande":"Respecter les archives Codex","avant":[{"fichier":"chats.json","contenu":"{\"10000000-0000-4000-8000-000000000495\": {\"role\": \"CADRE\", \"statut\": \"actif\", \"objet\": \"Temoin495\"}}"},{"fichier":"codex/archived_sessions/rollout-2026-12-23T10-00-00-10000000-0000-4000-8000-000000000495.jsonl.zst"}],"argv":["point","--tout"],"attendu":{"code":0,"contient":"suivi","exclut":"Temoin495"}},
     {"id":"v495-hors-section","commande":"Ignorer un fichier de sauvegarde","avant":[{"fichier":"chats.json","contenu":"{\"10000000-0000-4000-8000-000000000495\": {\"role\": \"CADRE\", \"statut\": \"actif\", \"objet\": \"Temoin495\"}}"},{"fichier":"codex/archived_sessions/rollout-2026-12-23T10-00-00-10000000-0000-4000-8000-000000000495.jsonl.bak"}],"argv":["point","--tout"],"attendu":{"code":0,"contient":"Temoin495"}},
-    {"id":"v4100-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.10.0"}},
+    {"id":"v4110-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.11.0"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
@@ -796,46 +796,18 @@
         "contient": "\"chat\": \"RELAIS\""
       }
     },
-    {
-      "id": "cloture",
-      "commande": "$dev cloture",
-      "argv": [
-        "campagne",
-        "cloturer",
-        "demo"
-      ],
-      "attendu": {
-        "code": 0,
-        "contient": "\"statut\": \"close\""
-      },
-      "avant": [
-        [
-          "campagne",
-          "composer",
-          "demo",
-          "mon-api",
-          "DEV-1",
-          "DEV-2"
-        ],
-        {
-          "fichier": "campagnes/demo.contrat.md"
-        },
-        [
-          "campagne",
-          "contrat",
-          "demo"
-        ],
-        [
-          "campagne",
-          "lancer",
-          "demo",
-          "auto"
-        ]
-      ],
-      "config": {
-        "appServerFactice": "appserver.jsonl"
-      }
-    },
+    {"id": "cloture-prematuree", "commande": "$dev cloture", "argv": ["campagne", "cloturer", "demo"], "attendu": {"code": 5, "contient": "CLÔTURE PRÉMATURÉE"}, "avant": [["campagne", "composer", "demo", "mon-api", "DEV-1", "DEV-2"], {"fichier": "campagnes/demo.contrat.md"}, ["campagne", "contrat", "demo"], ["campagne", "lancer", "demo", "auto"]], "config": {"appServerFactice": "appserver.jsonl"}},
+    {"id": "cloture", "commande": "$dev cloture", "argv": ["campagne", "cloturer", "demo"], "attendu": {"code": 0, "contient": "\"statut\": \"close\""}, "avant": [["campagne", "composer", "demo", "mon-api", "DEV-1", "DEV-2"], {"fichier": "campagnes/demo.contrat.md"}, ["campagne", "contrat", "demo"], ["campagne", "lancer", "demo", "auto"], {"fichier": "matrice-DEV-1.json", "contenu": "{\"issue\": \"DEV-1\", \"criteres\": [{\"critere\": \"libelle\", \"controle\": \"lecture\", \"resultat\": \"ok\", \"preuve\": \"diff\"}]}"}, ["statut", "demo", "DEV-1", "close", "matrice-DEV-1.json"], {"fichier": "matrice-DEV-2.json", "contenu": "{\"issue\": \"DEV-2\", \"criteres\": [{\"critere\": \"libelle\", \"controle\": \"lecture\", \"resultat\": \"ok\", \"preuve\": \"diff\"}]}"}, ["statut", "demo", "DEV-2", "close", "matrice-DEV-2.json"]], "config": {"appServerFactice": "appserver.jsonl"}},
+    {"id": "v4110-simple", "commande": "Conduite simple", "argv": ["conduite", "cadrer", "--json-stdin"], "entree": {"demande": "corriger", "cible": "ligne"}, "attendu": {"code": 0, "contient": "N1"}},
+    {"id": "v4110-contrainte", "commande": "Conduite contrainte", "argv": ["conduite", "cadrer", "--json-stdin"], "entree": {"demande": "ne publie pas", "cible": "texte"}, "attendu": {"code": 0, "contient": "D-contrainte"}},
+    {"id": "v4110-projet", "commande": "Conduite projet", "argv": ["conduite", "cadrer", "--json-stdin"], "entree": {"demande": "migration", "cible": "base", "complexe": true}, "attendu": {"code": 0, "contient": "N4"}},
+    {"id": "v4110-plan", "commande": "Conduite plan", "argv": ["conduite", "plan", "--json-stdin"], "entree": {"taches": [{"id": "A", "duree": 5}], "hotes": []}, "attendu": {"code": 0, "contient": "mandat"}},
+    {"id": "v4110-mandat", "commande": "Conduite mandat", "argv": ["conduite", "mandat", "--json-stdin"], "entree": {"mission": "demo", "action": "publier"}, "attendu": {"code": 0, "contient": "mandat inactif"}},
+    {"id": "v4110-qualite", "commande": "Conduite qualite", "argv": ["conduite", "qualite", "--json-stdin"], "entree": {"demande": {"version": "v", "cible": "x", "auteur": "dev", "criteres": [{"id": "x"}]}, "observations": []}, "attendu": {"code": 0, "contient": "Non vérifié"}},
+    {"id": "v4110-incident", "commande": "Conduite incident", "argv": ["conduite", "incident", "--json-stdin"], "entree": {"effet": "inconnu"}, "attendu": {"code": 0, "contient": "relire la cible"}},
+    {"id": "v4110-reprise", "commande": "Conduite reprise", "argv": ["conduite", "incident", "--json-stdin"], "entree": {"essais": 3}, "attendu": {"code": 0, "contient": "CADRE"}},
+    {"id": "v4110-fin", "commande": "Conduite fin", "argv": ["conduite", "fin", "--json-stdin"], "entree": {"verifie": true, "disponible": true, "incident": true}, "attendu": {"code": 0, "contient": "incident"}},
+    {"id": "v4110-stats", "commande": "Mesures", "argv": ["stats"], "attendu": {"code": 0, "contient": "silencieux"}},
     {
       "id": "pause",
       "commande": "$dev pause",

@@ -3,7 +3,11 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.10.0
+# Orchestrateur de développement · 4.11.0
+
+## Conduite des travaux · 4.11.0
+
+Pour un nouveau travail confié au workflow, CADRE choisit le parcours. Lire [conduite](references/conduite411.md) selon le besoin. La réponse ou la petite correction autorisée reste dans le même fil avec son contrôle direct. Ne créer aucune formalité pour elle. Pour une mission suivie, vérifier le mandat et les effets indirects avant chaque action engageante. AUTO applique le plan aux travaux prêts. Au troisième échec, suspendre les nouveaux essais et faire examiner la cause par CADRE. Une installation requiert un mandat distinct si elle dépasse la préparation. Confirmer le résultat sur chaque cible avant de clore.
 
 ## À l’ouverture et à la reprise
 

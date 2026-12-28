@@ -976,6 +976,8 @@ test('3.6.1 : une campagne close par campagne cloturer a son chat archivé sans 
   const at = etatArchivage(); const sb = path.join(at.etat, 'campagnes', 'sansbilan.json');
   fs.writeFileSync(sb, JSON.stringify({ ...JSON.parse(fs.readFileSync(sb, 'utf8')), maj: new Date().toISOString(), cloture_le: new Date().toISOString() }));
   const a = P.chatsAArchiver(at).find((x) => x.chat === 'C-AUTO-3'); assert.ok(a, 'clôture explicite : archivage immédiat'); assert.match(a.motif, /clôture explicite/);
+  assert.throws(()=>P.changerStatutCampagne(at,'ouverte','close'),/Clôture suspendue/)
+  P.modifierCampagne(at,'ouverte',c=>{c.items[1].statut='close'})
   const r = P.changerStatutCampagne(at, 'ouverte', 'close'); assert.equal(r.statut, 'close'); assert.ok(P.lireCampagne(at, 'ouverte').cloture_le, 'cloture_le posé par changerStatutCampagne');
 });
 

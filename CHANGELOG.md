@@ -1,5 +1,13 @@
 # Changelog du socle public
 
+## 4.11.0 — Conduite adaptative des travaux
+
+Le cadreur ajuste la profondeur du travail au besoin. Une correction locale reste dans le même fil. Pour les projets suivis, le pilote planifie les travaux compatibles, vérifie le mandat et contrôle les preuves avant la clôture. Trois échecs métier déclenchent un diagnostic.
+
+Les mesures locales sont facultatives. La commande `$dev stats` distingue activité et attentes. Les recommandations restent silencieuses pendant les trente premiers jours. La configuration peut séparer les preuves et les mesures du registre.
+
+Consulter [le guide de conduite](references/conduite411.md) pour les prérequis, les commandes et les limites.
+
 ## 4.10.0 — PROMPTEUR
 
 - Formulation progressive, bibliothèque, apprentissage supervisé, reprise et transmission vérifiée.

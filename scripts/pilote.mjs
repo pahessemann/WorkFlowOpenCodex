@@ -28,7 +28,67 @@ import { dossiers as dossiersPoint } from './coordination.mjs';
 import {lireSections,lireServeur,archivesCodex} from './point-codex.mjs';
 import { catalogueCodex } from './catalogue-codex.mjs';
 import {servicePrompts,lignePrompt,nomPrompt} from './prompts.mjs';
-export const VERSION = '4.10.0';
+import {conduire,stats,bilan,garder,controlerArchives,noterTransition} from './conduite411.mjs'
+import {clore,conditionsCampagne} from './fin411.mjs'
+import {empreinte} from './preuves411.mjs'
+import {planifier} from './plan411.mjs'
+import {autoriser as droit411} from './cadrage411.mjs'
+import {verifier as qualite411} from './preuves411.mjs'
+function preparer411(cfg,c){
+  const politique=cfg.conduite411?.missions?.[c.id]
+  if(!politique||c.fin411)return
+  const m=cfg.conduite411?.mandats?.[c.id]
+  if(!m||m.cible!==c.id||!m.version||m.profil!==(cfg.profil_id||'courant')||!Number.isInteger(m.revision))
+    refuser('MANDAT INVALIDE','Contrat de mission incomplet')
+  c.fin411={...politique.fin,revision:m.revision,attendue:m.revision,version:m.version,
+    responsable:m.responsable,proprietaire:m.responsable,mandat:m.id}
+  if(politique.plan)c.plan411=structuredClone(politique.plan)
+}
+function verifierAdmission411(cfg,c,i){
+  if(!c.fin411?.mandat)return
+  const m=cfg.conduite411?.mandats?.[c.id],f=c.fin411
+  const v=droit411(m,{mandat:f.mandat,profil:cfg.profil_id||'courant',revision:f.revision,
+    version:f.version,cible:c.id,action:'realiser',agent:f.responsable})
+  if(!v.autorise||c.statut!=='en_cours'||f.pause||f.revoque||i.arret||f.proprietaire!==f.responsable)
+    refuser('MANDAT INACTIF',v.motif||'Vérifier le titulaire et la pause')
+  if(c.plan411){
+    const taches=c.plan411.taches.map(t=>({...t,fini:issues(c).some(x=>x.linear_id===t.id&&x.statut==='close')}))
+    const actifs=issues(c).filter(x=>['preflight','en_cours','revue','recette'].includes(x.statut)&&x.linear_id!==i.linear_id)
+    const actives=actifs.map(x=>taches.find(t=>t.id===x.linear_id)||{id:x.linear_id})
+    const r=planifier({...c.plan411,taches,actives,hotes:cfg.conduite411?.hotes||[]})
+    if(!r.liste.some(x=>x.id===i.linear_id&&x.hote===(cfg.conduite411?.source||cfg.hote)))
+      refuser('ADMISSION DIFFÉRÉE','Vérifier le plan, les conflits et la capacité')
+  }
+}
+export const VERSION = '4.11.0';
+function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
+function api411(cfg){
+  return {
+    lire:(id,fn)=>{const c=lireCampagne(cfg,id);return fn(c,elements411(c))},
+    modifier:(id,fn)=>modifierCampagne(cfg,id,c=>fn(c,elements411(c)))
+  }
+}
+function cycle411(cfg,maintenant){
+  const res=[]
+  for(const c of listerCampagnes(cfg)){
+    const dues=issues(c).some(i=>i.preuve411?.echeance<=maintenant&&!(i.preuve411.controleLe>=i.preuve411.echeance))
+    const fin=c.fin411?.automatique&&c.statut==='en_cours'&&issues(c).every(i=>i.statut==='close')
+    if(!dues&&!fin)continue
+    try{
+      api411(cfg).modifier(c.id,(courante,l)=>{
+        if(dues){
+          const a=controlerArchives(cfg,courante,l,maintenant)
+          if(a.resultats.some(x=>!x.ok))res.push({campagne:c.id,action:'preuve à restaurer'})
+        }
+        if(fin){
+          const r=bilan(cfg,courante,l)
+          if(r.cloturee||r.rappel)res.push({campagne:c.id,action:r.cloturee?'clôture confirmée':'accord de mise en service requis'})
+        }
+      })
+    }catch{res.push({campagne:c.id,action:'vérifier le suivi de fin'})}
+  }
+  return res
+}
 const cheminConfig=()=>process.env.PILOTE_CONFIG||path.join(RACINE,'poste.local.json');
 const routageActif=()=>fs.existsSync(path.join(path.dirname(cheminConfig()),'profils.local.json'));
 function enregistrementProfil(cfg,id){if(cfg.profils_actifs)rattacherFil(cfg,id)}
@@ -284,8 +344,7 @@ export function router(cfg, { tache, criticite, volumetrie = 'compact', sousAgen
 function controlerModeleSilencieux(cfg, id, sa) { try { return controlerModele(cfg, id, sa); } catch { return null; } }
 export function escalade(cfg, { criticite, essai, nature = 'bug', sousAgent = false }) {
   const ids = idsModeles(cfg); essai = Number(essai);
-  if (essai > MAX_ESSAIS && cfg.workflow_autonome !== true) refuser('CIRCUIT-BREAKER', 'plus de ' + MAX_ESSAIS + ' essais : issue ⛔ BLOQUÉ, escalade au responsable (blocages.md)', 4);
-  if (cfg.workflow_autonome === true && essai > MAX_ESSAIS) essai = MAX_ESSAIS;
+  if (essai > MAX_ESSAIS) refuser('CIRCUIT-BREAKER', 'plus de ' + MAX_ESSAIS + ' essais : issue ⛔ BLOQUÉ, escalade au responsable (blocages.md)', 4);
   let id;
   if (criticite === 'leger') id = [null, ids.H, ids.S, ids.O][essai];
   else if (essai === 1) id = criticite === 'standard' ? ids.S : ids.O; // v2.7 : Opus dès le 2ᵉ essai en standard
@@ -346,7 +405,7 @@ export function composer(cfg, { nom, projet, ids = [], depuis, mode = 'auto', ho
 export function validerContrat(cfg, nom) {
   const f = path.join(dossierCampagnes(cfg), nom + '.contrat.md');
   if (!fs.existsSync(f)) refuser('CONTRAT NON VALIDÉ', 'contrat absent : ' + f);
-  return modifierCampagne(cfg, nom, (c) => { c.contrat_valide = true; c.contrat = f; return { campagne: nom, contrat_valide: true }; });
+  return modifierCampagne(cfg, nom, (c) => { preparer411(cfg,c); c.contrat_valide = true; c.contrat = f; return { campagne: nom, contrat_valide: true }; });
 }
 export function lancer(cfg, nom, mode) {
   return modifierCampagne(cfg, nom, (c) => {
@@ -356,10 +415,15 @@ export function lancer(cfg, nom, mode) {
     return { campagne: nom, statut: c.statut, mode: c.mode, ...titreCampagne(c) };
   });
 }
-export function changerStatutCampagne(cfg, nom, statut) { if (!ETATS_CAMPAGNE.includes(statut)) refuser('STATUT INCONNU', statut); return modifierCampagne(cfg, nom, (c) => { c.statut = statut; if (statut === 'close') c.cloture_le ||= new Date().toISOString(); else delete c.cloture_le; return { campagne: nom, statut }; }); }
+export function changerStatutCampagne(cfg, nom, statut) { if (!ETATS_CAMPAGNE.includes(statut)) refuser('STATUT INCONNU', statut); return modifierCampagne(cfg, nom, (c) => { if(statut==='close'){
+    try{const r=clore(cfg,c,issues(c));return {campagne:nom,statut,...r}}
+    catch(e){refuser('CLÔTURE PRÉMATURÉE',e.message,5)}
+  }
+  c.statut=statut;delete c.cloture_le;return {campagne:nom,statut}; }); }
 // v3.6.1 : la clôture d’une campagne range son chat tout de suite (archivage immédiat si le chat est au repos, sinon au prochain réveil, sans délai).
 export async function cloturerCampagne(cfg, nom) {
   const r = changerStatutCampagne(cfg, nom, 'close'); let archivage = [];
+  if(r.deja)return {...r,cloture_le:lireCampagne(cfg,nom).cloture_le,archivage};
   try { const { connecter } = await import('./appserver.mjs'); const s = await connecter(avecMode(cfg)); try { archivage = (await archiverTermines(cfg, s)).filter((x) => x.motif?.includes('campagne ' + nom + ' ')); } finally { s?.fermer(); } }
   catch (e) { archivage = [{ action: 'archivage différé au prochain réveil', erreur: e.message }]; }
   return { ...r, cloture_le: lireCampagne(cfg, nom).cloture_le, archivage, regle: 'chat de campagne archivé dès la clôture : tout de suite s’il est au repos, sinon au prochain réveil (10 min)' };
@@ -386,20 +450,51 @@ export function statutIssue(cfg, nom, id, statut, preuve, { attend = null, quoi 
   if (attend || rappel !== undefined) verifierArret(statut, attend, quoi, rappel);
   if (attend === 'paul' && cfg.workflow_autonome !== true) verifierCadreur(cfg, nom, id, irreversible); // v2.9
   if (statut === 'close') { const c0 = lireCampagne(cfg, nom); const i0 = issues(c0).find((x) => x.linear_id === id); if (i0?.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c0); const att = i0.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } if (i0) { const fu = verifierFusion(cfg, c0, i0, { sansFusion }); if (fu.motif && sansFusion) decision(cfg, nom, id, 'Clôture sans fusion (v2.8.4) : ' + fu.motif); } } // v2.8-2.8.4
+  const avant411=statut==='close'?lireCampagne(cfg,nom):null
+  const hash411=avant411&&(cfg.conduite411?.preuves||avant411.fin411)&&preuve&&fs.existsSync(preuve)&&fs.statSync(preuve).isFile()&&fs.statSync(preuve).size<=16777216?empreinte(fs.readFileSync(preuve)):null
   const nbCriteres = statut === 'close' ? (cfg.workflow_autonome === true ? verifierPreuveAutonome(id, preuve) : verifierPreuveRecette(id, preuve)) : 0;
-  let favLevee = false; const res = modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); const avant = i.statut; if (i.revue_favorable && avant !== statut && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { delete i.revue_favorable; favLevee = true; } if (statut === 'close' && i.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c); const att = i.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } i.statut = statut; if (i.poste === 'retour') { delete i.poste; delete i.poste_tache; delete i.poste_resultat; delete i.poste_retour; } if (statut === 'close') { i.close_le = new Date().toISOString(); i.preuve_recette = path.resolve(preuve); i.criteres_couverts = nbCriteres; } else if (statut !== 'fusionnee') { delete i.close_le; delete i.preuve_recette; }
+  let favLevee = false; const res = modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); const avant = i.statut; if (i.revue_favorable && avant !== statut && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { delete i.revue_favorable; favLevee = true; } if (statut === 'close' && i.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c); const att = i.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } i.statut = statut; if (i.poste === 'retour') { delete i.poste; delete i.poste_tache; delete i.poste_resultat; delete i.poste_retour; } if (statut === 'close') { if(c.statut==='en_pause'||c.maj!==avant411.maj||JSON.stringify(issues(avant411).find(x=>x.linear_id===id)?.sha_valide)!==JSON.stringify(i.sha_valide))refuser('CLÔTURE PRÉMATURÉE','Campagne en pause ou révision modifiée')
+    const exigences=cfg.conduite411?.missions?.[nom]?.qualite?.[id]
+    if(exigences){
+      const matrice=lireJson(preuve,null)
+      const qualite=qualite411({...exigences,suivi:true,version:i.sha_valide||c.fin411?.version},matrice?.observations||[])
+      if(!qualite.accepte)refuser('RECETTE INCOMPLÈTE','Contrôles obligatoires manquants')
+      i.qualite411=qualite
+    }
+    garder(cfg,c,i,preuve,hash411)
+    i.close_le = new Date().toISOString(); i.preuve_recette = path.resolve(preuve); i.criteres_couverts = nbCriteres; } else if (statut !== 'fusionnee') { delete i.close_le; delete i.preuve_recette; if(i.preuve411){(i.historique411??=[]).push(i.preuve411);delete i.preuve411;} }
     if (attend) i.arret = creerArret(attend, quoi, rappel, irreversible); else if (avant !== statut) delete i.arret; // un changement de statut sans --attend lève l'arrêt (v2.6)
-    return { campagne: nom, issue: id, statut, avant, ...(i.arret ? { arret: i.arret } : {}), ...avancement(c) }; });
+    const fin=statut==='close'&&c.fin411?bilan(cfg,c,issues(c)):null
+    return { campagne: nom, issue: id, statut, avant,...(fin?{fin}:{}), ...(i.arret ? { arret: i.arret } : {}), ...avancement(c) }; });
+  noterTransition(cfg,nom,res)
   if ((['recette', 'fusionnee'].includes(res.avant) || favLevee) && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { const d = desempilerEnfants(cfg, nom, id, 'la dépendance ' + id + ' repasse en ' + statut); if (d.length) res.desempilees = d; } // v2.8
   return res;
 }
-export function essai(cfg, nom, id, resultat) {
+export function essai(cfg, nom, id, resultat, retour) {
   return modifierCampagne(cfg, nom, (c) => {
     const i = trouverIssue(c, id);
+    if(resultat==='reprise'){
+      const d=cfg.conduite411?.reprises?.[nom]?.[id]
+      const m=cfg.conduite411?.mandats?.[nom]
+      if(!d?.cause||!d.methode||!d.decision||!d.ancienne||d.methode===d.ancienne||i.attempts<MAX_ESSAIS||
+        i.statut!=='bloquee'||c.statut!=='en_cours'||i.cycles411?.some(x=>x.decision===d.decision)||
+        !droit411(m,{...d,action:'reprendre',cible:nom,profil:cfg.profil_id||'courant'}).autorise)
+        refuser('REPRISE REFUSÉE','Diagnostic, nouvelle méthode et décision du responsable requis')
+      ;(i.cycles411??=[]).push({decision:d.decision,essais:i.attempts,le:new Date().toISOString()})
+      i.attempts=0;i.statut='en_attente'
+      return {issue:id,cycles:i.cycles411.length,statut:i.statut}
+    }
     if (resultat === 'succes') return { issue: id, attempts: i.attempts };
     if (resultat !== 'echec') refuser('RÉSULTAT INCONNU', resultat);
+    if(retour===true)refuser('RETOUR INVALIDE','Identifiant requis')
+    if(retour){
+      const cle=empreinte(String(retour))
+      if(i.attempts>=MAX_ESSAIS||i.retours411?.includes(cle))return {issue:id,attempts:i.attempts,doublon:true}
+      ;(i.retours411??=[]).push(cle)
+    }
+    if(i.attempts>=MAX_ESSAIS)return {issue:id,attempts:i.attempts,statut:'bloquee',responsable:'CADRE'}
     i.attempts = (i.attempts || 0) + 1;
-    if (i.attempts >= MAX_ESSAIS && cfg.workflow_autonome !== true) { i.statut = 'bloquee'; return { issue: id, attempts: i.attempts, statut: 'bloquee', message: 'CIRCUIT-BREAKER : ⛔ BLOQUÉ, escalade au responsable' }; }
+    if (i.attempts >= MAX_ESSAIS) { i.statut = 'bloquee'; return { issue: id, attempts: i.attempts, statut: 'bloquee', responsable:'CADRE', message:'CIRCUIT-BREAKER : diagnostic requis avec CADRE' }; }
     return { issue: id, attempts: i.attempts, prochain_essai: i.attempts + 1 };
   });
 }
@@ -519,7 +614,10 @@ export function genererCarte(cfg, nomProjet, projet) {
 }
 
 export function ouvrir(cfg, nom, id, { compte, fiche, livrable, aBlanc, nature: natureForcee = null } = {}) { nom = redirigerCampagne(cfg, nom, id);
-  const c = lireCampagne(cfg, nom); const i = trouverIssue(c, id); const nomProjet = i.projet || c.projet; const projet = (cfg.projets || {})[nomProjet]; // dépôt propre à l'issue (campagne multi-dépôts)
+  const c = lireCampagne(cfg, nom); const i = trouverIssue(c, id);
+  verifierAdmission411(cfg,c,i)
+  if(i.attempts>=MAX_ESSAIS)refuser('CIRCUIT-BREAKER','Diagnostic CADRE requis',4);
+  const nomProjet = i.projet || c.projet; const projet = (cfg.projets || {})[nomProjet]; // dépôt propre à l'issue (campagne multi-dépôts)
   const bloque = (raison) => { if (!aBlanc) statutIssue(cfg, nom, id, 'bloquee'); refuser('PRÉFLIGHT TECHNIQUE BLOQUÉ', id + ' : ' + raison); };
   const reparations = []; const signalements = [];
   for (const d of [cfg.etat, path.join(cfg.etat, 'campagnes'), path.join(cfg.etat, 'carte')]) if (!fs.existsSync(d)) { fs.mkdirSync(d, { recursive: true }); reparations.push('dossier créé : ' + d); }
@@ -1416,7 +1514,7 @@ export async function reveilChatsTravail(cfg, s) {
   return res;
 }
 // ---------- livrables hors Git : protégés jusqu'à la clôture, rapatriés sur le poste ----------
-export function livrablesProteges(cfg) { return listerCampagnes(cfg).flatMap((c) => issues(c).filter((i) => i.livrables && i.statut !== 'close').map((i) => i.livrables)); }
+export function livrablesProteges(cfg) { return listerCampagnes(cfg).flatMap((c) => issues(c).filter((i) => i.livrables && (i.statut !== 'close'||i.copieEnAttente||i.preuve411?.alerte)).map((i) => i.livrables)); }
 export function livrablesARapatrier(cfg) { return listerCampagnes(cfg).flatMap((c) => issues(c).filter((i) => i.livrables && i.livrables_joints && !i.livrables_sauvegardes).map((i) => ({ campagne: c.id, issue: i.linear_id, projet: i.projet || c.projet, dossier: i.livrables }))); }
 export function marquerLivrables(cfg, nom, id, champ) { if (!['livrables_joints', 'livrables_sauvegardes'].includes(champ)) refuser('CHAMP INCONNU', champ); return modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); i[champ] = new Date().toISOString(); return { campagne: nom, issue: id, [champ]: i[champ] }; }); }
 export function rapatrierLivrables(cfg) {
@@ -1540,11 +1638,17 @@ export function nettoyageDu(cfg, maintenant = Date.now()) { const N = configNett
 // Chaque admission tourne dans un processus séparé, borné dans le temps : une commande qui se bloque n’arrête plus le réveil.
 export function admettreEligibles(cfg, nom, { delaiMs = cfg.ouvrir_delai_ms || 60000, commande = null, max = 2 } = {}) {
   let ctx; try { ctx = contexte(cfg, nom); } catch { return []; }
-  const ids = (ctx.admissibles || []).map((x) => String(x).split(" ")[0]).filter(Boolean).slice(0, max);
+  const ids = (ctx.admissibles || []).map((x) => String(x).split(" ")[0]).filter(Boolean);
   // v3.0.1 : une issue dont un arrêt est posé (cadreur, attente du responsable ou autre dépôt) n’est jamais admise automatiquement.
-  const cc = lireCampagne(cfg, nom); const libres = ids.filter((id) => { const x = issues(cc).find((y) => y.linear_id === id); return !(x && x.arret); });
+  const cc = lireCampagne(cfg, nom); const libres = ids.filter((id) => { const x = issues(cc).find((y) => y.linear_id === id); return !(x && (x.arret||x.attempts>=MAX_ESSAIS)); });
+  if(cc.plan411){
+    const taches=cc.plan411.taches.map(t=>({...t,fini:issues(cc).some(x=>x.linear_id===t.id&&x.statut==='close')}))
+    const plan=planifier({...cc.plan411,taches,hotes:cfg.conduite411?.hotes||[]})
+    const selection=plan.liste.filter(x=>x.hote===(cfg.conduite411?.source||cfg.hote)).map(x=>x.id)
+    libres.splice(0,libres.length,...selection.filter(id=>libres.includes(id)))
+  }
   const out = [];
-  for (const id of libres) {
+  for (const id of libres.slice(0,max)) {
     const argv = commande ? [...commande, nom, id] : [process.execPath, path.join(RACINE, "scripts", "pilote.mjs"), "ouvrir", nom, id];
     const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", timeout: delaiMs, killSignal: "SIGKILL" });
     if (r.error && r.error.code === "ETIMEDOUT") out.push({ issue: id, resultat: "délai dépassé" });
@@ -1561,6 +1665,7 @@ export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 
     res.push({action:'continuite',resultat:t});
     if(t.coordinateur!==cfg.continuite.id)return res;
   }
+  res.push(...cycle411(cfg,maintenant.getTime()))
   try { const ab = releverAbonnement(cfg, { maintenant: maintenant.getTime() }); if (ab.action === 'releve') { const ca = compteAPrivilegier(lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (ca) res.push({ action: 'compte Anthropic qui expire le plus tôt (v2.19.4)', ...ca, bascule: basculerCompteAnthropic(cfg, ca.id) }); const fen = fenetreAConsommer(cfg, lireAbonnement(cfg, maintenant.getTime()), maintenant.getTime()); if (fen) { for (const cp of listerCampagnes(cfg).filter((x) => x.statut === 'en_pause' && x.pause_motif === 'economie')) { try { res.push({ action: 'reprise : fenêtre à consommer (v2.20)', campagne: cp.id, compte: fen.compte, reste: fen.reste, heures: fen.heures, ...(await reprendreCampagne(cfg, cp.id, 'fenêtre à consommer : compte ' + fen.compte + ', ' + fen.reste + ' % libres, remise à zéro dans ' + fen.heures + ' h')) }); } catch (e) { res.push({ action: 'reprise : fenêtre à consommer', campagne: cp.id, erreur: e.message }); } } } } if (ab.action === 'releve') res.push({ action: 'relevé de l’abonnement (v2.17)', anthropic: ab.releve.anthropic?.pct ?? null, codex: ab.releve.codex?.pct ?? null, fable: ab.releve.fable_pct }); const mf = modeFournisseur(cfg); const ef = lireJson(fichierFournisseur(cfg), {}); if ((ef.effectif_note || 'claude') !== mf.effectif) { ecrireJson(fichierFournisseur(cfg), { ...ef, effectif_note: mf.effectif, historique: [...(ef.historique || []).slice(-30), { le: maintenant.toISOString(), mode: mf.mode, effectif: mf.effectif, raison: mf.raison }] }); res.push({ action: 'bascule de fournisseur (v2.17)', de: ef.effectif_note || 'claude', vers: mf.effectif, raison: mf.raison, roster: appliquerRosterSousAgents(cfg, mf.effectif) }); } } catch (e) { res.push({ action: 'relevé de l’abonnement', erreur: e.message }); }
   try {
     const catalogue = await catalogueCodex(cfg, true);
@@ -1827,6 +1932,7 @@ export function issuesAvecSoeurs(cfg, c) {
 }
 // Une issue est admissible si ses dépendances sont fusionnées ou closes, ou (empilement) en recette ou avec une revue favorable inscrite (v2.21).
 export function admissibilite(cfg, c, i, stS = statutsAvecSoeurs(cfg, c)) {
+  if(i.attempts>=MAX_ESSAIS)return {ok:false,motif:'diagnostic CADRE requis'}
   const ouvertes = (i.blocked_by || []).filter((d) => !['fusionnee', 'close'].includes(stS[d]));
   if (!ouvertes.length) return { ok: true, empile: null };
   const max = cfg.admission?.empilement_max ?? 3;
@@ -2465,6 +2571,11 @@ export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false,
         if(p.prompts.length)p.ligne_etat=p.ligne_etat.includes('À TOI')?p.ligne_etat+' · Consulter aussi $dev p point.':'⏸ À TOI · '+p.prompts.length+' décision(s) de prompt · Toi : consulter $dev p point.';
       }
     }catch{p.coordination.push('Prompts indisponibles · vérifier le relevé local')}
+  }
+  if(cfg.conduite411?.mesures&&cfg.visibilite!=='masquee'){
+    try{const m=stats(cfg);p.mesures={silencieux:m.silencieux,groupes:m.groupes.length}
+      if(!m.silencieux&&m.groupes.some(g=>g.recommandation))p.coordination.push('Attentes à examiner dans $dev stats')
+    }catch{p.coordination.push('Mesures locales indisponibles')}
   }
   return {...p,rendu:rendrePoint(p)};
 }
@@ -3181,6 +3292,12 @@ function executerBrut(argv, cfg = null) {
   }
   if (COMMANDES_LANCEUR_SEUL.includes(cmd) && !(cmd === 'projet' && !o['depuis-modele'] && !o['depuis-role'] && !o['fiche-stdin'])) return executerBrut(['lancer', ...argv], cfg); // ces commandes n’existent que par le lanceur : « lancer » est sous-entendu
   switch (cmd) {
+    case 'stats':return stats(C())
+    case 'conduite':{
+      const e=entree460()
+      if(e.mission!==undefined&&!/^[a-zA-Z0-9_-]{1,96}$/.test(e.mission))refuser('MISSION INVALIDE','Identifiant attendu')
+      return conduire(C(),a[0],e,api411(C()))
+    }
     case 'catalogue-codex': return catalogueCodex(C(), !!o.synchroniser);
     case 'usages': {
       const c=C();
@@ -3240,7 +3357,7 @@ function executerBrut(argv, cfg = null) {
     case 'revue': return revueIssue(C(), a[0], a[1], a[2], { sha: o.sha }); // v2.21
     case 'arret': return qualifierArret(C(), a[0], a[1], { attend: o.attend, quoi: o.quoi, rappel: o.rappel, lever: !!o.lever, irreversible: o.reserve ?? o.irreversible ?? null });
     case 'point': { const r = point(C(), a, {collecte:!!o.collecte,tout:!!o.tout,sections:o['json-stdin']?entree460():null}); return o.texte ? { __texte: r.rendu } : r; }
-    case 'essai': return essai(C(), a[0], a[1], a[2]);
+    case 'essai': return essai(C(), a[0], a[1], a[2],o.retour);
     case 'reprise': return reprise(C(), a[0], a[1], a[2], a[3]);
     case 'decision': {
       const cfg = C();

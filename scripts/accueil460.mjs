@@ -1,3 +1,4 @@
+import {stats as statistiques411} from './conduite411.mjs'
 import fs from 'node:fs';
 import path from 'node:path';
 import {createHash,randomUUID} from 'node:crypto';
@@ -71,6 +72,19 @@ function vueLocale(cfg,api){
    const state=r.messages[x.message]?.etat;
    v.historique.push({id:x.requete,titre:x.arbitrage+' · '+x.choix,date:x.date,etat:state==='cloturee'?(r.messages[x.message].remplace?'Remplacé':'Accusé reçu'):'En attente de réception',detail:x.go?'GO de travail enregistré':'Choix seul'});
   }
+ }
+ if(cfg.conduite411?.mesures&&vis==='detaillee'){
+  try{
+   const m=statistiques411(cfg)
+   if(m.groupes.length){
+    const t={actif:0,technique:0,humain:0,dependance:0,reprise:0}
+    for(const g of m.groupes){
+     t.actif+=g.actif;t.reprise+=g.reprises
+     for(const [k,n] of g.attentes)t[k]+=n
+    }
+    v.mesures411={silencieux:m.silencieux,durees:t}
+   }
+  }catch{v.mesures411={indisponible:true}}
  }
  v.historique.sort((a,b)=>b.date.localeCompare(a.date));
  return v;

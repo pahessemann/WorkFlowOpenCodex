@@ -224,7 +224,16 @@ function accueil() {
       () => aller(type), 'stat box')
   }))
   const interventions = profils.filter(p => p.visibilite === 'detaillee' && p.intervention === true)
-  return div('',stats,interventions.length ? boite('Intervention demandée',interventions.map(p =>
+  const mesures = vue.mesures411
+  let suivi = null
+  if (mesures && (!filtre || filtre === vue.profil_id)) {
+    const noms = {actif:'Activité',technique:'Attente technique',humain:'Décision',dependance:'Dépendances',reprise:'Reprise'}
+    const lignes = Object.entries(mesures.durees || {}).map(([k,n]) =>
+      div('between',petit(noms[k]),el('strong','',n < 60000 ? Math.round(n/1000)+' s' : Math.round(n/60000)+' min')))
+    suivi = boite('Temps cumulés du profil', [petit(mesures.indisponible ? 'Relevé indisponible' :
+      mesures.silencieux ? 'Observation silencieuse' : 'Durées cumulées des agents'), ...lignes])
+  }
+  return div('',stats,suivi,interventions.length ? boite('Intervention demandée',interventions.map(p =>
     ligne('profiles',nom(p),'Consulter le profil autorisé',null,() => aller('profils')))) : null,
     div('cols',div('stack',synthese,bloc('decisions','À toi de décider',enAttente()),
       bloc('campagnes','Campagnes',vue.campagnes),bloc('historique','Dernière activité',vue.historique,3)),
