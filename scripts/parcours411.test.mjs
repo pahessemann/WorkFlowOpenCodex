@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {mkdtempSync,writeFileSync,readdirSync} from 'node:fs'
+import {mkdtempSync,writeFileSync,readdirSync,existsSync,symlinkSync} from 'node:fs'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
 import {composer,validerContrat,lancer,statutIssue,changerStatutCampagne,essai,lireCampagne,ouvrir} from './pilote.mjs'
@@ -61,4 +61,34 @@ test('Un avis simple ne crée aucun fichier et ne lit aucun profil voisin',()=>{
  const etat=mkdtempSync(join(tmpdir(),'express-'))
  const r=conduire({etat},'cadrer',{demande:'corriger le texte',cible:'fichier',sources:[{profil:'autre',autorisee:true}]})
  assert.equal(r.parcours,'direct');assert.deepEqual(r.references,[]);assert.deepEqual(readdirSync(etat),[])
+})
+
+test('Destination distincte du registre et contrôle de la preuve à la clôture',()=>{
+  const {cfg,finir,lire}=banc()
+  const racine=mkdtempSync(join(tmpdir(),'stockage-'))
+  cfg.conduite411.stockage={racine,profil:'courant'}
+  cfg.conduite411.mesures=true
+  assert.ok(finir().fin.cloturee)
+  const c=lire()
+  assert.ok(conditionsCampagne(cfg,c,c.items).cloturable)
+  const dossiers=readdirSync(racine)
+  assert.equal(dossiers.length,1)
+  for(const cle of ['mesures','preuves411']){
+    assert.ok(existsSync(join(racine,dossiers[0],cle)))
+    assert.ok(!existsSync(join(cfg.etat,cle)))
+  }
+  cfg.conduite411.stockage.profil='autre'
+  assert.ok(!conditionsCampagne(cfg,c,c.items).cloturable)
+})
+test('Destination absente, autre profil ou jonction, aucun repli sur le registre',()=>{
+  const {cfg}=banc()
+  cfg.conduite411.mesures=true
+  const racine=mkdtempSync(join(tmpdir(),'stockage-'))
+  const alias=join(cfg.etat,'alias')
+  symlinkSync(racine,alias,process.platform==='win32'?'junction':'dir')
+  for(const x of [{racine,profil:'autre'},{racine:alias,profil:'courant'},{racine:join(racine,'absent'),profil:'courant'}]){
+    cfg.conduite411.stockage=x
+    assert.throws(()=>conduire(cfg,'mesure',{mission:'demo',type:'actif'}))
+    assert.ok(!existsSync(join(cfg.etat,'mesures')))
+  }
 })

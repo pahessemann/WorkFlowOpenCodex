@@ -1,5 +1,5 @@
 import {autoriser} from './cadrage411.mjs'
-import {empreinte,lire} from './preuves411.mjs'
+import {empreinte,lire,stockage} from './preuves411.mjs'
 
 // Les données de surveillance utilisent l'âge calculé chez l'observateur.
 export function diagnostic(x,precedent){
@@ -91,7 +91,7 @@ export function conditionsCampagne(cfg,c,items){
       const r=i.preuve411
       try{
         if(r.mission!==i.linear_id||i.qualite411?.accepte===false||r.profil!==(cfg.profil_id||'courant')||r.version!==(i.sha_valide||i.sha_reprise||r.version)||r.cible!==c.id)throw Error()
-        lire(cfg.etat,r)
+        lire(stockage(cfg),r)
       }catch{manquantes.push(i.linear_id)}
     }else if(c.fin411)manquantes.push(i.linear_id)
   }

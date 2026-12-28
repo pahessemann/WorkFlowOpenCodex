@@ -1,8 +1,8 @@
 // Compteurs sans texte libre. Les durées sont locales à la source.
 import { createRequire } from 'node:module'
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto'
-import { mkdirSync } from 'node:fs'
-import { join } from 'node:path'
+import { mkdirSync, existsSync, lstatSync, realpathSync } from 'node:fs'
+import { join, resolve } from 'node:path'
 import { uptime } from 'node:os'
 
 const jour=86400000
@@ -27,7 +27,16 @@ export function journal({racine,profil,hote},maintenant=Date.now()){
   valider([profil,hote].every(ident))
   const {DatabaseSync}=createRequire(import.meta.url)('node:sqlite')
   const dir=join(racine,'mesures',profil)
-  mkdirSync(dir,{recursive:true,mode:0o700})
+  for(const dossier of [join(racine,'mesures'),dir]){
+    if(existsSync(dossier)&&!lstatSync(dossier).isDirectory())throw Error('Dossier des mesures non valide')
+    mkdirSync(dossier,{recursive:true,mode:0o700})
+    if(realpathSync.native(dossier)!==resolve(dossier))throw Error('Dossier des mesures redirigé')
+  }
+  for(const suffixe of ['','-wal','-shm','-journal']){
+    const cible=join(dir,'evenements.sqlite'+suffixe)
+    const stat=lstatSync(cible,{throwIfNoEntry:false})
+    if(stat&&(!stat.isFile()||stat.nlink!==1))throw Error('Lien de journal refusé')
+  }
   const db=new DatabaseSync(join(dir,'evenements.sqlite'))
   db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS suivi (debut INTEGER); CREATE TABLE IF NOT EXISTS faits (seq INTEGER PRIMARY KEY, id TEXT UNIQUE, source TEXT, corps TEXT);')
   db.prepare('INSERT INTO suivi SELECT ? WHERE NOT EXISTS(SELECT 1 FROM suivi)').run(maintenant)

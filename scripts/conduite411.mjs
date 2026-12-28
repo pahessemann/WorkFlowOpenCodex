@@ -2,18 +2,18 @@ import fs from 'node:fs'
 import {join} from 'node:path'
 import {cadrer,autoriser,transmettre,accuser} from './cadrage411.mjs'
 import {planifier,integrer} from './plan411.mjs'
-import {verifier,conserver,empreinte,audit} from './preuves411.mjs'
+import {verifier,conserver,empreinte,audit,stockage} from './preuves411.mjs'
 import {journal,synthese,mesurer} from './mesures411.mjs'
 import {diagnostic,regrouper,finaliser,conditionsCampagne,clore,reprendre} from './fin411.mjs'
 
 const profil=c=>c.profil_id||'courant'
 const hote=c=>c.conduite411?.source||c.hote||'local'
 function avecJournal(cfg,fn){
-  const j=journal({racine:cfg.etat,hote:hote(cfg),profil:profil(cfg)})
+  const j=journal({racine:stockage(cfg),hote:hote(cfg),profil:profil(cfg)})
   try{return fn(j)}finally{j.fermer()}
 }
 export function stats(cfg){
-  if(!fs.existsSync(join(cfg.etat,'mesures',profil(cfg),'evenements.sqlite')))return {silencieux:true,groupes:[]}
+  if(!fs.existsSync(join(stockage(cfg),'mesures',profil(cfg),'evenements.sqlite')))return {silencieux:true,groupes:[]}
   return avecJournal(cfg,j=>synthese(j.lire(),j.debut))
 }
 export function noterTransition(cfg,nom,res){
@@ -29,7 +29,7 @@ export function garder(cfg,c,i,fichier,matrice){
   const b=fs.readFileSync(fichier)
   if(empreinte(b)!==matrice)throw Error('Preuve modifiée pendant la vérification')
   if(/-----BEGIN [A-Z ]*PRIVATE KEY-----|Bearer\s+\S+|(?:password|token|secret)\s*["']?\s*[:=]\s*["']?[^\s",]{6,}/i.test(b.toString()))throw Error('Expurger la preuve')
-  i.preuve411=conserver(cfg.etat,b,{mission:i.linear_id,cible:c.id,version:i.sha_valide||i.sha_reprise||c.fin411?.version||matrice,
+  i.preuve411=conserver(stockage(cfg),b,{mission:i.linear_id,cible:c.id,version:i.sha_valide||i.sha_reprise||c.fin411?.version||matrice,
     critere:'recette',profil:profil(cfg),suivi:true})
 }
 export function bilan(cfg,c,items){
@@ -42,7 +42,7 @@ export function bilan(cfg,c,items){
 }
 export function controlerArchives(cfg,c,items,maintenant=Date.now()){
   const liens=items.map(i=>i.preuve411).filter(Boolean)
-  const r=audit(cfg.etat,liens,profil(cfg),maintenant)
+  const r=audit(stockage(cfg),liens,profil(cfg),maintenant)
   for(const v of r.resultats){
     const ref=liens.find(l=>l.mission===v.mission&&l.id===v.id)
     if(v.ok)ref.controleLe=v.controleLe

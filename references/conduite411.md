@@ -79,3 +79,7 @@ Avant validation du contrat, le responsable renseigne la politique locale de con
 ```
 
 Le champ transversal à faux maintient l'attente de recette commune. Renseigner sous la mission un constat de même version et révision avec le résultat réel. Ajouter les cibles attendues dans fin pour une mise en service. Les critères de qualité renforcés se définissent par identifiant de tâche sous qualite. Le plan optionnel utilise les capacités locales de conduite411.hotes. Pour une reprise après trois échecs, consigner sous reprises le diagnostic, la méthode précédente, la nouvelle méthode et la décision à usage unique du titulaire. Le pilote conserve le nombre d'essais de chaque cycle.
+
+## Volume de données
+
+Pour dissocier les nouvelles mesures et preuves du registre, définir dans la configuration privée de l'hôte `conduite411.stockage` avec `racine` (répertoire absolu existant, privé, sans redirection) et `profil` (identifiant du profil actif, ou `courant` en mode historique). Le pilote isole les données du profil dans un sous-répertoire. Si la destination manque ou change de profil, le pilote refuse les écritures concernées. Définir cette destination avant la première mesure. Un changement ultérieur exige de transférer et relire les preuves existantes avant la bascule. En l'absence de ce réglage, les versions compatibles conservent le répertoire d'état initial.

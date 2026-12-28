@@ -2,6 +2,18 @@ import fs from 'node:fs'
 import {join,dirname,resolve,relative,isAbsolute} from 'node:path'
 import {gzipSync,gunzipSync} from 'node:zlib'
 import {createHash,randomUUID} from 'node:crypto'
+// La destination est fournie par la configuration de confiance de cet hôte.
+export function stockage(cfg){
+  const cible=cfg.conduite411?.stockage
+  if(cible===undefined)return cfg.etat
+  const p=cfg.profil_id||'courant'
+  if(cible.profil!==p||!isAbsolute(cible.racine)||!fs.lstatSync(cible.racine).isDirectory()||
+     fs.realpathSync.native(cible.racine)!==resolve(cible.racine))throw Error('Destination de stockage non vérifiée')
+  const racine=resolve(cible.racine,empreinte(p))
+  if(fs.existsSync(racine)&&(!fs.lstatSync(racine).isDirectory()||fs.realpathSync.native(racine)!==racine))
+    throw Error('Répertoire de profil non vérifié')
+  return racine
+}
 const jour=86400000, Mio=1048576
 export const empreinte=b=>createHash('sha256').update(b).digest('hex')
 
