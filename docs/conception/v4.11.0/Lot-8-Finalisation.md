@@ -1,0 +1,83 @@
+# V4.11.0 · Lot 8/8 · Finalisation des travaux
+
+**Conception par délégation · À réaliser et qualifier.** Terminer au premier moment où le résultat demandé est démontré et où toutes les obligations du mandat sont satisfaites. S'il reste une action, l'utilisateur doit pouvoir identifier immédiatement laquelle, qui peut agir et ce qui permettra de conclure.
+
+## Deux parcours
+
+**« Corrige cette faute dans le fichier. »** Le cadreur garde le fil. L'exécutant corrige le texte, relit la ligne et contrôle la différence. Réponse possible dans ce même fil, « Libellé corrigé et vérifié. Seule la ligne demandée a changé. » La mission s'arrête là.
+
+**« Prépare cette version pour une mise en service après mon accord. »** Une fois la version qualifiée, le responsable présente le résultat, les limites, la cible et la possibilité de retour arrière. Il rappelle la décision attendue au moment utile. L'accord de préparation ne permet aucune installation. Si la mission inclut la mise en service, elle reste en attente à cette étape. Si elle s'arrête au dossier de préparation, le dossier peut être terminé et la mise en service reste distincte.
+
+## Douze décisions
+
+### 8.1 · Déduire la fin du mandat existant
+
+Lire la demande validée par CADRE, ses critères, les droits du lot 4 et les obligations du profil. Réutiliser ce qui est connu. Une réponse, une analyse ou une correction locale hors suivi s'achève avec son résultat et le contrôle pertinent du lot 5. Aucun formulaire de clôture, fichier de bilan, agent, ticket, campagne, notification ou délai supplémentaire. Le volume du changement ne suffit jamais à autoriser une opération sensible.
+
+### 8.2 · Rendre visibles les étapes réellement franchies
+
+| Repère | Fait nécessaire | Exemple si la suite manque |
+|---|---|---|
+| Résultat disponible | Version ou livrable identifiable, accessible dans le périmètre prévu | Correctif prêt, intégration en attente |
+| Vérifié sur la cible | Observation du résultat demandé sur la cible et la version prévues | Installation effectuée, vérification indisponible |
+| Clôturé | Obligations remplies et fin enregistrée pour le périmètre suivi | Recette réussie, clôture en attente de confirmation |
+
+Ces repères se déduisent des faits disponibles. Ils ne créent aucun nouvel état obligatoire dans les outils. Une cible peut être un fichier local. Pour une livraison, distinguer explicitement préparation, installation constatée et fonctionnement vérifié. Une étape inapplicable ne produit aucune attente. Un abandon, une pause et un report accepté conservent leur motif et restent distincts d'une réussite.
+
+### 8.3 · Contrôler une seule fois les conditions de clôture
+
+Avant toute déclaration de réussite, manuelle ou automatique, appliquer la même règle au périmètre concerné. Sur un suivi existant, réunir la révision du mandat, la version exacte, les cibles, les critères, les dépendances obligatoires et les droits en vigueur. Reprendre les verdicts valides du lot 5. Un critère obligatoire en échec ou non vérifié bloque la réussite. Un critère sans objet doit avoir un motif valable. Une dérogation autorisée reste visible.
+
+Relire les preuves requises selon le lot 6. Vérifier l'absence d'incident qui invalide le résultat ou rend l'effet incertain. Recontrôler la révision avant d'enregistrer la fin. Si elle a changé, ne recalculer que les conclusions touchées. Sur le parcours court, la lecture du résultat et le contrôle déjà réalisé suffisent.
+
+### 8.4 · Respecter la limite entre modification, intégration et livraison
+
+Le mandat indique jusqu'où aller. Une modification locale ne déclenche aucune publication implicite. Si l'intégration est demandée, identifier la révision réellement intégrée et les contrôles exigés sur cette composition. Préserver les modifications préexistantes et les travaux voisins. Avant toute fusion, vérifier les effets automatiques connus, dont un déploiement éventuel. Si l'effet dépasse les droits du mandat ou reste indéterminé, conserver le travail prêt et s'arrêter avant le déclencheur.
+
+### 8.5 · Rappeler la mise en service au moment utile
+
+Lorsque la version est prête et qu'un accord reste nécessaire, présenter dans le fil responsable un rappel unique pour cette version, cette cible et cette portée. Donner les résultats utiles, les réserves, l'impact, les conditions d'arrêt, le retour arrière possible et le geste exact attendu. Si un prérequis obligatoire manque, annoncer le prérequis et son responsable avant de demander une décision de mise en service.
+
+Avant l'action, revérifier l'autorisation, la version, la cible et le point de retour. Une autorisation explicite déjà valide pour le même geste suffit. Si un changement sort de son périmètre, demander uniquement l'arbitrage devenu nécessaire. Après installation, observer la version réellement servie et tester le comportement essentiel. Si l'effet reste inconnu, appliquer le lot 7 avant toute relance ou restauration. Un retour arrière requiert lui aussi un mandat adapté et un contrôle de son résultat.
+
+### 8.6 · Remettre un livrable utilisable
+
+Pour une tâche suivie, vérifier l'accès au résultat dans les conditions prévues pour son destinataire, y compris pour un document hors dépôt. Écarter une référence limitée à un répertoire temporaire promis au retrait. Vérifier toute copie exigée avant remise. Si la politique permet une copie différée après clôture, maintenir la protection de la dernière copie et la responsabilité de la sauvegarde jusqu'à confirmation. Le contrôle ultérieur à J+7 n'impose aucune semaine d'attente et ne s'applique pas aux corrections ponctuelles hors suivi.
+
+### 8.7 · Conclure au bon niveau
+
+Pour une campagne, examiner les travaux obligatoires, leur intégration et les critères communs sur les versions compatibles réellement retenues. Une dernière tâche terminée déclenche cet examen. Une recette transversale manquante maintient la campagne ouverte. Un report doit être autorisé, délimité et visible dans le résultat. Un travail indépendant hors périmètre ne retient pas la campagne.
+
+CADRE conserve les arbitrages. AUTO coordonne la fin de l'exécution dans ses droits. Dès que la dernière obligation tombe et que le mandat autorise la clôture, finaliser dans le cycle courant, sans attendre une relance humaine ou le lendemain.
+
+### 8.8 · Éviter les doubles clôtures et les fins perdues
+
+Au dernier résultat, au retour d'une dépendance ou à la reprise du suivi, un seul responsable autorisé engage la clôture. Identifier l'opération par le périmètre, la révision et l'action. Contrôler le propriétaire, la pause, les annulations et la révision lors de la transition. Une intervention concurrente oblige à relire l'état effectif.
+
+Distinguer ce qui est confirmé, encore dû et incertain pour chaque destination déjà autorisée. En cas de coupure, relire la destination et reprendre uniquement ce qui manque. Ne rejouer aucune écriture à effet incertain. Une formalité obligatoire en attente reste visible même si un outil a déjà enregistré la fin. Une formalité facultative ne bloque pas la remise. Le suivi existant reprend les fins interrompues, sans nouveau service permanent. Aucune écriture externe implicite.
+
+### 8.9 · Restituer la suite en une lecture
+
+Dans le fil d'origine, dire ce qui est utilisable maintenant, le contrôle réalisé et la limite éventuelle. Si une intervention est indispensable, préciser qui agit et ce que son accord autorise. Afficher une seule demande pour une même décision en attente, la rappeler avec ses options si l'utilisateur revient dessus. Laisser le détail accessible à la demande. Pour un parcours court, une phrase et la ligne d'état habituelle suffisent.
+
+Exemples pour une livraison suivie, selon les faits observés.
+
+- « Version prête. Recette isolée réussie. Ton accord autoriserait l'installation sur les deux cibles et les contrôles après installation. »
+- « Une cible sur deux vérifiée. Le responsable de la livraison vérifie la seconde. Aucune action attendue de ta part. »
+- « Les deux cibles servent la version attendue. Parcours principal vérifié. Clôture confirmée. »
+
+### 8.10 · Libérer les ressources sans perdre le travail
+
+Après confirmation du résultat et de sa remise, libérer uniquement les ressources attribuées à cette mission et devenues inutiles. Un agent occupé, un travail local non sauvegardé, une preuve unique ou un autre consommateur empêchent le retrait concerné. Différer cette opération seule si elle est facultative. Respecter les règles de conservation et de récupération du profil.
+
+N'archiver que les fils éligibles, au repos, après le dernier retour vérifié et selon les droits existants. Préserver les fils permanents et les conversations partagées. Un archivage manuel ne vaut ni validation ni ordre de recréer le chat. Le suivi ne doit pas faire réapparaître un fil archivé.
+
+### 8.11 · Traiter un défaut tardif sans effacer l'historique
+
+Conserver le résultat initial daté, sa portée et ses preuves. Relier le fait nouveau à la version concernée. Distinguer une preuve devenue illisible, une régression apparue depuis et un résultat initial erroné. Corriger l'information trompeuse dès qu'elle est établie. En cas de risque actuel, appliquer le lot 7 dans les limites du mandat. Vérifier les droits avant toute réouverture ou action corrective. Ne reprendre que le périmètre touché. Aucun redémarrage global ou nouveau ticket par défaut.
+
+### 8.12 · Mesurer ce qui retarde vraiment la fin
+
+Pour les travaux déjà suivis, distinguer le délai entre disponibilité et vérification, l'attente de décision, puis le délai entre dernière obligation satisfaite et clôture confirmée. Distinguer aussi le retard d'archivage. Utiliser les horloges et la gestion des chevauchements du lot 1. Une date inconnue reste inconnue. Comparer les parcours de même nature.
+
+Suivre les fins annoncées à tort, les effets dupliqués, les reprises inutiles, les clôtures prêtes sans responsable et les sollicitations évitables. Pendant les 30 jours d'observation silencieuse, aucune nouvelle relance issue des statistiques. Les contrôles obligatoires et les demandes nécessaires au mandat restent actifs. Sur le parcours court, viser zéro opération de gestion supplémentaire.
