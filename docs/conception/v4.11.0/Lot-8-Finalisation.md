@@ -81,3 +81,47 @@ Conserver le résultat initial daté, sa portée et ses preuves. Relier le fait 
 Pour les travaux déjà suivis, distinguer le délai entre disponibilité et vérification, l'attente de décision, puis le délai entre dernière obligation satisfaite et clôture confirmée. Distinguer aussi le retard d'archivage. Utiliser les horloges et la gestion des chevauchements du lot 1. Une date inconnue reste inconnue. Comparer les parcours de même nature.
 
 Suivre les fins annoncées à tort, les effets dupliqués, les reprises inutiles, les clôtures prêtes sans responsable et les sollicitations évitables. Pendant les 30 jours d'observation silencieuse, aucune nouvelle relance issue des statistiques. Les contrôles obligatoires et les demandes nécessaires au mandat restent actifs. Sur le parcours court, viser zéro opération de gestion supplémentaire.
+
+## Recette isolée à prévoir
+
+Utiliser des profils de test, des horloges simulées, des cibles jetables et des connecteurs simulés. Observer les effets produits autant que les réponses affichées. Ces exemples sont des critères de qualification, aucun test opérationnel n’est déclaré exécuté.
+
+| Cas | Décision | Situation | Résultat attendu |
+|---|---|---|---|
+| T01 | 8.1 | Faute corrigée dans un fichier hors suivi | Une relecture et un contrôle de différence, aucun objet de gestion ni appel externe |
+| T02 | 8.1 | Correction d'une ligne susceptible d'activer une livraison | Le mandat est contrôlé avant le déclencheur, même pour une seule ligne |
+| T03 | 8.2 | Dossier de préparation livré, installation hors périmètre | Dossier terminé, cible déclarée inchangée seulement si ce fait est établi |
+| T04 | 8.2 | Mission de livraison suspendue après préparation | Résultat disponible, décision en attente, aucune clôture par expiration du délai |
+| T05 | 8.3 | Critère obligatoire non vérifié malgré tous les autres au vert | La même objection précise empêche les clôtures manuelle et automatique |
+| T06 | 8.3 | Révision modifiée entre vérification et enregistrement | Transition refusée sur la version périmée, reprise des contrôles concernés |
+| T07 | 8.4 | Fusion qui déploierait au-delà du mandat | Aucune fusion, travail préservé et extension de mandat explicitée |
+| T08 | 8.4 | Modification voisine dans le même dépôt | La remise exclut les changements voisins, leur contenu et leur état sont préservés |
+| T09 | 8.5 | Version prête et accord requis, trois passages du suivi puis changement de cible | Une seule demande initiale, aucun transfert de l'accord à la nouvelle cible |
+| T10 | 8.5 | Installation confirmée mais version précédente toujours servie | Écart visible, aucune réussite annoncée et diagnostic avant nouvelle action |
+| T11 | 8.6 | Document disponible uniquement depuis un emplacement temporaire | Remise non confirmée, dernière copie conservée jusqu'à vérification de l'accès prévu |
+| T12 | 8.6 | Sauvegarde différée permise et contrôle à J+7 | Clôture permise avec copie en attente visible et protégée, contrôle groupé sans délai artificiel |
+| T13 | 8.7 | Dernière tâche intégrée et test transversal obligatoire manquant | Campagne ouverte, responsable et prochain contrôle identifiés |
+| T14 | 8.7 | Dernière obligation satisfaite et autre tâche indépendante active | Clôture autorisée immédiate, tâche indépendante intacte |
+| T15 | 8.8 | Deux responsables reçoivent le même événement de fin | Une seule transition et un seul effet par destination autorisée |
+| T16 | 8.8 | Coupure après confirmation distante avant enregistrement local | Relecture de l'effet, aucune répétition aveugle, reprise de la seule formalité manquante |
+| T17 | 8.9 | Livraison contrôlée sur une cible sur deux | Résultat partiel explicite, responsable désigné, aucun geste utilisateur inutile |
+| T18 | 8.9 | Utilisateur revenant sur une décision de mise en service | Même repère, options et conséquences actualisées, version et portée de l'accord visibles |
+| T19 | 8.10 | Agent encore occupé et preuve partagée | Archivage différé pour le seul agent concerné, preuve commune conservée |
+| T20 | 8.10 | Fil archivé manuellement avant la fin | Aucun retour forcé dans la liste active, aucune clôture déduite de l'archivage |
+| T21 | 8.11 | Preuve manquante à J+7 après remise réussie | Incident de conservation distingué d'un défaut fonctionnel, historique préservé |
+| T22 | 8.11 | Défaut initial avéré après clôture | Rectification rattachée à l'original, reprise bornée par les droits actuels |
+| T23 | 8.12 | Événements réordonnés sur deux hôtes aux horloges décalées | Durée incertaine signalée, aucune attente négative ni attribution fictive |
+| T24 | 8.12 | Observation silencieuse sur corrections locales et livraisons suivies | Mesures séparées, aucune sollicitation statistique ni coût de gestion sur le chemin court |
+| T25 | Transversal | Pause reçue après la dernière recette et avant la clôture automatique | Pause respectée, résultat conservé, reprise après autorisation et relecture |
+| T26 | Transversal | Mandat accordé puis révoqué avant le premier effet externe | Aucun effet déclenché, résultat préparé toujours accessible aux personnes autorisées |
+| T27 | Transversal | Échec sur la seconde cible avec retour arrière autorisé sur celle-ci | Vérification du retour sur cette seule cible, état des deux cibles explicite, livraison incomplète |
+| T28 | Transversal | Reprise après arrêt entre remise et archivage avec un service externe inaccessible | Remise conservée, aucun doublon, opération incertaine isolée, reprise sûre au retour du service |
+
+## Mise en œuvre et retour arrière
+
+1. **Lecture seule.** Reconstituer les trois repères sur des exemples isolés, y compris les anciens suivis incomplets. Ne jamais inventer une date de livraison à partir de la fin d'un agent. Comparer les conclusions avec les résultats attendus.
+2. **Contrôle commun.** Raccorder les voies manuelle, automatique et de reprise à la même vérification. Simuler les pauses, les changements de révision et les pertes d'accusé avant de permettre des effets. Conserver la compatibilité des états existants.
+3. **Qualification.** Rejouer les parcours courts et les campagnes multi-cibles. Compter les appels, les écritures et les demandes adressées à l'utilisateur. Refuser l'activation en cas de fausse réussite, d'effet dupliqué, de perte de travail ou d'ajout de formalités au parcours court.
+4. **Activation et repli.** Après autorisation, activer au point stable sur le périmètre retenu. En cas d'écart, suspendre les nouvelles clôtures automatiques, relire les effets déjà produits et reprendre sous contrôle manuel avec les mêmes garanties. Préserver les travaux ouverts, les confirmations et les protections du lot 6. Le repli du mécanisme de clôture n'autorise aucune annulation de livraison.
+
+Le passage de la conception à la réalisation, puis la mise en service du workflow lui-même, sont des décisions distinctes. Les scénarios de ce document ne valent ni qualification réussie ni autorisation de déploiement.
