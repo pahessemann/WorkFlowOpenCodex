@@ -1,4 +1,4 @@
-# WorkFlowOpenCodex · 4.10.0
+# WorkFlowOpenCodex · 4.11.0
 
 Avec `$dev`, vous pilotez un projet depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous revenez, vous retrouvez les choix validés, les tests effectués et la prochaine action.
 
@@ -18,6 +18,10 @@ Dans Codex, ouvrez **ACCUEIL** avec `$dev accueil`. Indiquez le résultat souhai
 | Suivre plusieurs travaux | [`$dev point`](references/point.md) réunit campagnes, cadrages et DEV indépendants. `$dev tableau` ouvre la vue interactive. |
 
 **Pour essayer le tableau sans installation**, téléchargez et décompressez [la branche principale](https://github.com/pahessemann/WorkFlowOpenCodex/archive/refs/heads/main.zip), puis ouvrez `assets/accueil/demo.html` dans votre navigateur. Les neuf vues utilisent des données fictives, hors ligne. Dans *Décisions*, sélectionnez une option pour voir ce que sa validation autorise.
+
+### 4.11.0 · Version candidate
+
+Cette branche prépare la prochaine version. Pour une installation stable, utilisez la version publiée sur main. Le pilote adapte le cadrage au risque, calcule les dépendances et refuse les clôtures prématurées. Une petite correction reste dans son fil. Les profils qui activent les mesures ont besoin de Node.js 24 et peuvent consulter `$dev stats`. Voir [les commandes, la qualification et les limites](references/conduite411.md).
 
 ### 4.10.0 · Préparer une demande avec le PROMPTEUR
 

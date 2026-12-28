@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.11.0 — Conduite adaptative des travaux
+
+Version candidate en qualification isolée. Cadrage progressif, planification des tâches compatibles et mandats limités. Contrôles de résultat, preuves durables, diagnostic des incidents et clôture vérifiée. Mesures locales facultatives et observation silencieuse pendant trente jours. Voir [le guide](references/conduite411.md).
+
 ## 4.10.0 — PROMPTEUR
 
 - Formulation progressive, bibliothèque, apprentissage supervisé, reprise et transmission vérifiée.
