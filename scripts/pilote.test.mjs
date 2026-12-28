@@ -1868,3 +1868,11 @@ test('4.9.3 · catalogue de délégation et alias', () => {
     assert.equal(r.catalogue, 'anthropic/' + modele);
   }
 });
+
+test('4.11.1 ACCUEIL donne la priorité au profil pro et ne confond pas sujet et profil', () => {
+  const message=P.premierMessageAccueil(configTest(), HAIKU);
+  for (const extrait of ['profil professionnel est le choix par défaut','sans demander « pro ou perso ? »',
+    'deux correctifs sur le portail','personnelle explicite','chat libre reste hors workflow',
+    'Conserver le profil des fils existants','indications se contredisent']) assert.ok(message.includes(extrait),extrait);
+  assert.ok(!message.includes('Si une ouverture demandée est ambiguë'));
+});

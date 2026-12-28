@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.11.1 — Profil professionnel par défaut dans ACCUEIL
+
+Une demande de cadreur ouvre directement le parcours professionnel. Le personnel explicite, les chats libres et les profils déjà liés restent isolés. ACCUEIL demande une précision en cas de contradiction ou de plusieurs destinations réelles.
+
 ## 4.11.0 — Conduite adaptative des travaux
 
 Le cadreur ajuste la profondeur du travail au besoin. Une correction locale reste dans le même fil. Pour les projets suivis, le pilote planifie les travaux compatibles, vérifie le mandat et contrôle les preuves avant la clôture. Trois échecs métier déclenchent un diagnostic.

@@ -90,10 +90,10 @@ function ouvrable(r, id) {
 
 function contexte(options) {
   exiger(objet(options) && Object.keys(options).every(k =>
-    ['profil', 'projet', 'chat', 'parent', 'perso', 'libre', 'nouveau', 'gestion'].includes(k)),
+    ['profil', 'projet', 'chat', 'parent', 'perso', 'libre', 'nouveau', 'gestion', 'accueil'].includes(k)),
     'Option de sélection inconnue.');
   const o = { ...options };
-  for (const k of ['perso', 'libre', 'nouveau', 'gestion']) {
+  for (const k of ['perso', 'libre', 'nouveau', 'gestion', 'accueil']) {
     exiger(o[k] === undefined || typeof o[k] === 'boolean');
   }
   exiger(!o.libre, 'Fil libre hors du pilote.');
@@ -137,6 +137,12 @@ function selectionner(r, o) {
     const ids = Object.keys(environnements).filter(i => environnements[i].type === 'personnel' && ouvrable(r, i));
     exiger(ids.length === 1, indisponible);
     id = ids[0];
+  }
+  // Uniquement une nouvelle ouverture demandée à ACCUEIL, sans contexte déjà lié.
+  if (!id && o.accueil) {
+    const pros = Object.keys(environnements).filter(i => environnements[i].type === 'professionnel' && ouvrable(r, i));
+    exiger(pros.length === 1, indisponible);
+    id = pros[0];
   }
   id ??= index.defaut;
   const env = environnements[id];

@@ -38,7 +38,7 @@ export function renouveler(api,op='plan',e={}) {
     const cle=hash(JSON.stringify([version,x.canal,x.id,x.model,prefixe]));
     const marqueur='[USAGE '+version+' '+x.canal+' '+cle+']';
     const prompt=prefixe+'\n'+marqueur+'\nCe premier tour vérifie seulement la prise de rôle. Lis les fichiers installés en lecture seule et contrôle la version avec node scripts/pilote.mjs version depuis le skill. Ne lance aucune tâche, aucun chat, aucune opération de maintenance ni notification. Réponds brièvement en indiquant ta version et ton rôle. '+
-      (x.canal.startsWith('relais')?'Attends la demande de la personne responsable.':'Rappelle la commande exacte pour un projet personnel et précise que seul ACCUEIL peut ouvrir ce fil sur demande explicite. Aucun projet à lancer.');
+      (x.canal==='accueil'?'Pour vérifier le routage, indique le profil et le rôle pour « besoin d’un cadreur pour deux correctifs du portail », puis distingue le cas personnel explicite et le chat libre. Simulation uniquement. Rappelle la commande exacte pour un projet personnel. Aucun projet à lancer.':x.canal.startsWith('relais')?'Attends la demande de la personne responsable.':'Rappelle la commande exacte pour un projet personnel et précise que seul ACCUEIL peut ouvrir ce fil sur demande explicite. Aucun projet à lancer.');
     const action=x.archiveEnAttente?'archiver':x.version===version && x.empreinte===hash(prefixe)?'conforme':x.reservation?'retrouver':'creer';
     if(x.reservation)exiger(x.reservation.cle===cle);
     return {...x,action,cle,marqueur,...(['creer','retrouver'].includes(action)?{prompt}:{})};

@@ -60,7 +60,7 @@ function verifierAdmission411(cfg,c,i){
       refuser('ADMISSION DIFFÉRÉE','Vérifier le plan, les conflits et la capacité')
   }
 }
-export const VERSION = '4.11.0';
+export const VERSION = '4.11.1';
 function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
 function api411(cfg){
   return {
@@ -2096,9 +2096,11 @@ export function premierMessageAccueil(cfg, modele) {
   return [
     '▣ ' + TITRE_ACCUEIL, 'Rôle technique AIDE · workflow $dev v' + VERSION + ' · poste local · ' + modele,
     'Lis ' + cheminSkill(cfg) + ' et references/aide.md. Pour une demande personnelle, choisir le parcours personnel avant toute lecture de profil. Pour un travail professionnel exclusivement, appliquer ensuite cette consigne : ' + lectureProfil,
+    'Pour une nouvelle demande de travail dans ACCUEIL, le profil professionnel est le choix par défaut. Une demande de cadreur en langage courant suffit. Sans indication personnelle, ouvrir le cadreur professionnel sans demander « pro ou perso ? », même si le dépôt reste à identifier. Le nom seul ne prouve aucun rattachement. Réserver le parcours personnel à une demande personnelle explicite ou à un contexte personnel vérifié. Un chat libre reste hors workflow. Conserver le profil des fils existants. Si des indications se contredisent, suspendre et poser une seule question ciblée. Ne jamais changer de profil après un refus.',
+    'Exemple, « J’ai besoin d’un cadreur pour deux correctifs sur le portail » ouvre un cadreur professionnel. « Mon projet » ne signifie pas « projet personnel ». Le cadreur peut identifier le dépôt ensuite, avant toute modification.',
     rappelPersonnel,
     'Sur demande explicite $dev prompt ou $dev p, lire references/prompteur.md et retrouver le principal. Préserver le CADRE direct et le chat libre.',
-    'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si une ouverture demandée est ambiguë, pose une seule question sur sa destination.',
+    'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si plusieurs destinations vérifiées restent possibles, pose une seule question sur la destination. Ne déduis pas une ambiguïté de la seule absence de profil.',
     'Pour $dev perso avec sujet, lire uniquement references/perso.md et appliquer scripts/perso-codex.mjs depuis le poste avant toute donnée métier. Le chat est visible dans Codex, le projet travaille sur l’hôte choisi. Pas de liaison 4.6 pour le personnel. Ne jamais relancer une ancienne demande. Sans sujet, demander uniquement le sujet. Attendre la relecture native et le reçu. En cas d’échec, aucun repli.',
     'Pour une autre commande $dev explicitement demandée, utilise le lanceur avec une fiche concise qui conserve tous les choix ouverts et respecte sa décision :',
     'node ' + pilote + ' lancer <commande> <arguments> --depuis-role AIDE --depuis-modele ' + modele + ' --fiche-stdin',
@@ -3276,7 +3278,7 @@ function executerBrut(argv, cfg = null) {
     const plan=commandeProfils(lireConfigProfil(cheminConfig(),{gestion:true}),nettoye,entree460());
     return plan;
   }
-  const C=()=>cfg||(cfg=lireConfig(cheminConfig(),routageActif()?{projet:typeof o.projet==='string'?o.projet:undefined}:{}));
+  const C=()=>cfg||(cfg=lireConfig(cheminConfig(),routageActif()?{accueil:cmd==='lancer' && o['depuis-role']==='AIDE',projet:typeof o.projet==='string'?o.projet:undefined}:{}));
   if((routageActif()||cfg?.profils_actifs||process.env.PILOTE_PERSO)&&
       !['version','badge','aide'].includes(cmd)&&C().profil_type==='personnel'&&
       !['global','decisions','accueil-action','sauvegarder','sauvegardes','restaurer','horloge-sauvegardes','coordination','contexte','tableau','memoire','reveil'].includes(cmd))

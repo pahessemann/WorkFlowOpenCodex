@@ -495,3 +495,30 @@ test('V47 une seconde organisation même désactivée bloque le routage et la mo
   assert.throws(()=>b.lire({gestion:true}),/seule organisation/);
   assert.throws(()=>b.gerer(['creer','seconde']),/seule organisation/);
 });
+
+test('4.11.1 ACCUEIL ouvre en professionnel sans indication et respecte un rattachement existant', t => {
+  const b = banc(t, 'ocre');
+  for (const defaut of ['ocre', null, 'bleu']) {
+    b.index.defaut = defaut;
+    b.enregistrer();
+    const c=b.lire({ accueil:true, nouveau:true });
+    assert.equal(c.profil_type, 'professionnel');
+    assert.equal(c.cadreur_neuf_par_defaut, true);
+    assert.equal(b.lire({ accueil:true, projet:'projet-ocre' }).profil_id, 'ocre');
+  }
+  assert.throws(() => b.lire({ accueil:true, projet:'projet-bleu', parent:'ocre' }), /contradictoire/);
+  assert.throws(() => b.lire({ accueil:true, libre:true }), /hors du pilote/);
+  assert.throws(() => b.lire({ accueil:true, projet:'absent' }), /absent ou ambigu/);
+  assert.throws(() => b.lire({ accueil:true, perso:true }), /indisponible/);
+  b.index.profils.ocre.actif=false;
+  b.enregistrer();
+  assert.throws(() => b.lire({ accueil:true }), /indisponible/);
+});
+test('4.11.1 personnel explicite ou fil personnel lié, aucun repli sur le professionnel', t => {
+  const b=banc(t);
+  const c=b.lire({ accueil:true, perso:true });
+  assert.equal(c.profil_type, 'personnel');
+  rattacherFil(c,'prive-1');
+  assert.equal(b.lire({ accueil:true, chat:'prive-1' }).profil_type,'personnel');
+  assert.throws(() => b.lire({ accueil:true }), /indisponible/);
+});
