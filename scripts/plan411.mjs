@@ -17,7 +17,8 @@ export function graphe(taches){
   const g=new Map(),ordre=[],pile=new Set(),vus=new Set()
   for(const x of taches){
     if(!x.id||g.has(x.id)||!Number.isFinite(x.duree)||x.duree<0)throw Error('Tâche invalide')
-    g.set(x.id,{...x,apres:x.apres||[],priorite:x.priorite??3})
+    if(x.ecrit?.some(p=>!p||p.replaceAll('\\','/').split('/').includes('..')))throw Error('Chemin non normalisé')
+    g.set(x.id,{...x,duree:x.fini?0:x.duree,apres:x.apres||[],priorite:x.priorite??3})
   }
   function visiter(id){
     if(pile.has(id))throw Error('Cycle de dépendances')

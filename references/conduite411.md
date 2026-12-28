@@ -31,6 +31,7 @@ Pour les opérations de calcul, appeler `node scripts/pilote.mjs conduite <opér
 | fin, etat | Simuler la remise ou lire les obligations d'une campagne. Distinguer disponibilité, contrôle sur chaque cible et clôture. |
 | reconcilier, preuves | Sous verrou, reprendre une fin autorisée ou contrôler les preuves arrivées à échéance. |
 | reprise | Transférer une mission après arrêt vérifié, autorisation et contrôle du titulaire et de la révision. |
+| debut, fin-intervalle | Ouvrir un intervalle local identifié par id, mission et type. Le fermer avec le même id. Arrêter la mesure avant une pause. Une rupture d'horloge rend la durée incertaine. |
 | mesure, chronologie | Ajouter une mesure locale sans conversation brute ou calculer les durées d'une mission. |
 | export, import | Échanger un lot différentiel avec un pair configuré et conserver le curseur confirmé. Utiliser uniquement le transport autorisé du profil. |
 
@@ -53,3 +54,28 @@ Après la dernière obligation, réconcilier la fin dans le cycle courant. Si un
 ## Qualification et repli
 
 Jouer les tests Node et le catalogue d'évaluations avec une configuration et un état temporaires. Vérifier séparément les transports, les connecteurs autorisés et les supports physiques avant de les activer. Pour revenir en arrière, suspendre les actions automatiques, rapprocher les effets déjà produits, reprendre le socle précédent au point stable et conserver l'état et les preuves. Aucun déploiement implicite.
+
+## Relier une mission au pilote
+
+Avant validation du contrat, le responsable renseigne la politique locale de confiance. Exemple de forme minimale pour une campagne fictive dont la révision autorise l'exécution et la clôture après recette. L'échéance initiale à zéro rend volontairement cet exemple inactif. Utiliser une échéance autorisée en millisecondes depuis l'époque Unix et un identifiant unique pour chaque mandat.
+
+```json
+{
+  "conduite411": {
+    "mesures": true,
+    "preuves": true,
+    "mandats": {
+      "demo": {
+        "id": "accord-1", "profil": "courant", "source": "cadre",
+        "revision": 1, "responsable": "auto", "cible": "demo",
+        "version": "revision-verifiee", "expire": 0, "permissions": ["realiser", "clore"]
+      }
+    },
+    "missions": {
+      "demo": {"fin": {"automatique": true, "transversal": false}}
+    }
+  }
+}
+```
+
+Le champ transversal à faux maintient l'attente de recette commune. Renseigner sous la mission un constat de même version et révision avec le résultat réel. Ajouter les cibles attendues dans fin pour une mise en service. Les critères de qualité renforcés se définissent par identifiant de tâche sous qualite. Le plan optionnel utilise les capacités locales de conduite411.hotes. Pour une reprise après trois échecs, consigner sous reprises le diagnostic, la méthode précédente, la nouvelle méthode et la décision à usage unique du titulaire. Le pilote conserve le nombre d'essais de chaque cycle.

@@ -41,6 +41,7 @@ export function reprendre(etat,x,mandat){
   if(etat.revision!==x.revision||etat.proprietaire!==x.ancien||!x.ancienArrete||!x.exclusif||
     !x.successeur||x.ancien===x.successeur||x.effet!=='absent'||etat.pause||etat.archive||
     !autoriser(mandat,{...x,agent:x.successeur,action:'reprendre'}).autorise)throw Error('Reprise non sûre')
+  etat.responsable=x.successeur
   etat.proprietaire=x.successeur
   etat.revision++
   return etat.revision
@@ -68,19 +69,33 @@ export function finaliser(x){
 }
 export function conditionsCampagne(cfg,c,items){
   const contrat=c.fin411||{}
-  const incompletes=items.filter(i=>i.statut!=='close'&&!i.reportAutorise)
+  const politique=cfg.conduite411?.missions?.[c.id]
+  const m=cfg.conduite411?.mandats?.[c.id]
+  const invalide=contrat.mandat&&(!autoriser(m,{mandat:contrat.mandat,agent:contrat.responsable,action:'clore',
+    cible:c.id,revision:contrat.revision,version:contrat.version,profil:cfg.profil_id||'courant'}).autorise||
+    contrat.proprietaire!==contrat.responsable)
+  const cible=politique?.fin?.cibles
+  const observation=politique?.constat
+  const actuel=observation&&observation.version===contrat.version&&observation.revision===contrat.revision
+  const suivi=actuel?{
+    transversal:observation.transversal??contrat.transversal,
+    copieConfirmee:observation.copieConfirmee??contrat.copieConfirmee,
+    recu:observation.recu??contrat.recu,
+    cibles:cible?.map(t=>observation.cibles?.find(x=>x.id===t.id)||t)??contrat.cibles
+  }:{}
+  const incompletes=items.filter(i=>i.statut!=='close'&&!(i.reportAutorise&&i.reportMotif&&i.reportDecision))
   const manquantes=[]
   for(const i of items){
     if(i.statut!=='close')continue
     if(i.preuve411){
       const r=i.preuve411
       try{
-        if(r.mission!==i.linear_id||r.profil!==(cfg.profil_id||'courant')||r.version!==(i.sha_valide||i.sha_reprise||r.version)||r.cible!==c.id)throw Error()
+        if(r.mission!==i.linear_id||i.qualite411?.accepte===false||r.profil!==(cfg.profil_id||'courant')||r.version!==(i.sha_valide||i.sha_reprise||r.version)||r.cible!==c.id)throw Error()
         lire(cfg.etat,r)
       }catch{manquantes.push(i.linear_id)}
     }else if(c.fin411)manquantes.push(i.linear_id)
   }
-  const r=finaliser({...contrat,mission:c.id,pause:c.statut==='en_pause'||contrat.pause,
+  const r=finaliser({...contrat,...suivi,mission:c.id,revoque:invalide||contrat.revoque,pause:c.statut==='en_pause'||contrat.pause,
     disponible:!incompletes.length&&contrat.disponible!==false,
     verifie:!manquantes.length&&contrat.verifie!==false,manquant:contrat.manquant||!!c.arret||
       items.some(i=>i.arret||i.incident411||i.copieEnAttente&&!i.copieDiffereeAutorisee)})

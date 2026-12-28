@@ -32,6 +32,34 @@ import {conduire,stats,bilan,garder,controlerArchives,noterTransition} from './c
 import {clore,conditionsCampagne} from './fin411.mjs'
 import {empreinte} from './preuves411.mjs'
 import {planifier} from './plan411.mjs'
+import {autoriser as droit411} from './cadrage411.mjs'
+import {verifier as qualite411} from './preuves411.mjs'
+function preparer411(cfg,c){
+  const politique=cfg.conduite411?.missions?.[c.id]
+  if(!politique||c.fin411)return
+  const m=cfg.conduite411?.mandats?.[c.id]
+  if(!m||m.cible!==c.id||!m.version||m.profil!==(cfg.profil_id||'courant')||!Number.isInteger(m.revision))
+    refuser('MANDAT INVALIDE','Contrat de mission incomplet')
+  c.fin411={...politique.fin,revision:m.revision,attendue:m.revision,version:m.version,
+    responsable:m.responsable,proprietaire:m.responsable,mandat:m.id}
+  if(politique.plan)c.plan411=structuredClone(politique.plan)
+}
+function verifierAdmission411(cfg,c,i){
+  if(!c.fin411?.mandat)return
+  const m=cfg.conduite411?.mandats?.[c.id],f=c.fin411
+  const v=droit411(m,{mandat:f.mandat,profil:cfg.profil_id||'courant',revision:f.revision,
+    version:f.version,cible:c.id,action:'realiser',agent:f.responsable})
+  if(!v.autorise||c.statut!=='en_cours'||f.pause||f.revoque||i.arret||f.proprietaire!==f.responsable)
+    refuser('MANDAT INACTIF',v.motif||'Vérifier le titulaire et la pause')
+  if(c.plan411){
+    const taches=c.plan411.taches.map(t=>({...t,fini:issues(c).some(x=>x.linear_id===t.id&&x.statut==='close')}))
+    const actifs=issues(c).filter(x=>['preflight','en_cours','revue','recette'].includes(x.statut)&&x.linear_id!==i.linear_id)
+    const actives=actifs.map(x=>taches.find(t=>t.id===x.linear_id)||{id:x.linear_id})
+    const r=planifier({...c.plan411,taches,actives,hotes:cfg.conduite411?.hotes||[]})
+    if(!r.liste.some(x=>x.id===i.linear_id&&x.hote===(cfg.conduite411?.source||cfg.hote)))
+      refuser('ADMISSION DIFFÉRÉE','Vérifier le plan, les conflits et la capacité')
+  }
+}
 export const VERSION = '4.11.0';
 function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
 function api411(cfg){
@@ -377,7 +405,7 @@ export function composer(cfg, { nom, projet, ids = [], depuis, mode = 'auto', ho
 export function validerContrat(cfg, nom) {
   const f = path.join(dossierCampagnes(cfg), nom + '.contrat.md');
   if (!fs.existsSync(f)) refuser('CONTRAT NON VALIDÉ', 'contrat absent : ' + f);
-  return modifierCampagne(cfg, nom, (c) => { c.contrat_valide = true; c.contrat = f; return { campagne: nom, contrat_valide: true }; });
+  return modifierCampagne(cfg, nom, (c) => { preparer411(cfg,c); c.contrat_valide = true; c.contrat = f; return { campagne: nom, contrat_valide: true }; });
 }
 export function lancer(cfg, nom, mode) {
   return modifierCampagne(cfg, nom, (c) => {
@@ -425,7 +453,14 @@ export function statutIssue(cfg, nom, id, statut, preuve, { attend = null, quoi 
   const avant411=statut==='close'?lireCampagne(cfg,nom):null
   const hash411=avant411&&(cfg.conduite411?.preuves||avant411.fin411)&&preuve&&fs.existsSync(preuve)&&fs.statSync(preuve).isFile()&&fs.statSync(preuve).size<=16777216?empreinte(fs.readFileSync(preuve)):null
   const nbCriteres = statut === 'close' ? (cfg.workflow_autonome === true ? verifierPreuveAutonome(id, preuve) : verifierPreuveRecette(id, preuve)) : 0;
-  let favLevee = false; const res = modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); const avant = i.statut; if (i.revue_favorable && avant !== statut && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { delete i.revue_favorable; favLevee = true; } if (statut === 'close' && i.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c); const att = i.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } i.statut = statut; if (i.poste === 'retour') { delete i.poste; delete i.poste_tache; delete i.poste_resultat; delete i.poste_retour; } if (statut === 'close') { if(c.statut==='en_pause'||c.maj!==avant411.maj)refuser('CLÔTURE PRÉMATURÉE','Campagne en pause ou révision modifiée')
+  let favLevee = false; const res = modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); const avant = i.statut; if (i.revue_favorable && avant !== statut && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { delete i.revue_favorable; favLevee = true; } if (statut === 'close' && i.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c); const att = i.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } i.statut = statut; if (i.poste === 'retour') { delete i.poste; delete i.poste_tache; delete i.poste_resultat; delete i.poste_retour; } if (statut === 'close') { if(c.statut==='en_pause'||c.maj!==avant411.maj||JSON.stringify(issues(avant411).find(x=>x.linear_id===id)?.sha_valide)!==JSON.stringify(i.sha_valide))refuser('CLÔTURE PRÉMATURÉE','Campagne en pause ou révision modifiée')
+    const exigences=cfg.conduite411?.missions?.[nom]?.qualite?.[id]
+    if(exigences){
+      const matrice=lireJson(preuve,null)
+      const qualite=qualite411({...exigences,suivi:true,version:i.sha_valide||c.fin411?.version},matrice?.observations||[])
+      if(!qualite.accepte)refuser('RECETTE INCOMPLÈTE','Contrôles obligatoires manquants')
+      i.qualite411=qualite
+    }
     garder(cfg,c,i,preuve,hash411)
     i.close_le = new Date().toISOString(); i.preuve_recette = path.resolve(preuve); i.criteres_couverts = nbCriteres; } else if (statut !== 'fusionnee') { delete i.close_le; delete i.preuve_recette; if(i.preuve411){(i.historique411??=[]).push(i.preuve411);delete i.preuve411;} }
     if (attend) i.arret = creerArret(attend, quoi, rappel, irreversible); else if (avant !== statut) delete i.arret; // un changement de statut sans --attend lève l'arrêt (v2.6)
@@ -438,11 +473,23 @@ export function statutIssue(cfg, nom, id, statut, preuve, { attend = null, quoi 
 export function essai(cfg, nom, id, resultat, retour) {
   return modifierCampagne(cfg, nom, (c) => {
     const i = trouverIssue(c, id);
+    if(resultat==='reprise'){
+      const d=cfg.conduite411?.reprises?.[nom]?.[id]
+      const m=cfg.conduite411?.mandats?.[nom]
+      if(!d?.cause||!d.methode||!d.decision||!d.ancienne||d.methode===d.ancienne||i.attempts<MAX_ESSAIS||
+        i.statut!=='bloquee'||c.statut!=='en_cours'||i.cycles411?.some(x=>x.decision===d.decision)||
+        !droit411(m,{...d,action:'reprendre',cible:nom,profil:cfg.profil_id||'courant'}).autorise)
+        refuser('REPRISE REFUSÉE','Diagnostic, nouvelle méthode et décision du responsable requis')
+      ;(i.cycles411??=[]).push({decision:d.decision,essais:i.attempts,le:new Date().toISOString()})
+      i.attempts=0;i.statut='en_attente'
+      return {issue:id,cycles:i.cycles411.length,statut:i.statut}
+    }
     if (resultat === 'succes') return { issue: id, attempts: i.attempts };
     if (resultat !== 'echec') refuser('RÉSULTAT INCONNU', resultat);
+    if(retour===true)refuser('RETOUR INVALIDE','Identifiant requis')
     if(retour){
       const cle=empreinte(String(retour))
-      if(i.retours411?.includes(cle))return {issue:id,attempts:i.attempts,doublon:true}
+      if(i.attempts>=MAX_ESSAIS||i.retours411?.includes(cle))return {issue:id,attempts:i.attempts,doublon:true}
       ;(i.retours411??=[]).push(cle)
     }
     if(i.attempts>=MAX_ESSAIS)return {issue:id,attempts:i.attempts,statut:'bloquee',responsable:'CADRE'}
@@ -568,6 +615,7 @@ export function genererCarte(cfg, nomProjet, projet) {
 
 export function ouvrir(cfg, nom, id, { compte, fiche, livrable, aBlanc, nature: natureForcee = null } = {}) { nom = redirigerCampagne(cfg, nom, id);
   const c = lireCampagne(cfg, nom); const i = trouverIssue(c, id);
+  verifierAdmission411(cfg,c,i)
   if(i.attempts>=MAX_ESSAIS)refuser('CIRCUIT-BREAKER','Diagnostic CADRE requis',4);
   const nomProjet = i.projet || c.projet; const projet = (cfg.projets || {})[nomProjet]; // dépôt propre à l'issue (campagne multi-dépôts)
   const bloque = (raison) => { if (!aBlanc) statutIssue(cfg, nom, id, 'bloquee'); refuser('PRÉFLIGHT TECHNIQUE BLOQUÉ', id + ' : ' + raison); };
@@ -1590,16 +1638,17 @@ export function nettoyageDu(cfg, maintenant = Date.now()) { const N = configNett
 // Chaque admission tourne dans un processus séparé, borné dans le temps : une commande qui se bloque n’arrête plus le réveil.
 export function admettreEligibles(cfg, nom, { delaiMs = cfg.ouvrir_delai_ms || 60000, commande = null, max = 2 } = {}) {
   let ctx; try { ctx = contexte(cfg, nom); } catch { return []; }
-  const ids = (ctx.admissibles || []).map((x) => String(x).split(" ")[0]).filter(Boolean).slice(0, max);
+  const ids = (ctx.admissibles || []).map((x) => String(x).split(" ")[0]).filter(Boolean);
   // v3.0.1 : une issue dont un arrêt est posé (cadreur, attente du responsable ou autre dépôt) n’est jamais admise automatiquement.
   const cc = lireCampagne(cfg, nom); const libres = ids.filter((id) => { const x = issues(cc).find((y) => y.linear_id === id); return !(x && (x.arret||x.attempts>=MAX_ESSAIS)); });
   if(cc.plan411){
-    const plan=planifier({...cc.plan411,hotes:cfg.conduite411?.hotes||[]})
+    const taches=cc.plan411.taches.map(t=>({...t,fini:issues(cc).some(x=>x.linear_id===t.id&&x.statut==='close')}))
+    const plan=planifier({...cc.plan411,taches,hotes:cfg.conduite411?.hotes||[]})
     const selection=plan.liste.filter(x=>x.hote===(cfg.conduite411?.source||cfg.hote)).map(x=>x.id)
     libres.splice(0,libres.length,...selection.filter(id=>libres.includes(id)))
   }
   const out = [];
-  for (const id of libres) {
+  for (const id of libres.slice(0,max)) {
     const argv = commande ? [...commande, nom, id] : [process.execPath, path.join(RACINE, "scripts", "pilote.mjs"), "ouvrir", nom, id];
     const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", timeout: delaiMs, killSignal: "SIGKILL" });
     if (r.error && r.error.code === "ETIMEDOUT") out.push({ issue: id, resultat: "délai dépassé" });

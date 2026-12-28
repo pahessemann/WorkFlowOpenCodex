@@ -29,7 +29,7 @@ export function garder(cfg,c,i,fichier,matrice){
   const b=fs.readFileSync(fichier)
   if(empreinte(b)!==matrice)throw Error('Preuve modifiée pendant la vérification')
   if(/-----BEGIN [A-Z ]*PRIVATE KEY-----|Bearer\s+\S+|(?:password|token|secret)\s*["']?\s*[:=]\s*["']?[^\s",]{6,}/i.test(b.toString()))throw Error('Expurger la preuve')
-  i.preuve411=conserver(cfg.etat,b,{mission:i.linear_id,cible:c.id,version:i.sha_valide||i.sha_reprise||matrice,
+  i.preuve411=conserver(cfg.etat,b,{mission:i.linear_id,cible:c.id,version:i.sha_valide||i.sha_reprise||c.fin411?.version||matrice,
     critere:'recette',profil:profil(cfg),suivi:true})
 }
 export function bilan(cfg,c,items){
@@ -64,12 +64,19 @@ export function conduire(cfg,op,x,api){
   case 'incidents':return regrouper(x.observations.map(o=>({...o,profil:p})))
   case 'fin':return finaliser(x)
   case 'etat':return api.lire(x.mission,(c,l)=>conditionsCampagne(cfg,c,l))
-  case 'reprise':return api.modifier(x.mission,(c)=>reprendre(c.fin411,{...x,profil:p},m))
+  case 'reprise':return api.modifier(x.mission,(c)=>{
+    const preuve=cfg.conduite411?.transferts?.[x.mission]
+    if(!preuve||c.statut!=='en_cours'||preuve.decision!==x.decision||preuve.cible!==x.mission||!preuve.decision)
+      throw Error('Décision de reprise requise')
+    return reprendre(c.fin411,{...preuve,profil:p},m)
+  })
   case 'preuves':return api.modifier(x.mission,(c,l)=>{
     const r=controlerArchives(cfg,c,l)
     return r
   })
   case 'reconcilier':return api.modifier(x.mission,(c,l)=>bilan(cfg,c,l))
+  case 'debut':if(cfg.conduite411?.mesures)return avecJournal(cfg,j=>j.ouvrir(x));break
+  case 'fin-intervalle':if(cfg.conduite411?.mesures)return avecJournal(cfg,j=>j.terminer(x.id));break
   case 'mesure':if(cfg.conduite411?.mesures)return avecJournal(cfg,j=>j.noter(x));break
   case 'chronologie':return avecJournal(cfg,j=>mesurer(j.lire().filter(e=>e.mission===x.mission)))
   case 'export':case 'import':{

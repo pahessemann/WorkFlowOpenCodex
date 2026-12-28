@@ -41,3 +41,20 @@ test('1.3–1.7 · seuils impératifs, observation et comparaison',()=>{
  assert.equal(comparer([1],[1]),null)
  assert.equal(comparer([10,10,10],[7,7,9]),30)
 })
+
+test('Durée mesurée entre processus, persistance, protection contre un double arrêt',()=>{
+ const cfg={racine:mkdtempSync(join(tmpdir(),'met-')),profil:'p',hote:'a'}
+ let j=journal(cfg)
+ try{
+   assert.equal(j.ouvrir(e).deja,false)
+   assert.equal(j.ouvrir(e).deja,true)
+   assert.throws(()=>j.ouvrir({...e,type:'humain'}))
+ }finally{j.fermer()}
+ j=journal(cfg)
+ try{
+   assert.ok(j.terminer(e.id).duree>=0)
+   assert.equal(j.terminer(e.id).deja,true)
+   assert.equal(j.lire().length,1)
+   assert.throws(()=>j.terminer('autre'))
+ }finally{j.fermer()}
+})

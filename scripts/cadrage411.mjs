@@ -33,7 +33,7 @@ export function transmettre(fiche,agent,depuis=0){
   const changements=fiche.changements.filter(x=>x.revision>depuis&&x.revision<=fiche.revision&&x.agents.includes(agent.id))
   return {mission:fiche.id,revision:fiche.revision,objectif:fiche.objectif,limites:fiche.limites,
     changements:changements.map(({revision,resume,reference})=>({revision,resume,reference})),
-    requalifier:unique(changements.flatMap(x=>x.travaux||[])),releve:agent.occupation>=0.8?'préparer au point stable':null}
+    requalifier:unique(changements.flatMap(x=>x.travaux||[])),releve:agent.occupation>=0.7?'préparer au point stable':null}
 }
 export const etapes=['émis','reçu','compris','pris en compte','appliqué','vérifié']
 export function accuser(envoi,retour){

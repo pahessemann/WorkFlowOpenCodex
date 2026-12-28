@@ -3,6 +3,7 @@ import { createRequire } from 'node:module'
 import { createHmac, timingSafeEqual, randomUUID } from 'node:crypto'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { uptime } from 'node:os'
 
 const jour=86400000
 const types=['demande','actif','humain','technique','dependance','coordination','reprise','disponible','verifie','clos','incident','refus']
@@ -30,6 +31,7 @@ export function journal({racine,profil,hote},maintenant=Date.now()){
   const db=new DatabaseSync(join(dir,'evenements.sqlite'))
   db.exec('PRAGMA busy_timeout=5000; CREATE TABLE IF NOT EXISTS suivi (debut INTEGER); CREATE TABLE IF NOT EXISTS faits (seq INTEGER PRIMARY KEY, id TEXT UNIQUE, source TEXT, corps TEXT);')
   db.prepare('INSERT INTO suivi SELECT ? WHERE NOT EXISTS(SELECT 1 FROM suivi)').run(maintenant)
+  db.exec('CREATE TABLE IF NOT EXISTS intervalles (id TEXT PRIMARY KEY, source TEXT, instant INTEGER, depart INTEGER, evenement TEXT)')
   const debut=db.prepare('SELECT debut FROM suivi LIMIT 1').get().debut
   function ajouter(e){
     const s=JSON.stringify(e)
@@ -39,6 +41,38 @@ export function journal({racine,profil,hote},maintenant=Date.now()){
   }
   return {
     debut, fermer:()=>db.close(),
+    ouvrir(x){
+      const e=evenement({...x,hote,profil,temps:Date.now(),duree:0})
+      valider(['actif','humain','technique','dependance','coordination','reprise'].includes(e.type))
+      const ligne=db.prepare('SELECT evenement FROM intervalles WHERE id=?').get(e.id)
+      if(ligne){
+        const initial=JSON.parse(ligne.evenement)
+        valider(JSON.stringify({...e,temps:initial.temps})===ligne.evenement)
+        return {id:e.id,deja:true}
+      }
+      valider(!db.prepare('SELECT id FROM faits WHERE id=?').get(e.id))
+      db.prepare('INSERT INTO intervalles VALUES(?,?,?,?,?)').run(e.id,hote,e.temps,Math.floor(uptime()*1000),JSON.stringify(e))
+      return {id:e.id,deja:false}
+    },
+    terminer(id){
+      valider(ident(id))
+      db.exec('BEGIN IMMEDIATE')
+      try{
+        const r=db.prepare('SELECT * FROM intervalles WHERE id=? AND source=?').get(id,hote)
+        if(!r){
+          valider(db.prepare('SELECT id FROM faits WHERE id=? AND source=?').get(id,hote))
+          db.exec('COMMIT')
+          return {id,deja:true}
+        }
+        const duree=Math.floor(uptime()*1000)-r.depart
+        valider(duree>=0&&Math.abs(Date.now()-r.instant-duree)<5000)
+        const e=evenement({...JSON.parse(r.evenement),duree})
+        ajouter(e)
+        db.prepare('DELETE FROM intervalles WHERE id=?').run(id)
+        db.exec('COMMIT')
+        return {id,deja:false,duree}
+      }catch(e){db.exec('ROLLBACK');throw e}
+    },
     noter:x=>ajouter(evenement({...x,hote,profil})),
     lire:()=>db.prepare('SELECT corps FROM faits ORDER BY seq').all().map(r=>JSON.parse(r.corps)),
     exporter(apres,cle){
