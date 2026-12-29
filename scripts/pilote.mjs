@@ -61,7 +61,8 @@ function verifierAdmission411(cfg,c,i){
       refuser('ADMISSION DIFFÉRÉE','Vérifier le plan, les conflits et la capacité')
   }
 }
-export const VERSION = '4.12.0';
+import * as actualisation from './actualisation.mjs'
+export const VERSION = '4.13.0';
 function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
 function api411(cfg){
   return {
@@ -1743,6 +1744,8 @@ export async function reveil(cfg, { maintenant = new Date(), intervalleMin = 10 
     try { res.push(...await distribuer(cfg,s,apiCoordination(),maintenant.getTime())); }
     catch { res.push({action:'coordination à vérifier'}); }
     res.push(...(await reveilChatsTravail(cfg, s)).filter((x) => x.action !== 'aucune'));
+    const adoption=await actualisation.cycle(cfg,apiActualisation(),()=>s)
+    if(adoption)res.push({action:'actualisation',...adoption})
     try { res.push(...(await archiverTermines(cfg, s, maintenant))); } catch (e) { res.push({ action: 'archivage impossible', erreur: e.message }); } // v2.6.2
   } finally { s?.fermer(); }
   return res;
@@ -2562,7 +2565,9 @@ function sourcePoint(cfg, now, sonder,tout) {
   try { archives=archivesCodex(reg,cfg.codexHome); } catch { probleme('archives Codex'); }
   const codex=sonder?lireServeur(cfg,reg):null;
   if(sonder&&cfg.appServerSocket&&!codex)probleme('liste Codex');
-  return {...collecter({cfg,reg,archives,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout}),codex};
+  let adoption=null
+  try{adoption=actualisation.suivi(cfg,apiActualisation())}catch{probleme('actualisation')}
+  return {...collecter({cfg,reg,archives,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout}),codex,...(adoption?{adoption}:{})};
 }
 
 export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false, tout=false, sections=null } = {}) {
@@ -3261,6 +3266,16 @@ export function effet412(cfg,projet,operation,action,version){
   if(prise?.etat!=='engage')refuser('COORDINATION','Admission non confirmée')
   return prise
 }
+export function apiActualisation(){
+  return {...apiCoordination(),campagnes:listerCampagnes,issues,version:VERSION,cible:()=>actualisation.cible(VERSION)}
+}
+function activerActualisation(c){
+  if(process.env.PILOTE_CONFIG||!installationActive(RACINE)||c.profil_type==='personnel'||
+      path.resolve(c.etat)!==path.join(os.homedir(),'.pilote')||statutAutorite().local.etat!=='conforme')
+    refuser('RÉVISION NON VALIDÉE','Vérifier l’installation')
+  const bilan=actualisation.initialiser(c,apiActualisation())
+  return {...bilan,raccordement:actualisation.raccorder(c)}
+}
 export function apiCoordination() {
   return { verrou, evenement, registre:lireRegistreChats, campagne:lireCampagne, suspendu:clearEnAttente,
     pause:(_cfg,reg,chat)=>relaisSuspendu(reg,chat), tour:parametresTour, ram:memoireBasse, creer:clearCreerAtelier,
@@ -3279,6 +3294,8 @@ async function distribuerLocal(cfg) {
     const api=apiCoordination();
     const res=await releverRelais(cfg,client,api,(...args)=>coordinationDistante(cfg,...args));
     if(fs.existsSync(path.join(cfg.etat,'coordination'))) res.push(...await distribuer(cfg,client(),api));
+    const adoption=await actualisation.cycle(cfg,apiActualisation(),client)
+    if(adoption)res.push({action:'actualisation',...adoption})
     return res;
   } finally { s?.fermer(); }
 }
@@ -3350,6 +3367,15 @@ function executerBrut(argv, cfg = null) {
       return conduire(C(),a[0],e,api411(C()))
     }
     case 'catalogue-codex': return catalogueCodex(C(), !!o.synchroniser);
+    case 'actualisation': {
+      const c=C(),api=apiActualisation(),id=process.env.CODEX_THREAD_ID
+      if(a[0]==='lire')return actualisation.relire(c,api,id,a[1])
+      if(a[0]==='confirmer')return actualisation.confirmer(c,api,id,a[1])
+      if(a[0]==='etat'||!a.length)return actualisation.suivi(c,api)||{etat:'non initialisée'}
+      if(a[0]==='recevoir'&&a[1]===VERSION&&c.hote==='atelier')return activerActualisation(c)
+      refuser('ACTUALISATION REFUSÉE','Vérifier le rôle et la version')
+      break
+    }
     case 'usages': {
       const c=C();
       if(c.hote!=='local'||c.profil_type==='personnel'||!installationActive(RACINE)||process.env.PILOTE_CONFIG)
@@ -3357,6 +3383,11 @@ function executerBrut(argv, cfg = null) {
       try {
         verifierArchi(ouvrirAutorite());
         const operation=a[0]||'plan';
+        if(operation==='actualiser'){
+          const poste=activerActualisation(c)
+          const atelier=c.ssh?.atelier&&c.pilote_atelier?appelAtelier(c,['actualisation','recevoir',VERSION]):null
+          return {poste,atelier}
+        }
         if (operation === 'catalogue') return c.ssh?.atelier && c.pilote_atelier
           ? appelAtelier(c, ['catalogue-codex','--synchroniser']) : { etat: 'sans atelier' };
         return verrou(c,()=>serviceUsage(c,{

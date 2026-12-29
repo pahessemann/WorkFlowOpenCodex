@@ -34,3 +34,7 @@ Présenter les [décisions et rappels](../WORKFLOW.md#décisions-et-rappels) en 
 ## Préparer une campagne
 
 Le contrat précise le résultat, les issues couvertes et exclues, les révisions de départ, les critères de fin, les ressources et les décisions réservées. Conserver la version validée avec le registre. Composer prépare un brouillon. Le lancement est une opération distincte. Pour ajouter une issue couverte à une campagne en cours, utiliser `campagne ajouter` avec le motif et les dépendances. Voir [campagne.md](campagne.md).
+
+## Actualisation · 4.13.0
+
+Suivre [le protocole de mise à jour dans le même fil](actualisation.md) à chaque installation, correctifs compris. Renouveler séparément les chats d’usage. Distinguer une version installée d’une lecture confirmée.

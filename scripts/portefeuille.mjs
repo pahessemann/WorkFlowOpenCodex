@@ -260,6 +260,17 @@ export function consolider(p,sources,now,formatLigne,{vue=null,tout=false}={}){
     services.push('Échec de la sauvegarde sur '+p.ressources.hote+(le?' le '+quand(le):'')+'. Cause à vérifier.');
   }
   p.suivi={bilan,taches,groupes,alertes,perimetre,services,scope,...(fronts.length?{fronts}:{})};
+  const adoption=[]
+  for(const {hote,adoption:a} of sources){
+    if(!a)continue
+    if(a.erreur)alertes.push(hote+' · actualisation · '+a.erreur)
+    const visibles=a.fils.filter(x=>presents.has(fil(x.id)))
+    if(!visibles.length)continue
+    const n=etat=>visibles.filter(f=>f.etat===etat).length
+    const details=visibles.filter(f=>f.motif).map(f=>({role:f.role,lien:fil(f.id),motif:f.motif}))
+    adoption.push({hote,version:a.version,total:visibles.length,confirmes:n('confirmé'),differes:n('différé'),alertes:n('à vérifier'),details})
+  }
+  if(adoption.length)p.suivi.adoption=adoption
   const attente=actions[0];
   const court=joindre(alertes.length?'Point partiel':'Point global',
     nombre(actions.length,'action'),bilan.verifications && nombre(bilan.verifications,'état')+' à vérifier',
@@ -330,6 +341,13 @@ export function synthese(p,tempsRestant,h){
   }
   for(const alerte of alertes)L.push('','⚠ **Point partiel** — '+alerte);
   for(const msg of services)L.push('','🔴 **Alerte infrastructure** — '+msg);
+  for(const a of p.suivi.adoption||[]){
+    L.push('','**Actualisation '+a.version+' · '+a.hote+'** — '+a.confirmes+'/'+a.total+' confirmés · '+a.differes+' différés · '+a.alertes+' à vérifier')
+    for(const motif of new Set(a.details.map(x=>x.motif))){
+      const liens=a.details.filter(x=>x.motif===motif).map((x,i)=>sujet(x.role+' '+(i+1),x.lien))
+      L.push('- '+motif+' · '+liens.join(', '))
+    }
+  }
   const scope=p.suivi.scope;
   const live=scope.mode==='codex';
   if(scope.mode==='tout')L.push('','**Vue complète** · Registres, pauses et brouillons inclus.');

@@ -3,7 +3,11 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.12.0
+# Orchestrateur de développement · 4.13.0
+
+## Actualisation des DEV et CADRE · 4.13.0
+
+À chaque installation validée, [conserver les fils de travail](references/actualisation.md). Au prochain tour autorisé, vérifier la révision sur l’hôte et accuser réception dans le même fil. Conserver les questions en attente. Aucun GO implicite, aucune relance. Le suivi figure dans $dev point.
 
 ## Coordination par projet · 4.12.0
 

@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.13.0 — Actualisation des DEV et CADRE dans leur fil
+
+Au prochain tour autorisé, relire la version locale et conserver les décisions, questions, mandats et travaux. Le pilote rapproche les accusés du tour terminé. Le point distingue confirmations, reports et anomalies. Les cinq chats d’usage gardent leur renouvellement séparé.
+
 ## 4.12.0 — Coordination des cadrages par projet
 
 Détection des sujets concurrents, reçus de mission, arbitrage des ressources et suivi dans ACCUEIL et le point. Un seul cadrage reste direct. Le contrôle des opérations exige une autorité et des mandats configurés. Voir [le guide](references/projet412.md).

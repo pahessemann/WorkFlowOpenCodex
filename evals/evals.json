@@ -1,5 +1,5 @@
 {
-  "version": "4.12.0",
+  "version": "4.13.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -57,7 +57,9 @@
     {"id":"v4120-sans-recu","commande":"Coordination sans-recu","avant":[],"argv":["coordination","general","engager","--json-stdin"],"entree":{},"attendu":{"code":2,"contient":"Autorité de coordination indisponible"}},
     {"id":"v4120-superviser","commande":"Coordination superviser","avant":[],"argv":["coordination","general","superviser","--json-stdin"],"entree":{},"attendu":{"code":2,"contient":"Dossier inconnu"}},
     {"id":"v4120-accueil","commande":"Consigne du principal","avant":[],"argv":["accueil","--chats","[]"],"attendu":{"code":0,"contient":"un seul GO de coordination"}},
-    {"id":"v4120-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.12.0"}},
+    {"id":"v4130-suivi","commande":"Suivi absent sans installation","avant":[],"argv":["actualisation","etat"],"attendu":{"code":0,"contient":"non initialisée"}},
+    {"id":"v4130-refus","commande":"La recette refuse une révision inconnue","avant":[],"argv":["actualisation","recevoir","0.0.0"],"attendu":{"code":2,"contient":"ACTUALISATION REFUSÉE"}},
+    {"id":"v4130-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.13.0"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},

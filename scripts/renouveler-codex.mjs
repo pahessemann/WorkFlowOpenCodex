@@ -39,6 +39,8 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
       return {termine:false};
     }
   }
+  const adoption=await pilote('actualiser')
+  signaler(['actualisation DEV et CADRE',adoption])
   for(const x of debut.fils){
     if(x.action==='conforme'||x.action==='archiver')continue;
     const ancien=x.id?await lire(x,x.id):null;
@@ -98,5 +100,5 @@ export async function renouvelerCodex(tools, signaler=()=>{}) {
     await pilote('archive',{canal:x.canal,ancien:x.id,archive:id,verifie:true});
     signaler([x.canal,'historique archivé']);
   }
-  return {termine:(await pilote()).termine};
+  return {termine:(await pilote()).termine,adoption};
 }

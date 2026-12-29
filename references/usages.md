@@ -16,3 +16,7 @@ Avant toute réservation, l’adaptateur vérifie le serveur d’atelier avec `n
 ## 🪄 PROMPTEUR · 4.10.0
 
 Migrer les sections avant le renouvellement. Lire la procédure de references/prompteur.md. Vérifier les cinq identités, cinq confirmations et la position du PROMPTEUR en tête de 04. Son premier enregistrement ne possède pas de prédécesseur.
+
+## Actualisation · 4.13.0
+
+Suivre [le protocole de mise à jour dans le même fil](actualisation.md) à chaque installation, correctifs compris. Renouveler séparément les chats d’usage. Distinguer une version installée d’une lecture confirmée.

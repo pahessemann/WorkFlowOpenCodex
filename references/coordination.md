@@ -83,3 +83,7 @@ Le registre sous `coordination/<dossier>/registre.json` fait foi. Les fichiers d
 Le réveil vérifie la réception après 10 minutes, envisage une relance après 20 minutes et examine l’absence de progrès après 30 minutes. Les options locales `coordination.accuse_min`, `relance_min` et `progres_min` adaptent ces valeurs. L’heure de vérification dépend du prochain réveil. Deux échecs appellent le responsable. Une attente humaine, une commande longue ou un transport incertain n’autorise aucun remplacement. Lors d’une reprise interrompue, vérifier le transfert avec la [procédure de reprise](clear.md) avant tout nouveau départ.
 
 Le pilote exploite la dernière mesure de session disponible. `mesure` accepte `chat`, `alias`, `utilise`, `capacite`, `fiable`, `stable` et `interactif`. Sans compteur fiable, indiquer `volume` (moyen, eleve ou critique) ou `jalon:true`. Consolider à 50 %, préparer à 70 %, organiser la reprise au point stable à 85 %. Sur l’hôte d’exécution, seul un DEV déclaré non interactif avec mission suivie, étape vérifiée et ancien tour arrêté peut être remplacé automatiquement. Vérifier l’accusé du remplaçant avant transfert, puis archiver le précédent. Pour les autres chats, proposer `$dev clear`. Les informations privées restent dans le chat autorisé, hors vues et rapports communs.
+
+## Actualisation · 4.13.0
+
+Suivre [le protocole de mise à jour dans le même fil](actualisation.md) à chaque installation, correctifs compris. Renouveler séparément les chats d’usage. Distinguer une version installée d’une lecture confirmée.

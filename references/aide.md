@@ -66,3 +66,7 @@ Le [ménage](menage.md) protège ACCUEIL et AIDE, y compris avec `appliquer tout
 ## 🪄 PROMPTEUR · 4.10.0
 
 $dev prompt ou $dev p retrouve le principal de 04 Prompts. $dev p point retrouve les brouillons, $dev p perso prépare un sujet isolé. ACCUEIL propose ce rôle pour clarifier une intention. Une demande directe de CADRE ouvre toujours un fil neuf. Le GO de transmission reste limité à la version et au destinataire présentés. Voir references/prompteur.md.
+
+## Actualisation · 4.13.0
+
+Suivre [le protocole de mise à jour dans le même fil](actualisation.md) à chaque installation, correctifs compris. Renouveler séparément les chats d’usage. Distinguer une version installée d’une lecture confirmée.

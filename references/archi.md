@@ -17,3 +17,7 @@ Le rôle ARCHI maintient la cohérence du socle et analyse les rapports de fonct
 Pour un rapport reçu en lecture, expliquer la conséquence observée et proposer la correction et sa vérification. La réception du rapport ne déclenche aucune modification.
 
 Pour consigner une décision hors campagne, exécuter sur l’hôte du pilote `node <pilote> decision hors-campagne <identifiant> "<texte>"`. Le pilote écrit dans `decisions-hors-campagne.md` sous le répertoire d’état local. Un second envoi du même identifiant et du même texte conserve une seule entrée. Utiliser un libellé neutre pour un sujet privé. Pour écrire dans une campagne historique nommée `hors-campagne`, utiliser `decision --campagne hors-campagne <identifiant> "<texte>"`.
+
+## Actualisation · 4.13.0
+
+Suivre [le protocole de mise à jour dans le même fil](actualisation.md) à chaque installation, correctifs compris. Renouveler séparément les chats d’usage. Distinguer une version installée d’une lecture confirmée.

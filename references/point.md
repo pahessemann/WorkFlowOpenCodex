@@ -27,3 +27,7 @@ Conserver aussi le suivi des [demandes de coordination](coordination.md) fourni 
 ## 🪄 PROMPTEUR · 4.10.0
 
 Le point professionnel inclut uniquement les décisions ouvertes des prompts. Les accusés techniques restent dans $dev p point. Exclure les fils archivés et les sujets personnels.
+
+## Actualisation · 4.13.0
+
+Suivre [le protocole de mise à jour dans le même fil](actualisation.md) à chaque installation, correctifs compris. Renouveler séparément les chats d’usage. Distinguer une version installée d’une lecture confirmée.
