@@ -1,3 +1,4 @@
+import {etats412,visible412} from './fronts412.mjs'
 // Vue en lecture seule. La collecte ne transporte ni mémoire brute ni historique de chat.
 const jour = 86400000;
 const texte = x => String(x ?? '').replace(/\s+/g,' ').trim();
@@ -12,7 +13,7 @@ const voila = a => a && !a.prive ? [a.id+' — '+a.question,...a.options.map(o=>
   'Conseil '+a.conseil+' — '+a.motif,'Portée du GO — '+a.go,'Réponse — '+a.reponse].map(texte) : [];
 
 export function collecter({cfg,reg,archives=new Set(),campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout=false}) {
-  const taches=[], groupes=[], hote=cfg.hote;
+  const taches=[], groupes=[], fronts=[], hote=cfg.hote;
   const ajouter=t=>taches.push({hote,...t});
   const ouverts=valeurs(reg).filter(x=>!archives.has(x.chat_id) && ['CADRE','DEV'].includes(x.role) && !x.remplace_par &&
     !['perso','personnel'].includes(x.profil) && !x.personnel && !x.archive_le && x.statut!=='archive');
@@ -50,6 +51,11 @@ export function collecter({cfg,reg,archives=new Set(),campagnes,dossiers,issues,
   for(const d of dossiers){
     const m=d.m, p=m.projet;
     if(d.clos || !p || ['perso','personnel'].includes(p.profil))continue;
+    if(!p.prive&&!cfg.projets?.[p.id]?.prive&&cfg.profil_type!=='personnel'&&
+       (cfg.visibilite??(cfg.profils_actifs?'confidentielle':'detaillee'))==='detaillee'){
+      const agents=etats412(d).filter(x=>visible412(cfg,reg[x.chat],archives)&&reg[x.chat].role==='CADRE'&&fil(x.chat))
+      if(agents.some(x=>x.alias==='cadre')&&agents.length>1)fronts.push(...agents)
+    }
     const a=m.arbitrages?.[m.arbitrage];
     for(const [type,liste] of [['sujet',m.sujets],['mission',m.missions]]){
       for(const s of valeurs(liste)){
@@ -90,7 +96,7 @@ export function collecter({cfg,reg,archives=new Set(),campagnes,dossiers,issues,
       porteur:porteurs.has(id),arbitre:arbitres.has(id),campagne:prive?null:campagne,issue:prive?null:issue,
       lien:prive||x.statut==='a_creer'?null:fil(id),suite:texte(ligne?.quoi),bloque:etat==='BLOQUÉ'});
   }
-  return {hote,taches,groupes,alertes};
+  return {hote,taches,groupes,alertes,...(fronts.length?{fronts}:{})};
 }
 
 // Ne pas confondre l'existence d'un dossier et sa présence dans la barre latérale.
@@ -199,6 +205,9 @@ export function consolider(p,sources,now,formatLigne,{vue=null,tout=false}={}){
   const selection=selectionner(sources,groupes,taches,vue,tout,now);
   ({groupes,taches}=selection);
   const scope=selection.meta;
+  const presents=new Set(taches.filter(t=>!t.hors_section&&t.lien).map(t=>t.lien))
+  const fronts=[...new Map(sources.flatMap(s=>s.fronts||[]).filter(x=>presents.has(fil(x.chat))).map(x=>[x.chat,x])).values()]
+  const lies=new Set(fronts.map(x=>fil(x.chat)))
   if(scope.mode==='registres' && !alertes.length && sources.some(s=>s.taches.length||s.groupes.length))scope.repli=true;
   for(const a of actions){
     const cible=issues.filter(t=>a.issues.includes(t.issue)&&a.campagnes.includes(t.campagne));
@@ -232,7 +241,7 @@ export function consolider(p,sources,now,formatLigne,{vue=null,tout=false}={}){
   }
   const blocages=ouverts.filter(t=>t.bloque);
   const bilan={
-    decisions:actions.length,cadrages:ouverts.filter(t=>t.famille==='cadre').length,
+    decisions:actions.length,cadrages:new Set(ouverts.filter(t=>t.famille==='cadre').map(t=>lies.has(t.lien)?t.lien:t)).size,
     ouvertures:ouverts.filter(t=>t.famille==='ouverture').length,
     dev_independants:ouverts.filter(t=>t.famille==='dev').length,
     campagnes:groupes.filter(g=>g.etat!=='close'&&(tout||scope.mode==='registres'||g.suivie)).length,
@@ -250,7 +259,7 @@ export function consolider(p,sources,now,formatLigne,{vue=null,tout=false}={}){
     const le=systeme?date(systeme[1]+'T'+systeme[2]+(systeme[3]==='CEST'?'+02:00':'+01:00')):date(sauvegarde.le);
     services.push('Échec de la sauvegarde sur '+p.ressources.hote+(le?' le '+quand(le):'')+'. Cause à vérifier.');
   }
-  p.suivi={bilan,taches,groupes,alertes,perimetre,services,scope};
+  p.suivi={bilan,taches,groupes,alertes,perimetre,services,scope,...(fronts.length?{fronts}:{})};
   const attente=actions[0];
   const court=joindre(alertes.length?'Point partiel':'Point global',
     nombre(actions.length,'action'),bilan.verifications && nombre(bilan.verifications,'état')+' à vérifier',
@@ -366,6 +375,12 @@ export function synthese(p,tempsRestant,h){
       L.push('  - '+nombre(c.closes_24h,'clôture')+' en 24 h · '+c.reste+' à traiter · '+tempsRestant(e)
         +(e.plafond_sans_toi<c.total?' · sans décision, '+h(e.sinon)+' pour atteindre '+e.plafond_sans_toi+'/'+c.total:''));
     }
+  }
+  const fronts=p.suivi.fronts||[];
+  if(fronts.length){
+    L.push('','### Coordination par projet','');
+    tableau(L,['Projet','Sujet','Responsable','Suivi'],fronts.sort((a,b)=>a.projet.localeCompare(b.projet)||a.alias.localeCompare(b.alias)).map(x=>
+      [cellule(x.projet),cellule(x.sujet||(x.alias==='cadre'?'Coordination':'—')),sujet(x.alias==='cadre'?'CADRE principal':x.alias,fil(x.chat)),cellule(x.etat)]));
   }
   const sections=[['cadre','🟣 Cadrages'],['dev','🔵 DEV indépendants'],['lie','🔗 Travaux liés'],['ecart','⚠️ Travaux à rapprocher'],['termine','✅ Fils terminés']];
   for(const [type,titre] of sections){

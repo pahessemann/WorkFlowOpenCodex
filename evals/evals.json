@@ -1,5 +1,5 @@
 {
-  "version": "4.11.1",
+  "version": "4.12.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -50,7 +50,14 @@
     {"id":"v4111-perso","commande":"ACCUEIL perso","avant":[],"argv":["accueil","--chats","[]"],"attendu":{"code":0,"contient":"une demande personnelle explicite"}},
     {"id":"v4111-libre","commande":"ACCUEIL libre","avant":[],"argv":["accueil","--chats","[]"],"attendu":{"code":0,"contient":"chat libre reste hors workflow"}},
     {"id":"v4111-conflit","commande":"ACCUEIL conflit","avant":[],"argv":["accueil","--chats","[]"],"attendu":{"code":0,"contient":"indications se contredisent"}},
-    {"id":"v4111-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.11.1"}},
+    {"id":"v4120-simple","commande":"Coordination simple","avant":[],"argv":["coordination","general","detecter","--json-stdin"],"entree":{},"attendu":{"code":0,"contient":"hors-perimetre"}},
+    {"id":"v4120-court","commande":"Coordination court","avant":[],"argv":["coordination","general","prevol-resultat","--json-stdin"],"entree":{"detail":"ok"},"attendu":{"code":0,"contient":"\"recevable\": true"}},
+    {"id":"v4120-vide","commande":"Coordination vide","avant":[],"argv":["coordination","general","prevol-resultat","--json-stdin"],"entree":{"detail":"  "},"attendu":{"code":2,"contient":"Texte requis"}},
+    {"id":"v4120-sans-projet","commande":"Coordination sans-projet","avant":[],"argv":["coordination","general","reserver","--json-stdin"],"entree":{},"attendu":{"code":2,"contient":"Autorité de coordination indisponible"}},
+    {"id":"v4120-sans-recu","commande":"Coordination sans-recu","avant":[],"argv":["coordination","general","engager","--json-stdin"],"entree":{},"attendu":{"code":2,"contient":"Autorité de coordination indisponible"}},
+    {"id":"v4120-superviser","commande":"Coordination superviser","avant":[],"argv":["coordination","general","superviser","--json-stdin"],"entree":{},"attendu":{"code":2,"contient":"Dossier inconnu"}},
+    {"id":"v4120-accueil","commande":"Consigne du principal","avant":[],"argv":["accueil","--chats","[]"],"attendu":{"code":0,"contient":"un seul GO de coordination"}},
+    {"id":"v4120-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.12.0"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},

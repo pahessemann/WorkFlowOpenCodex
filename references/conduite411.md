@@ -1,5 +1,9 @@
 # Conduire un travail de la demande à la vérification
 
+## Coordination par projet · 4.12.0
+
+Pour plusieurs cadrages du même projet professionnel, lire [la coordination par projet](projet412.md). Un seul principal arbitre. Les spécialistes gardent leurs fils. Les lectures compatibles avancent ensemble. Avant une opération commune, vérifier le mandat et le droit sur le registre de référence. Un conflit suspend uniquement le travail concerné.
+
 ## Dans le fil CADRE
 
 Pour un nouveau travail confié au workflow, CADRE choisit le parcours. Garder les compléments dans le fil courant. Aide, suivi, conversation libre et profil personnel conservent leurs entrées. Le profil de travail actif est la source d'autorité. Ne jamais copier le profil de l'organisation dans un autre environnement.

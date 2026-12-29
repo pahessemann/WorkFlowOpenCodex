@@ -24,6 +24,7 @@ import {commandes460,commande460,brancher,evenement} from './integration460.mjs'
 import {serviceUsage} from './usages.mjs';
 import {personnel} from './perso.mjs';
 import { collecter, consolider, synthese } from './portefeuille.mjs';
+import {detecter,consigne412} from './fronts412.mjs'
 import { dossiers as dossiersPoint } from './coordination.mjs';
 import {lireSections,lireServeur,archivesCodex} from './point-codex.mjs';
 import { catalogueCodex } from './catalogue-codex.mjs';
@@ -60,7 +61,7 @@ function verifierAdmission411(cfg,c,i){
       refuser('ADMISSION DIFFÉRÉE','Vérifier le plan, les conflits et la capacité')
   }
 }
-export const VERSION = '4.11.1';
+export const VERSION = '4.12.0';
 function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
 function api411(cfg){
   return {
@@ -122,7 +123,7 @@ function verrou(cfg, fn) {
   const v = path.join(cfg.etat, '.verrou'); fs.mkdirSync(cfg.etat, { recursive: true });
   for (let i = 0; i < 100; i++) {
     try { const fd = fs.openSync(v, 'wx'); fs.writeSync(fd, String(process.pid)); fs.closeSync(fd); break; }
-    catch (e) { if (e.code !== 'EEXIST') throw e; const age = Date.now() - fs.statSync(v).mtimeMs; if (age > 60000) fs.rmSync(v, { force: true }); else spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},50)']); if (i === 99) refuser('VERROU', 'état occupé : ' + v); }
+    catch (e) { if (e.code !== 'EEXIST') throw e; const age = Date.now() - (fs.statSync(v,{throwIfNoEntry:false})?.mtimeMs??Date.now()); if (age > 60000 && cfg.coordination412?.mode!=='actif') fs.rmSync(v, { force: true }); else spawnSync(process.execPath, ['-e', 'setTimeout(()=>{},50)']); if (i === 99) refuser('VERROU', 'état occupé : ' + v); }
   }
   try { return fn(); } finally { fs.rmSync(v, { force: true }); }
 }
@@ -634,7 +635,7 @@ export function ouvrir(cfg, nom, id, { compte, fiche, livrable, aBlanc, nature: 
   if (signalements.length && !aBlanc) modifierCampagne(cfg, nom, (cc) => { const ii = trouverIssue(cc, id); ii.signalements = [...new Set([...(ii.signalements || []), ...signalements])]; });
   if (nature === 'livrable') {
     const dossier = dossierLivrables(projet, id);
-    if (!aBlanc) { fs.mkdirSync(dossier, { recursive: true }); modifierCampagne(cfg, nom, (cc) => { const ii = trouverIssue(cc, id); ii.statut = 'preflight'; ii.admise_le ||= new Date().toISOString(); ii.nature = 'livrable'; ii.livrables = dossier; }); }
+    if (!aBlanc) { effet412(cfg,nomProjet,nom+'/'+id,'ouvrir'); fs.mkdirSync(dossier, { recursive: true }); modifierCampagne(cfg, nom, (cc) => { const ii = trouverIssue(cc, id); ii.statut = 'preflight'; ii.admise_le ||= new Date().toISOString(); ii.nature = 'livrable'; ii.livrables = dossier; }); }
     return { issue: id, nature, a_blanc: !!aBlanc, livrables: dossier, worktree: null, consigne: 'démarrage allégé : aucun worktree applicatif, aucune branche, aucun compte ; livrables (planche, note, maquette statique) dans ' + dossier, routage, reparations, signalements, statut: aBlanc ? i.statut : 'preflight' };
   }
   if (aBlanc) return { issue: id, nature, a_blanc: true, routage, reparations, signalements, statut: i.statut };
@@ -647,6 +648,7 @@ export function ouvrir(cfg, nom, id, { compte, fiche, livrable, aBlanc, nature: 
   const base = adm.empile?.branche ? 'origin/' + adm.empile.branche : i.sha_valide || l.find((x) => x.linear_id === id)?.sha_depart || c.items.find((it) => it.type === 'milestone' && it.issues.some((x) => x.linear_id === id))?.sha_depart || 'origin/' + (projet.branche_principale || 'main');
   const wt = path.join(cfg.worktrees || path.join(cfg.etat, 'worktrees'), nomProjet, id);
   if (compte && !compteLibre(cfg, nomProjet, projet, compte)) refuser('COMPTE INDISPONIBLE', 'réserve ' + compte + '_<n> vide ou entièrement prise pour ' + nomProjet + ' sur cet hôte (' + path.join(projet.chemin, '.env.local') + ') : le responsable doit fournir des comptes ' + compte + '_<n>_USERNAME / _PASSWORD ; issue non admise');
+  effet412(cfg,nomProjet,nom+'/'+id,'ouvrir')
   exclure(projet.chemin, [...(projet.hors_git || []), '.env.local']);
   if (fs.existsSync(wt)) { if (git(wt, 'status', '--porcelain').out) bloque('worktree existant non propre : ' + wt); }
   else { git(projet.chemin, 'fetch', '-q', 'origin'); const r = git(projet.chemin, 'worktree', 'add', '-q', '-B', i.branche, wt, base); if (r.code) bloque(/denied|permission|authenticat|403|could not read/i.test(r.err) ? 'accès Git refusé au dépôt ' + nomProjet + ' : le responsable doit donner à ce compte le droit de lecture/écriture sur son origin (' + r.err.split('\n')[0] + ')' : 'worktree : ' + r.err); }
@@ -804,6 +806,7 @@ export async function executerLivraison(cfg, nom, { aBlanc = false, journal = nu
     if (ko.length) return await fin(7, '⛔ Répétition à blanc en échec : la livraison ne démarre pas.\n' + ko.map((x) => '- ' + x.controle + ' : ' + x.detail).join('\n') + '\nJournal : ' + dossier, true);
     if (aBlanc) return await fin(0, '✅ Répétition à blanc réussie (' + ctrl.length + ' contrôles). Versions en place : ' + JSON.stringify(versions) + '\nJournal : ' + dossier, false);
     // 2. livraison réelle : le GO est consommé, étapes du plan seulement, arrêt à la première erreur
+    effet412(cfg,info.projet,nom+'/livraison','livrer',info.livraison.sha256)
     marquerLivraison(cfg, nom, { livraison: { utilise: new Date().toISOString() } });
     for (const e of plan.etapes) {
       log('étape ' + e.id + ' · ' + (e.titre || '') + ' · cible ' + e.cible + ' · ' + e.commande);
@@ -1166,6 +1169,7 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
   if (spec.direct) return { action: 'executer_ici', commande: ligneCommande, consigne: 'commande déterministe : node <pilote> ' + [commande, ...args].join(' ') + (commande === 'point' ? ' --texte, puis recopier la sortie telle quelle (lecture seule)' : '') + ', aucun modèle requis' };
   const r = router(cfg, { tache: spec.tache, criticite: spec.criticite || criticite || 'standard' });
   const cadre = spec.role === 'CADRE';
+  const projetVerifie=!!projet && projet!=='general';
   if (cadre && garder && nouveau) refuser('CHOIX INCOMPATIBLES', 'Choisir --garder <chat> ou --nouveau');
   // Un déblocage interne conserve son identité stable, y compris après une interruption.
   const cadreNeuf = cadre && !garder && !deblocageAutomatique && (nouveau || cfg.cadreur_neuf_par_defaut === true);
@@ -1207,8 +1211,8 @@ export async function lancerCommande(cfg, { commande, args = [], depuisModele = 
   const ouverture = cadreNeuf ? 'Fil CADRE neuf. Utiliser uniquement la fiche utile. Vérifier la coordination avant toute action. Le responsable en place conserve sa mission jusqu’à un transfert vérifié. Ne relancer ni archiver aucun ancien fil.\n' : '';
   const consigne = ouverture + 'Fiche de lancement (rédigée par le chat lanceur, à compléter par la fiche ciblée du pilote si la mission est suivie) :\n' + resume + '\n\nCommande à exécuter : ' + ligneCommande + ' (lis ' + path.join(RACINE, 'SKILL.md').replace(/\\/g, '/') + ' et la référence de la commande).';
   try {
-    const c = await ouvrirChatTravail(cfg, { role: spec.role, projet, objet, modele: r.modele, consigne, prive });
-    return { action: 'cree', chat: c.chat, hote: c.delegue_a || cfg.hote, titre: c.titre, dossier: sectionDe(c.dossier), modele: r.modele, range: c.range ?? null, ligne: '→ ouvert : ' + c.titre + ' (' + nomCourt(r.modele) + ', ' + sectionDe(c.dossier) + ')' };
+    const c = await ouvrirChatTravail(cfg, { role: spec.role, projet, objet, modele: r.modele, consigne, prive, projetVerifie });
+    return { action: 'cree', ...(c.coordination412?{coordination412:c.coordination412}:{}), chat: c.chat, hote: c.delegue_a || cfg.hote, titre: c.titre, dossier: sectionDe(c.dossier), modele: r.modele, range: c.range ?? null, ligne: '→ ouvert : ' + c.titre + ' (' + nomCourt(r.modele) + ', ' + sectionDe(c.dossier) + ')' };
   } catch (e) {
     if (!(e instanceof Refus) || !['APP-SERVER INDISPONIBLE', 'CHAT NON CRÉÉ'].includes(e.titre)) throw e;
     const id = 'a_creer-' + randomUUID(); const premier = (prive ? CONSIGNE_CHAT_PRIVE + '\n' : '') + '▣ ' + t.titre + '\nModèle     : ' + r.modele + '\n\n' + consigne;
@@ -1439,7 +1443,7 @@ export function regleAcces(cfg, id) {
   const e = cfg.execution || {};
   return 'Accès attendu sur cet hôte : ' + (e.sandbox || 'workspace-write') + ', approbations ' + (e.approvalPolicy || 'never') + '. Si une commande échoue parce que le bac à sable bloque une écriture ou le réseau, ou si tu constates un accès plus restreint que celui-ci : ne demande JAMAIS d\'élévation. Exécute node ' + (cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')) + ' acces-restreint ' + id + ' (ignore son échec éventuel), puis termine aussitôt ton tour par une réponse dont la première ligne est exactement « ' + MARQUE_RESTREINT + ' ». pilote.mjs te relancera avec le bon réglage.';
 }
-export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd, consigne, campagne = null, issue = null, effort = 'medium', hote = null, livraison = false, prive = false }) {
+export async function ouvrirChatTravail(cfg, { projetVerifie=true, role, projet, objet, modele, cwd, consigne, campagne = null, issue = null, effort = 'medium', hote = null, livraison = false, prive = false }) {
   if (hote === 'local' || livraison) refuser('CHAT LOCAL INDISPONIBLE', (livraison ? 'chat de livraison' : 'chat local') + ' demandé pour ' + projet + ' : ' + MESSAGE_CHAT_LOCAL, 6);
   role = String(role).toUpperCase(); if (!['DEV', 'TEST', 'CADRE', 'PROTO', 'MS', 'RELAIS', 'BILAN', 'PROJET'].includes(role)) refuser('RÔLE INCONNU', role + ' (chats de travail : DEV, TEST, CADRE, PROTO, MS ; campagnes : pilote.mjs chat)');
   if (!modele) refuser('MODÈLE ABSENT', 'passer --modele <id issu du routeur>');
@@ -1452,7 +1456,14 @@ export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd,
   }
   if (!cfg.appServerSocket && !cfg.appServerFactice) {
     if (!cfg.ssh?.atelier || !cfg.pilote_atelier) refuser('APP-SERVER INDISPONIBLE', 'aucun app-server joignable sur cet hôte : le responsable doit renseigner appServerSocket, ou ssh.atelier et pilote_atelier dans poste.local.json');
+    const correspondance=cfg.coordination412?.correspondances?.[projet]
+    if(role==='CADRE'&&projetVerifie&&correspondance&&!prive){
+      if(!correspondance.projet||!correspondance.depot||correspondance.depot!==cfg.projets?.[projet]?.depot412)refuser('PROJET','Correspondance à vérifier')
+      projet=correspondance.projet
+    }
     const args = ['chat-travail', role, projet, objet, '--modele', modele, '--effort', effort, '--consigne-stdin'];
+    if(role==='CADRE'&&(!projetVerifie||!correspondance))args.push('--projet-indicatif')
+    if(role==='CADRE'&&projetVerifie&&correspondance&&!prive)args.push('--depot-confirme',correspondance.depot)
     if (cwd) args.push('--cwd', cwd); if (campagne) args.push('--campagne', campagne); if (issue) args.push('--issue', issue);
     const q = (x) => "'" + String(x).replace(/'/g, "'\\''") + "'";
     const distants = prive ? ['chat-travail', '--prive', '--contexte-stdin'] : args;
@@ -1468,12 +1479,33 @@ export async function ouvrirChatTravail(cfg, { role, projet, objet, modele, cwd,
     const th = await s.call('thread/start', { model: id, cwd: cwd || (cfg.projets?.[projet] || {}).chemin || cfg.etat, approvalPolicy: e.approvalPolicy || 'never', sandbox: e.sandbox || 'workspace-write' });
     const chat = th.thread.id; enregistrementProfil(cfg,chat);
     await s.call('thread/name/set', { threadId: chat, name: t.titre });
+    let coordination412
+    const cadrage=role==='CADRE'&&!prive&&projetVerifie&&cfg.projets?.[projet]?.chemin
+    if(cadrage){
+      inscrireChat(cfg, { chat_id: chat, role, prive, ...(role==="CADRE"&&!prive?{verifie412:projetVerifie}:{}), titre: t.titre, dossier: t.dossier, projet, objet, modele: id, effort, cwd: cwd || null, hote: cfg.hote, lien: issue ? { type: 'issue', id: issue } : campagne ? { type: 'campagne', id: campagne } : { type: 'sujet', id: objet }, campagne, issue, statut: 'actif', action: 'créé par pilote.mjs' });
+      try{
+        coordination412=detecter(cfg,projet,chat,apiCoordination(),dossiersPoint)
+        const autorite=cfg.coordination412
+        if(autorite?.mode==='actif'&&autorite.autorite===cfg.hote&&coordination412?.action==='principal'){
+          const {principal,dossier}=coordination412
+          const lien=autorite.rattachements?.[projet]
+          if(lien?.principal===principal&&lien.dossier===dossier&&lien.expire>Date.now()&&lien.specialistes===true){
+            const alias='specialiste-'+sha256(chat).slice(0,16)
+            coordination(cfg,dossier,'lier',{par:principal,chat,alias},apiCoordination())
+            coordination412.alias=alias
+          }
+        }
+      }catch{coordination412={action:'verifier-titulaire'}}
+    }
     const carte = ['▣ ' + t.titre, 'Chat       : ' + chat, 'Hôte       : ' + (cfg.hote === 'atelier' ? '☁ atelier' : '💻 local'), 'Modèle     : ' + modele].join('\n');
-    const texte = carte + (prive ? '\nObjet de travail : ' + objet + '\n' + CONSIGNE_CHAT_PRIVE : '') + '\n\n' + regleAcces(cfg, chat) + '\n\n' + reglePoste(cfg) + '\n\n' + (role === 'DEV' ? regleCharge((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replace(/\\/g, '/'), campagne || HORS_CAMPAGNE) + '\n\n' : '') + (consigne || '') + '\n\n' + REGLE_LIGNE_ETAT; // v2.19 : mains du poste
+    const texte = carte + (prive ? '\nObjet de travail : ' + objet + '\n' + CONSIGNE_CHAT_PRIVE : '') + '\n\n' + regleAcces(cfg, chat) + '\n\n' + reglePoste(cfg) + '\n\n' + (role === 'DEV' ? regleCharge((cfg.pilote || path.join(RACINE, 'scripts', 'pilote.mjs')).replace(/\\/g, '/'), campagne || HORS_CAMPAGNE) + '\n\n' : '') + consigne412(coordination412) + (consigne || '') + '\n\n' + REGLE_LIGNE_ETAT; // v2.19 : mains du poste
     const tour = await s.call('turn/start', { threadId: chat, model: id, effort, ...parametresTour(cfg), input: [{ type: 'text', text: texte }] });
-    inscrireChat(cfg, { chat_id: chat, role, prive, titre: t.titre, dossier: t.dossier, projet, objet, modele: id, effort, cwd: cwd || null, hote: cfg.hote, lien: issue ? { type: 'issue', id: issue } : campagne ? { type: 'campagne', id: campagne } : { type: 'sujet', id: objet }, campagne, issue, statut: 'actif', action: 'créé par pilote.mjs' });
+
+    if(!cadrage){
+      inscrireChat(cfg, { chat_id: chat, role, prive, ...(role==="CADRE"&&!prive?{verifie412:projetVerifie}:{}), titre: t.titre, dossier: t.dossier, projet, objet, modele: id, effort, cwd: cwd || null, hote: cfg.hote, lien: issue ? { type: 'issue', id: issue } : campagne ? { type: 'campagne', id: campagne } : { type: 'sujet', id: objet }, campagne, issue, statut: 'actif', action: 'créé par pilote.mjs' });
+    }
     const rg = await rangerChat(cfg, s, chat, t.dossier);
-    return { chat, titre: t.titre, dossier: t.dossier, modele: id, tour: tour.turn?.id, parametres: parametresTour(cfg), regle_acces: true, range: !!rg?.range, ranger: rg?.range ? null : 'déplacer le chat dans le dossier « ' + sectionDe(t.dossier) + ' »' };
+    return { chat, ...(coordination412?{coordination412}:{}), titre: t.titre, dossier: t.dossier, modele: id, tour: tour.turn?.id, parametres: parametresTour(cfg), regle_acces: true, range: !!rg?.range, ranger: rg?.range ? null : 'déplacer le chat dans le dossier « ' + sectionDe(t.dossier) + ' »' };
   } finally { s.fermer(); }
 }
 export function accesRestreint(cfg, chat) {
@@ -2098,6 +2130,7 @@ export function premierMessageAccueil(cfg, modele) {
     'Lis ' + cheminSkill(cfg) + ' et references/aide.md. Pour une demande personnelle, choisir le parcours personnel avant toute lecture de profil. Pour un travail professionnel exclusivement, appliquer ensuite cette consigne : ' + lectureProfil,
     'Pour une nouvelle demande de travail dans ACCUEIL, le profil professionnel est le choix par défaut. Une demande de cadreur en langage courant suffit. Sans indication personnelle, ouvrir le cadreur professionnel sans demander « pro ou perso ? », même si le dépôt reste à identifier. Le nom seul ne prouve aucun rattachement. Réserver le parcours personnel à une demande personnelle explicite ou à un contexte personnel vérifié. Un chat libre reste hors workflow. Conserver le profil des fils existants. Si des indications se contredisent, suspendre et poser une seule question ciblée. Ne jamais changer de profil après un refus.',
     'Exemple, « J’ai besoin d’un cadreur pour deux correctifs sur le portail » ouvre un cadreur professionnel. « Mon projet » ne signifie pas « projet personnel ». Le cadreur peut identifier le dépôt ensuite, avant toute modification.',
+    'Pour un cadrage, transmettre --projet avec la clé du dépôt vérifié. Éviter les déductions par titre. Si le lanceur renvoie coordination412, conserve le fil neuf et le responsable. Pour proposer, présente un seul GO de coordination. Pour principal, propose le rattachement au titulaire après vérification du mandat. Pour deja-proposee, ne répète pas la question. Une ressemblance de nom ne prouve aucun lien.',
     rappelPersonnel,
     'Sur demande explicite $dev prompt ou $dev p, lire references/prompteur.md et retrouver le principal. Préserver le CADRE direct et le chat libre.',
     'Réponds ici aux questions et aux discussions. Une commande citée, expliquée ou donnée en exemple reste du texte. Si plusieurs destinations vérifiées restent possibles, pose une seule question sur la destination. Ne déduis pas une ambiguïté de la seule absence de profil.',
@@ -3212,9 +3245,25 @@ function options(argv) { const o = { _: [] }; for (let k = 0; k < argv.length; k
 // v2.7 : une commande visant une issue transférée (scission) est rejouée sur la campagne sœur.
 export function executer(argv, cfg = null) { try { return executerBrut(argv, cfg); } catch (e) { if (e instanceof Refus && e.titre === 'ISSUE TRANSFÉRÉE' && e.de && e.vers && argv.includes(e.de)) return executerBrut(argv.map((x) => x === e.de ? e.vers : x), cfg); throw e; } }
 const COMMANDES_LANCEUR_SEUL = ['discuter', 'discute', 'discussion', 'cadrage', 'prototype', 'issue', 'iteration', 'milestone', 'cloture', 'cadrage-court', 'finaliser', 'projet', 'evolution']; // archi a sa propre sous-commande (archi enregistrer) // v2.19.1 : « lancer » oublié par un chat lanceur
+// Le contrôleur associe chaque effet à une mission approuvée hors du message de l’agent.
+export function effet412(cfg,projet,operation,action,version){
+  const c=cfg.coordination412
+  if(!c||c.mode==='observation'||(Array.isArray(c.projets)&&!c.projets.includes(projet)))return
+  const p=c.operations?.[operation]
+  if(!projet||!operation||!p?.id)refuser('COORDINATION','Identité de l’opération requise')
+  if(c.mode!=='actif'||!p||p.projet!==projet||p.action!==action||!p.dossier||
+    version&&p.version!==version)refuser('COORDINATION','Droit correspondant requis pour '+operation)
+  const appel=(op,donnees)=>cfg.hote==='local'&&cfg.registre_distant?
+    coordinationDistante(cfg,p.dossier,op,donnees):coordination(cfg,p.dossier,op,donnees,apiCoordination())
+  const recu=appel('reserver',p)
+  if(recu?.etat!=='reserve')refuser('COORDINATION',recu?.etat||'Admission à vérifier')
+  const prise=appel('engager',{...p,jeton:recu.jeton})
+  if(prise?.etat!=='engage')refuser('COORDINATION','Admission non confirmée')
+  return prise
+}
 export function apiCoordination() {
   return { verrou, evenement, registre:lireRegistreChats, campagne:lireCampagne, suspendu:clearEnAttente,
-    pause:relaisSuspendu, tour:parametresTour, ram:memoireBasse, creer:clearCreerAtelier,
+    pause:(_cfg,reg,chat)=>relaisSuspendu(reg,chat), tour:parametresTour, ram:memoireBasse, creer:clearCreerAtelier,
     rattacher:clearRattacher, archiver:clearMarquerArchive,
     reprise:cfg=>({approvalPolicy:cfg.execution?.approvalPolicy||'never',sandbox:cfg.execution?.sandbox||'workspace-write'}),
     usages:ids=>taillesSessions(path.join(os.homedir(),'.codex','sessions'),ids,true) };
@@ -3436,7 +3485,8 @@ function executerBrut(argv, cfg = null) {
     case 'nettoyeur': { if (a[0] !== 'candidats') refuser('COMMANDE INCONNUE', 'nettoyeur ' + a[0]); const ch = o['chats-fichier'] ? lireJson(o['chats-fichier'], []) : JSON.parse(o.chats || '[]'); return { chats: 'hors périmètre : les chats relèvent de $dev menage', ne_jamais_toucher: livrablesProteges(C()), taches_protegees: tachesProtegees(C()) }; }
     case 'chat-travail': {
       if (o.prive && o['contexte-stdin']) return ouvrirChatTravail(C(), { ...JSON.parse(fs.readFileSync(0, 'utf8')), prive: true });
-      const cs = o['consigne-stdin'] ? fs.readFileSync(0, 'utf8') : o['consigne-fichier'] ? fs.readFileSync(o['consigne-fichier'], 'utf8') : (o.consigne || ''); return ouvrirChatTravail(C(), { role: a[0], projet: a[1], objet: a.slice(2).join(' '), hote: o.hote || null, prive: !!o.prive, livraison: !!o.livraison, modele: o.modele, cwd: o.cwd, consigne: cs, campagne: o.campagne || null, issue: o.issue || null, effort: o.effort || 'medium' }); }
+      if(o['depot-confirme']&&C().projets?.[a[1]]?.depot412!==o['depot-confirme'])refuser('PROJET','Correspondance distante non vérifiée')
+      const cs = o['consigne-stdin'] ? fs.readFileSync(0, 'utf8') : o['consigne-fichier'] ? fs.readFileSync(o['consigne-fichier'], 'utf8') : (o.consigne || ''); return ouvrirChatTravail(C(), { role: a[0], projetVerifie:!o['projet-indicatif'], projet: a[1], objet: a.slice(2).join(' '), hote: o.hote || null, prive: !!o.prive, livraison: !!o.livraison, modele: o.modele, cwd: o.cwd, consigne: cs, campagne: o.campagne || null, issue: o.issue || null, effort: o.effort || 'medium' }); }
     case 'acces-restreint': return accesRestreint(C(), a[0]);
     case 'relancer-chat': return relancerChat(C(), a[0], { motif: o.motif || 'relance demandée' });
     case 'livrables': { if (a[0] === 'proteges') return { proteges: livrablesProteges(C()) }; if (a[0] === 'a-rapatrier') return { a_rapatrier: livrablesARapatrier(C()) }; if (a[0] === 'marquer') return marquerLivrables(C(), a[1], a[2], a[3]); if (a[0] === 'rapatrier') return rapatrierLivrables(C()); refuser('COMMANDE INCONNUE', 'livrables ' + a[0]); }

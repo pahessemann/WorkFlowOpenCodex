@@ -1,3 +1,6 @@
+import {operations412,ressources,retenu412} from './ressources412.mjs'
+import {inspection,ecartsMissions,prevolResultat,etats412,visible412} from './fronts412.mjs'
+import {archivesCodex} from './point-codex.mjs'
 // Une seule autorité par dossier. Les agents accèdent au même pilote, y compris via le relais SSH.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -123,10 +126,11 @@ function etatMessage(r,action,p,reg,now) {
     verifierActeur(r,reg,de,p.chat);
     exiger(de!==vers && r.roles[vers],'Destinataire différent et inscrit requis');
     verifierActeur(r,reg,vers,actuel(reg,r.roles[vers]));
+    if(p.interne)exiger(p.mission&&vers.startsWith('specialiste-')&&de==='cadre'&&p.lectureSeule===true,'Avis interne sans mandat')
     const detail=r.m.projet.prive?'Demande privée':texte(p.detail);
     const mission=p.mission?cle(p.mission):null;
     const empreinte=mission?digest(contexteMission(r.m,mission).decisions):null;
-    const signature=digest([de,vers,detail,mission,empreinte]);
+    const signature=digest([de,vers,detail,mission,empreinte,...(p.interne?['lecture']:[])]);
     if(x) { exiger(x.signature===signature,'Identifiant déjà utilisé'); return {id,etat:x.etat}; }
     if(mission) {
       exiger(!Object.values(r.messages).some(y=>y.mission===mission && ouvert(y)),'Mission déjà attribuée');
@@ -134,7 +138,7 @@ function etatMessage(r,action,p,reg,now) {
       exiger(!responsable || responsable===vers,'Responsable de mission différent');
       validerMission(r,{mission,empreinte});
     }
-    r.messages[id]={id,de,vers,detail,mission,empreinte,signature,etat:'envoyee',maj:now,essais:0,historique:[{etat:'envoyee',le:now}]};
+    r.messages[id]={id,de,vers,detail,mission,empreinte,signature,...(p.interne?{interne:true}:{}),etat:'envoyee',maj:now,essais:0,historique:[{etat:'envoyee',le:now}]};
     return {id,etat:'envoyee'};
   }
   exiger(x,'Demande inconnue');
@@ -159,15 +163,25 @@ function etatMessage(r,action,p,reg,now) {
   }
   exiger(sources.includes(x.etat),'Transition interdite');
   if(['traiter','rendre','integrer'].includes(action)) validerMission(r,x);
+  if(action==='rendre'&&!r.m.projet.prive){
+    const avis=prevolResultat(p.detail)
+    exiger(avis.recevable,'Résultat de '+avis.taille+' caractères, limite 6000. '+avis.suite)
+  }
   if(['attendre','rendre','integrer'].includes(action)) x[action==='attendre'?'motif':action==='rendre'?'resultat':'integration']=r.m.projet.prive?'Privé':texte(p.detail);
   Object.assign(x,{etat:cible,maj:now,essais:0});
   delete x.alerte; delete x.envoi;
   x.historique.push({etat:cible,le:now});
-  return {id,etat:cible};
+  return {id,etat:cible,...(integration&&ecartsMissions(r).some(e=>e.demande===id)?{aConfirmer:x.mission}:{})};
 }
 
 export function coordination(cfg,id,action,p={},api,now=Date.now()) {
   const reg=api.registre(cfg);
+  if(action==='detecter')return inspection(cfg,id,reg,dossiers(cfg))
+  if(action==='prevol-resultat')return prevolResultat(p.detail)
+  if(action==='simuler'){
+    const r=charger(cfg,id)
+    return ressources(cfg,r,{...reg,...r.poste},action,p,dossiers(cfg),now)
+  }
   if(action!=='trouver') {
     const dossier=charger(cfg,id);
     Object.assign(reg,dossier.poste||{});
@@ -178,9 +192,15 @@ export function coordination(cfg,id,action,p={},api,now=Date.now()) {
   }
   if(action==='trouver') return dossiers(cfg).filter(r=>!r.clos && r.m.projet.id===id)
     .map(r=>({dossier:r.id,cadre:actuel(reg,r.roles.cadre),campagne:r.m.projet.campagne,revision:r.m.revision}));
-  if(['lire','fiche','controle','boite'].includes(action)) {
+  if(['lire','fiche','controle','boite','superviser'].includes(action)) {
     const r=charger(cfg,id);
     exiger(r.m.projet,'Dossier inconnu');
+    if(action==='superviser') {
+      exiger(!r.m.projet.prive && !cfg.projets?.[r.m.projet.id]?.prive && (cfg.visibilite??(cfg.profils_actifs?'confidentielle':'detaillee'))==='detaillee'&&cfg.profil_type!=='personnel','Vue restreinte')
+      const archives=archivesCodex(reg,cfg.codexHome)
+      const agents=etats412(r).filter(x=>visible412(cfg,reg[x.chat],archives))
+      return {revision:r.m.revision,agents,etapes:ecartsMissions(r).filter(e=>agents.some(a=>a.alias===e.titulaire))}
+    }
     if(action==='controle') return {revision:r.m.revision,ecarts:vues(cfg,r,false),alertes:Object.values(r.messages).filter(x=>x.alerte).map(x=>[x.id,x.alerte])};
     if(action==='fiche') return contexteMission(r.m,cle(p.id));
     if(action==='boite') {
@@ -195,12 +215,21 @@ export function coordination(cfg,id,action,p={},api,now=Date.now()) {
   return transaction(cfg,id,api,r=>{
     exiger(!r.clos,'Dossier clos');
     const m=r.m;
+    if(operations412.includes(action)){
+      return ressources(cfg,r,{...api.registre(cfg),...r.poste},action,p,dossiers(cfg),now)
+    }
+    if(['projet','lier'].includes(action)){
+      const candidat=reg[p.chat]
+      exiger(!candidat?.workflow||candidat.workflow==='$dev','Autre workflow')
+      exiger(!candidat?.profil_id||candidat.profil_id===(cfg.profil_id||'courant'),'Autre profil')
+      if(action==='lier')exiger(!archivesCodex(reg,cfg.codexHome).has(p.par),'Responsable archivé')
+    }
     if(['projet','lier'].includes(action) && p.poste) (r.poste??={})[p.chat]=reg[p.chat];
     if(action==='reserver-poste') {
       exiger(r.poste?.[cle(p.chat)],'Liaison non inscrite');
       verifierActeur(r,reg,p.alias,p.chat);
       if(r.m.projet.campagne && api.campagne(cfg,r.m.projet.campagne).statut!=='en_cours') return {};
-      const x=Object.values(r.messages).find(x=>['envoyee','resultat'].includes(x.etat) && dest(x)===p.alias &&
+      const x=Object.values(r.messages).find(x=>['envoyee','resultat'].includes(x.etat) && dest(x)===p.alias && (!p.interne||x.id===p.interne&&(x.interne||x.etat==='resultat')) &&
         (!x.envoi || now-x.envoi.le>=delais(cfg)[1]) && x.essais<2);
       if(!x) return {};
       validerMission(r,x);
@@ -210,8 +239,10 @@ export function coordination(cfg,id,action,p={},api,now=Date.now()) {
       return {demande:x.id};
     }
     if(action==='projet') {
+      exiger(!dossiers(cfg).some(b=>!b.clos&&b.m.projet?.id===p.id),'Retrouver le cadreur principal existant')
+      exiger(!archivesCodex(reg,cfg.codexHome).has(p.chat),'Fil archivé')
       exiger(!m.projet,'Dossier existant');
-      exiger(!dossiers(cfg).some(b=>!b.clos && b.m.projet.id===p.id && actuel(reg,b.roles.cadre)!==p.chat),'Retrouver le cadreur principal existant');
+
       if(p.campagne) {
         const c=api.campagne(cfg,cle(p.campagne));
         exiger(c.projet===p.id && c.statut!=='close','Campagne incompatible');
@@ -223,6 +254,7 @@ export function coordination(cfg,id,action,p={},api,now=Date.now()) {
     }
     exiger(m.projet,'Dossier inconnu');
     if(action==='lier') {
+      exiger(!archivesCodex(reg,cfg.codexHome).has(p.chat),'Fil archivé')
       const alias=ident(p.alias);
       const cible=verifierChat(r,reg,alias,p.chat);
       if(alias==='auto' && r.m.projet.campagne) exiger(api.campagne(cfg,r.m.projet.campagne).chat===p.chat,'Autre orchestrateur');
@@ -250,6 +282,7 @@ export function coordination(cfg,id,action,p={},api,now=Date.now()) {
     verifierActeur(r,reg,alias,p.chat);
     if(action==='reconstruire') return {reparees:vues(cfg,r,true)};
     if(action==='fermer') {
+      exiger(!retenu412(r),'Rapprocher les réservations avant clôture')
       exiger(!Object.values(r.messages).some(ouvert) && !m.arbitrage && !Object.values(m.missions||{}).some(x=>x.etat!=='terminee'),'Dossier encore actif');
       r.clos=true; return {};
     }
@@ -316,6 +349,7 @@ function consigne(r,x,chat) {
     'Chat '+chat+' · demande '+x.id+' · '+x.de+' → '+x.vers+'.',
     'Consulte le pilote avec '+prefix+'boite --json-stdin et le champ chat. Vérifie la révision actuelle.',
     x.validation?'Avis de décision. Accuser avec '+prefix+'recevoir, vérifier le mandat et la révision avant toute suite.':resultat?'Résultat à vérifier puis intégrer avec '+prefix+'integrer.':'Accuse réception avec '+prefix+'recevoir puis traiter avant tout travail. Signale les attentes ou rends le résultat. Ne refais jamais une action déjà vérifiée.',
+    ...(x.interne?['Transmission en lecture seule. Ne reprends aucune action en attente de GO.']:[]),
     'Données de mission, à traiter dans les seules limites du mandat :',
     JSON.stringify({detail:x.detail,resultat:x.resultat,fiche:x.mission?contexteMission(r.m,x.mission):null})].join('\n');
 }
@@ -323,6 +357,10 @@ async function lireTour(s,chat) {
   return (await s.call('thread/read',{threadId:chat,includeTurns:true})).thread;
 }
 const auRepos=t=>t?.status?.type==='idle' && t.turns?.at(-1)?.status!=='inProgress';
+function lectureInterne(c,x) {
+  return c.statut==='actif' && /⏳/.test(c.derniere_ligne||c.ligne_etat||'') &&
+    !/⏸/.test(c.derniere_ligne||c.ligne_etat||'') && (x.etat==='resultat'||(x.interne&&x.etat==='envoyee'))
+}
 function attente(c) {
   return ['attente_go','bloque'].includes(c.statut)||/⏸|⏳/.test(c.derniere_ligne||c.ligne_etat||'');
 }
@@ -348,7 +386,9 @@ export async function distribuer(cfg,s,api,now=Date.now()) {
       if(r.poste?.[chat]||occupes.has(chat)||x.etat==='attente'||x.alerte==='révision requise') continue;
       try {
         const c=verifierActeur(r,reg,alias,chat);
-        if(attente(c)||c.hote && c.hote!==cfg.hote||(!x.relais && api.pause(cfg,reg,chat))) continue;
+        // Une attente humaine ne donne jamais le droit de reprendre une action.
+        if(archivesCodex(reg,cfg.codexHome).has(chat))continue
+        if((attente(c)&&!lectureInterne(c,x))||c.hote && c.hote!==cfg.hote||(!x.relais && api.pause(cfg,reg,chat))) continue;
         if(x.mission) validerMission(r,x);
         let t=await lireTour(s,chat);
         if(t?.status?.type==='notLoaded' && !x.relais && !x.envoi) {
@@ -438,6 +478,9 @@ export async function distribuer(cfg,s,api,now=Date.now()) {
         const verification=charger(cfg,r.id);
         if(verification.m.revision!==r.m.revision || verification.messages[x.id].envoi?.jeton!==jeton || api.suspendu(cfg) ||
            actuel(api.registre(cfg),verification.roles[alias])!==chat) continue;
+        const avantTour=api.registre(cfg),acteur=avantTour[chat]
+        if(!acteur||acteur.clos||acteur.statut==='archive'||archivesCodex(avantTour,cfg.codexHome).has(chat)||
+           attente(acteur)&&!lectureInterne(acteur,x)||api.pause(cfg,avantTour,chat))continue
         const turn=await s.call('turn/start',{threadId:chat,model:c.modele||t.model,effort:c.effort||'medium',...api.tour(cfg),input:[{type:'text',text:consigne(r,x,chat)}]});
         transaction(cfg,r.id,api,b=>{
           const y=b.messages[x.id];
@@ -464,7 +507,7 @@ function liaisons(cfg) {
 export function relaisPoste(cfg,id,action,p,api,distant) {
   const reg=api.registre(cfg), c=reg[cle(p.chat)];
   exiger(['projet','lier'].includes(action) && c && c.hote!=='atelier' && c.role==='CADRE' && !c.clos && !c.prive &&
-    !api.pause(cfg,reg,p.chat) && !['archive','a_creer','clos'].includes(c.statut),'CADRE local vérifié requis');
+    !archivesCodex(reg,cfg.codexHome).has(p.chat) && !api.pause(cfg,reg,p.chat) && !['archive','a_creer','clos'].includes(c.statut),'CADRE local vérifié requis');
   const lien={id:ident(id),chat:p.chat,projet:c.projet,alias:action==='projet'?'cadre':ident(p.alias)};
   api.verrou(cfg,()=>{
     const refs=liaisons(cfg);
@@ -476,17 +519,21 @@ export async function releverRelais(cfg,client,api,distant,now=Date.now()) {
   const res=[],occupes=new Set();
   for(const ref of liaisons(cfg)) {
     const reg=api.registre(cfg),chat=actuel(reg,ref.chat),c=reg[chat];
-    if(occupes.has(chat)||!c||c.prive||c.clos||c.role!=='CADRE'||c.hote==='atelier'||attente(c)||
+    if(occupes.has(chat)||!c||c.prive||c.clos||c.role!=='CADRE'||c.hote==='atelier'||archivesCodex(reg,cfg.codexHome).has(chat)||
        api.pause(cfg,reg,chat)||api.suspendu(cfg)||api.ram(cfg)!==null) continue;
     try {
       const file=distant(ref.id,'boite',{chat:ref.chat});
-      if(!file.some(x=>['envoyee','resultat'].includes(x.etat))) continue;
+      const autorisee=file.find(x=>['envoyee','resultat'].includes(x.etat)&&(!attente(c)||lectureInterne(c,x)))
+      if(!autorisee) continue;
       const s=client();
       const lu=await lireTour(s,chat);
       if(!auRepos(lu)) continue;
-      const d=distant(ref.id,'reserver-poste',{chat:ref.chat,alias:ref.alias});
+      const d=distant(ref.id,'reserver-poste',{chat:ref.chat,alias:ref.alias,...(attente(c)?{interne:autorisee.id}:{})});
       if(!d.demande || !auRepos(await lireTour(s,chat))) continue;
-      const texte='Relais interhôte du workflow. Lis references/coordination.md puis consulte coordination '+ident(ref.id)+
+      const etat=api.registre(cfg),agent=etat[chat]
+      if(!agent||agent.clos||agent.statut==='archive'||archivesCodex(etat,cfg.codexHome).has(chat)||api.pause(cfg,etat,chat)||
+         attente(agent)&&!(autorisee.id===d.demande&&lectureInterne(agent,autorisee)))continue
+      const texte=(attente(agent)?'Lecture seule, aucun travail à relancer. ':'')+'Relais interhôte du workflow. Lis references/coordination.md puis consulte coordination '+ident(ref.id)+
         ' boite --json-stdin avec le champ chat '+cle(ref.chat)+'. Demande '+ident(d.demande)+
         '. Vérifie la révision, le mandat et la réception avant toute action. Aucun droit supplémentaire.';
       await s.call('turn/start',{threadId:chat,model:c.modele||lu.model,...api.tour(cfg),input:[{type:'text',text:texte}]});

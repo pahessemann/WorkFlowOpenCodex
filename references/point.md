@@ -1,5 +1,9 @@
 # Pilotage global · `$dev point` · 4.9.5
 
+## Coordination par projet · 4.12.0
+
+Pour plusieurs cadrages du même projet professionnel, lire [la coordination par projet](projet412.md). Un seul principal arbitre. Les spécialistes gardent leurs fils. Les lectures compatibles avancent ensemble. Avant une opération commune, vérifier le mandat et le droit sur le registre de référence. Un conflit suspend uniquement le travail concerné.
+
 ## Choisir la vue
 
 - **`$dev point` depuis Codex sur le poste.** Appeler `pointDepuisCodex(tools)` de [l’adaptateur de lecture](../scripts/point-depuis-codex.mjs) avec les outils de l’application. Lire le code installé vérifié et exécuter la fonction dans l’environnement d’outils du chat, comme pour le renouvellement des fils. Le résultat est le rapport à restituer. L’adaptateur lit `list_threads({limit:50})`, transmet uniquement les trois sections de travail (name et itemKeys des fils) et les identifiants actifs, en JSON UTF-8 sur l’entrée standard de `node <pilote> point --texte --json-stdin`. Les identifiants viennent de la section entière, indépendamment de la liste des fils récents. Ne jamais transmettre de prévisualisation, titre ni conversation.

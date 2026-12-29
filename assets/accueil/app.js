@@ -233,7 +233,11 @@ function accueil() {
     suivi = boite('Temps cumulés du profil', [petit(mesures.indisponible ? 'Relevé indisponible' :
       mesures.silencieux ? 'Observation silencieuse' : 'Durées cumulées des agents'), ...lignes])
   }
-  return div('',stats,suivi,interventions.length ? boite('Intervention demandée',interventions.map(p =>
+  const lies=vue.agents.filter(a=>a.coordination412)
+  const commun=lies.length?boite('Coordination par projet',lies.sort((a,b)=>
+    chaine(a.projet_id).localeCompare(chaine(b.projet_id))||a.coordination412.localeCompare(b.coordination412)).map(a=>
+    ligne('agents',chaine(a.projet_id)+' · '+nom(a),a.coordination412,null,()=>aller('agents',a)))):null
+  return div('',stats,suivi,commun,interventions.length ? boite('Intervention demandée',interventions.map(p =>
     ligne('profiles',nom(p),'Consulter le profil autorisé',null,() => aller('profils')))) : null,
     div('cols',div('stack',synthese,bloc('decisions','À toi de décider',enAttente()),
       bloc('campagnes','Campagnes',vue.campagnes),bloc('historique','Dernière activité',vue.historique,3)),
@@ -333,7 +337,7 @@ function associes(type, titre, predicat) {
   return elements.length ? boite(titre,elements.map(o => entree(type,o))) : null
 }
 function agent(a) {
-  return div('stack',fiche(a,a.mission !== nom(a) && texte(a.mission),
+  return div('stack',fiche(a,a.coordination412 && texte(a.coordination412),a.mission !== nom(a) && texte(a.mission),
     div('actions mt',conversation(a),lien('decisions',a.decision_id,'Décision ' + a.decision_id),
       lien('campagnes',a.campagne_id),lien('ateliers',a.atelier_id),lien('projets',a.projet_id))),
     schema('riffle','Fiches des agents'))

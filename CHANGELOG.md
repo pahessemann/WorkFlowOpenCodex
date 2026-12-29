@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.12.0 — Coordination des cadrages par projet
+
+Détection des sujets concurrents, reçus de mission, arbitrage des ressources et suivi dans ACCUEIL et le point. Un seul cadrage reste direct. Le contrôle des opérations exige une autorité et des mandats configurés. Voir [le guide](references/projet412.md).
+
 ## 4.11.1 — Profil professionnel par défaut dans ACCUEIL
 
 Une demande de cadreur ouvre directement le parcours professionnel. Le personnel explicite, les chats libres et les profils déjà liés restent isolés. ACCUEIL demande une précision en cas de contradiction ou de plusieurs destinations réelles.

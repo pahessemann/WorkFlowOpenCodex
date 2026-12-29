@@ -1,5 +1,9 @@
 # Cadrer un résultat vérifiable
 
+## Coordination par projet · 4.12.0
+
+Pour plusieurs cadrages du même projet professionnel, lire [la coordination par projet](projet412.md). Un seul principal arbitre. Les spécialistes gardent leurs fils. Les lectures compatibles avancent ensemble. Avant une opération commune, vérifier le mandat et le droit sur le registre de référence. Un conflit suspend uniquement le travail concerné.
+
 Dans un [fil neuf](lanceur.md#ouvrir-un-cadreur), partir de la demande et de la fiche utile. Vérifier qui tient déjà le dossier. Si un autre CADRE en est responsable, limiter le travail à une mission distincte ou attendre un transfert vérifié avant de reprendre son mandat.
 
 Partir du besoin, de `PROJECT.md`, des décisions existantes et d’`ORGANISATION.md`. Identifier le livrable, les utilisateurs concernés, le périmètre et les actions déléguées. Une réponse manquante reste ouverte.

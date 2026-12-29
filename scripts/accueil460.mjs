@@ -1,3 +1,5 @@
+import {etats412,visible412} from './fronts412.mjs'
+import {archivesCodex} from './point-codex.mjs'
 import {stats as statistiques411} from './conduite411.mjs'
 import fs from 'node:fs';
 import path from 'node:path';
@@ -47,7 +49,8 @@ function vueLocale(cfg,api){
  const v={profil_id:p,...Object.fromEntries(collections.map(k=>[k,[]])),droits:[],profils:[{id:p,titre:text(cfg.accueil460?.libelle)||'Profil courant',visibilite:vis,intervention:items.length>0}]};
  if(vis==='confidentielle')return v;
  const camps=api.campagnes(cfg).filter(c=>!c.prive&&!cfg.projets?.[c.projet]?.prive&&c.statut!=='close');
- const agents=Object.entries(reg).filter(([,a])=>!a.prive&&!cfg.projets?.[a.projet]?.prive&&a.role!=='LIBRE'&&(!a.workflow||a.workflow==='$dev')&&!a.clos&&!['archive','clos','a_creer'].includes(a.statut)&&(!a.profil_id||a.profil_id===p));
+ const archives=archivesCodex(reg,cfg.codexHome);
+ const agents=Object.entries(reg).filter(([id,a])=>!archives.has(id)&&!a.prive&&!cfg.projets?.[a.projet]?.prive&&a.role!=='LIBRE'&&(!a.workflow||a.workflow==='$dev')&&!a.clos&&!['archive','clos','a_creer'].includes(a.statut)&&(!a.profil_id||a.profil_id===p));
  if(vis==='synthetique'){
   v.compteurs={agents:agents.length,campagnes:camps.length,decisions:items.length};
   v.profils[0].compteurs=v.compteurs;return v;
@@ -58,8 +61,10 @@ function vueLocale(cfg,api){
  if(items.includes(null))v.decisions.push({id:'reserve',titre:'Intervention privée',etat:'À consulter dans le profil',options:[],droits:[]});
  v.campagnes=camps.map(c=>({id:c.id,titre:text(c.titre)||c.id,etat:c.statut,projet_id:c.projet,objectif:text(c.objectif),
   etapes:api.issues(c).filter(x=>!x.prive).map((x,i)=>({id:String(x.linear_id||x.id||i),titre:text(x.titre)||'Étape',etat:x.statut,terminee:x.statut==='close',dependances:Array.isArray(x.bloque_par)?x.bloque_par.filter(y=>typeof y==='string'):[]}))}));
+ const affectations=new Map(liste.filter(d=>!d.clos&&!d.m.projet.prive&&!cfg.projets?.[d.m.projet.id]?.prive&&cfg.profil_type!=='personnel')
+  .flatMap(etats412).filter(x=>visible412(cfg,reg[x.chat],archives)).map(x=>[x.chat,x]))
  v.agents=agents.map(([id,a])=>({id,chat_id:id,titre:text(a.titre)||a.role,role:a.role,etat:a.statut||'actif',
-  mission:text(a.objet),atelier_id:a.atelier_id||a.hote,projet_id:a.projet,campagne_id:a.campagne,decision_id:v.decisions.find(x=>x.chat_id===id)?.id}));
+  mission:text(a.objet),...(affectations.has(id)?{coordination412:[affectations.get(id).alias,affectations.get(id).sujet,affectations.get(id).etat].filter(Boolean).join(' · ')}:{}),atelier_id:a.atelier_id||a.hote,projet_id:a.projet,campagne_id:a.campagne,decision_id:v.decisions.find(x=>x.chat_id===id)?.id}));
  v.projets=Object.entries(cfg.projets||{}).filter(([,x])=>!x.prive).map(([id,x])=>({id,titre:text(x.titre)||id,objectif:text(x.objectif)}));
  v.ateliers=(api.ateliers?.(cfg)||[]).map(x=>({id:x.id,titre:x.id,etat:x.etat,capacite:x.capacite,pause:x.etat==='pause',
   disponibles:x.disponibles,alerte:text(x.alerte),
