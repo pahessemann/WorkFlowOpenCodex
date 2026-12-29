@@ -193,6 +193,7 @@ export function servir(cfg, { port = null, fichierConfig = null } = {}) {
         res.setHeader('X-Frame-Options','DENY');
         return repondre(res,200,fs.readFileSync(cible),TYPES[path.extname(nom)]||'application/octet-stream');
       }
+      if(p==='/vue414.mjs')return repondre(res,200,fs.readFileSync(path.join(RACINE,'scripts','vue414.mjs')),'text/javascript; charset=utf-8');
       const fichier = p === '/' ? 'index.html' : p.slice(1); const f = path.join(ASSETS, fichier);
       if (/^[a-z0-9][a-z0-9._-]*$/i.test(fichier) && fs.existsSync(f)) return repondre(res, 200, fs.readFileSync(f), TYPES[path.extname(fichier)] || 'application/octet-stream');
       repondre(res, 404, { refus: 'INCONNU', message: p });

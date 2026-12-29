@@ -1,5 +1,8 @@
 # Milestone isolé — `$dev milestone <projet> <ms-id>`
 
+**4.14.0 · [Équipes DEV](equipes414.md).** Pour les travaux professionnels après adoption au point stable, CADRE garde le code en lecture seule. DEV délègue toute modification applicative, vérifie les reçus et intègre. Cette règle prévaut sur les anciens raccourcis d’exécution.
+
+
 Même mécanique qu'une campagne d'un seul milestone, sans composition préalable :
 
 1. `pilote.mjs campagne composer ms-<slug> <projet> <ms-id>` puis `lancer ms-<slug> auto`.

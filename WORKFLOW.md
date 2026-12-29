@@ -1,5 +1,9 @@
 # Conduire un travail avec `$dev`
 
+## Équipes DEV · 4.14.0
+
+Pour un travail professionnel, lire [Équipes DEV](references/equipes414.md). CADRE examine le code en lecture seule. Pour toute modification applicative, un DEV dédié délègue le code à un spécialiste mandaté, vérifie et intègre. Une correction triviale mobilise un seul exécutant. Une réponse seule reste directe. Les commandes de supervision sont en lecture seule. Au point stable des travaux existants, conserver les décisions et les modifications avant adoption.
+
 ## Actualisation des DEV et CADRE · 4.13.0
 
 À chaque installation validée, [conserver les fils de travail](references/actualisation.md). Au prochain tour autorisé, vérifier la révision sur l’hôte et accuser réception dans le même fil. Conserver les questions en attente. Aucun GO implicite, aucune relance. Le suivi figure dans $dev point.

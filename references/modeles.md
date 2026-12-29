@@ -1,5 +1,7 @@
 # Routage des modèles
 
+- [Équipes DEV](equipes414.md). Évaluer le risque par mission. Une ligne sensible reste sensible. Même une micro-modification applicative revient à un exécutant, y compris au même spécialiste si sa fiche est encore pertinente. DEV coordonne et vérifie. Le modèle dépend du risque et de la disponibilité de l’hôte.
+
 À la délégation, fournir la [fiche ciblée](../WORKFLOW.md#prendre-une-mission) et les références consultables. Pour préparer un relais, suivre les [seuils de contexte](../WORKFLOW.md#reprendre-un-chat). Les limites de taille des résumés et les seuils de routage ne déterminent pas le remplacement d’un chat.
 
 Le pilote choisit à partir de la tâche, de sa criticité (`leger`, `standard`, `sensible`), du volume de contexte et de la disponibilité. Une issue décrit le résultat et les risques. Les modèles et fournisseurs accessibles, les restrictions d’usage et les arbitrages de coût relèvent de l’installation.

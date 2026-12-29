@@ -1,5 +1,8 @@
 # Actualiser les DEV et CADRE dans leur fil
 
+**4.14.0 · [Équipes DEV](equipes414.md).** Pour les travaux professionnels après adoption au point stable, CADRE garde le code en lecture seule. DEV délègue toute modification applicative, vérifie les reçus et intègre. Cette règle prévaut sur les anciens raccourcis d’exécution.
+
+
 ## Lors de chaque installation validée
 
 ARCHI vérifie les empreintes des deux installations et l'absence de divergence. Exécuter le renouvellement habituel par `renouvelerCodex`. Son étape idempotente `node scripts/pilote.mjs usages actualiser` prépare les fils de travail sur le poste et son atelier avant le renouvellement des chats d’usage. Si un hôte est absent, reprendre cette étape dès son retour. Vérifier le bilan de chaque hôte. Une réinstallation identique conserve les reçus. Une révision différente remplace la cible et conserve le journal précédent.

@@ -62,7 +62,9 @@ function verifierAdmission411(cfg,c,i){
   }
 }
 import * as actualisation from './actualisation.mjs'
-export const VERSION = '4.13.0';
+import {equipe,apercu,controleCloture} from './equipes414.mjs'
+import {vueEquipes} from './vue414.mjs'
+export const VERSION = '4.14.0';
 function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
 function api411(cfg){
   return {
@@ -456,6 +458,7 @@ export function statutIssue(cfg, nom, id, statut, preuve, { attend = null, quoi 
   const hash411=avant411&&(cfg.conduite411?.preuves||avant411.fin411)&&preuve&&fs.existsSync(preuve)&&fs.statSync(preuve).isFile()&&fs.statSync(preuve).size<=16777216?empreinte(fs.readFileSync(preuve)):null
   const nbCriteres = statut === 'close' ? (cfg.workflow_autonome === true ? verifierPreuveAutonome(id, preuve) : verifierPreuveRecette(id, preuve)) : 0;
   let favLevee = false; const res = modifierCampagne(cfg, nom, (c) => { const i = trouverIssue(c, id); const avant = i.statut; if (i.revue_favorable && avant !== statut && ['en_cours', 'bloquee', 'en_attente', 'preflight'].includes(statut)) { delete i.revue_favorable; favLevee = true; } if (statut === 'close' && i.empile_sur?.length) { const st0 = statutsAvecSoeurs(cfg, c); const att = i.empile_sur.filter((d) => !['close', 'fusionnee'].includes(st0[d])); if (att.length) refuser('CLÔTURE PRÉMATURÉE', id + ' est empilée sur ' + att.join(', ') + ' : clôture après leur fusion ou clôture, puis pilote.mjs desempiler'); } i.statut = statut; if (i.poste === 'retour') { delete i.poste; delete i.poste_tache; delete i.poste_resultat; delete i.poste_retour; } if (statut === 'close') { if(c.statut==='en_pause'||c.maj!==avant411.maj||JSON.stringify(issues(avant411).find(x=>x.linear_id===id)?.sha_valide)!==JSON.stringify(i.sha_valide))refuser('CLÔTURE PRÉMATURÉE','Campagne en pause ou révision modifiée')
+    controleCloture(cfg,nom,id,i.sha_valide||c.fin411?.version)
     const exigences=cfg.conduite411?.missions?.[nom]?.qualite?.[id]
     if(exigences){
       const matrice=lireJson(preuve,null)
@@ -2513,6 +2516,7 @@ const tempsRestant = (e) => { const n = (e.au_poste || []).length; if (n && e.si
 export function rendrePoint(p) {
   p={...p,actions_paul:p.actions_humaines ?? p.actions_paul ?? []};
   const L = p.suivi ? synthese(p,tempsRestant,h) : detailCible(p);
+  if(p.equipes?.length)L.push('',vueEquipes(p.equipes,{partiel:p.equipesPartiel}))
   const ab = p.abonnement; if (ab) { const d = (iso) => (iso ? new Date(iso).toLocaleString('fr-FR', { timeZone: 'Europe/Paris', weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '?'); const v = ab.vitesse_pt_h; L.push('', '**Abonnement** : ' + [ab.anthropic ? 'Anthropic ' + ab.anthropic.pct + ' % de la semaine' + (v !== null && v !== undefined ? ' (+' + String(v).replace('.', ',') + ' pt/h)' : '') + ', remise à zéro ' + d(ab.anthropic.remise) : null, ab.fable_pct !== null && ab.fable_pct !== undefined ? 'Fable ' + ab.fable_pct + ' %' : null, ab.codex ? 'Codex ' + ab.codex.pct + ' %, remise à zéro ' + d(ab.codex.remise) : null, 'fournisseur : ' + (ab.mode === 'auto' ? 'auto → ' + ab.effectif : ab.effectif)].filter(Boolean).join(' · ')); if ((ab.comptes || []).length > 1) L.push('Comptes Anthropic : ' + ab.comptes.map((c) => c.compte + ' ' + c.pct + ' %' + (c.actif ? ' (actif)' : '') + ', remise à zéro ' + d(c.remise)).join(' · ') + (ab.consommer ? ' 🔥 à consommer : compte ' + ab.consommer.compte + ', ' + ab.consommer.reste + ' % libres avant sa remise à zéro dans ' + ab.consommer.heures + ' h' : '') + (ab.conseil ? ' ⚠ le compte ' + ab.conseil.compte + ' se réinitialise dans ' + ab.conseil.heures + ' h avec ' + (100 - ab.conseil.pct) + ' % libres : bascule au prochain relevé (ou pilote.mjs abonnement compte ' + ab.conseil.id + ')' : '')); } // v2.17, v2.19.4
   const r = p.ressources, v=r.volume;
   const nombre=x=>x.toLocaleString('fr-FR');
@@ -2567,7 +2571,9 @@ function sourcePoint(cfg, now, sonder,tout) {
   if(sonder&&cfg.appServerSocket&&!codex)probleme('liste Codex');
   let adoption=null
   try{adoption=actualisation.suivi(cfg,apiActualisation())}catch{probleme('actualisation')}
-  return {...collecter({cfg,reg,archives,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout}),codex,...(adoption?{adoption}:{})};
+  let equipes=[]
+  try{equipes=apercu(cfg,reg,now)}catch{probleme('équipes DEV')}
+  return {equipes,...collecter({cfg,reg,archives,campagnes,dossiers,issues,lireLigneEtat,now,alertes,tout}),codex,...(adoption?{adoption}:{})};
 }
 
 export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false, tout=false, sections=null } = {}) {
@@ -2601,6 +2607,10 @@ export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false,
   }
   p.actions_humaines=p.actions_paul;
   consolider(p,sources,maintenant,formatLigne,{vue,tout});
+  const presents=new Set(p.suivi.taches.map(t=>t.lien).filter(Boolean))
+  p.equipes=sources.flatMap(s=>s.equipes||[]).filter(e=>presents.has('codex://threads/'+e.dev))
+  p.equipesPartiel=sources.some(s=>s.alertes?.length>0)||!!(distant&&sources.length<2)
+
   if(cfg.hote==='local'&&cfg.profil_type!=='personnel'&&cfg.etat&&(!cfg.profils_actifs||cfg.visibilite==='detaillee')){
     try{
       const sujets=servicePrompts(cfg)('point').filter(x=>x.attente);
@@ -3360,9 +3370,22 @@ function executerBrut(argv, cfg = null) {
   }
   if (COMMANDES_LANCEUR_SEUL.includes(cmd) && !(cmd === 'projet' && !o['depuis-modele'] && !o['depuis-role'] && !o['fiche-stdin'])) return executerBrut(['lancer', ...argv], cfg); // ces commandes n’existent que par le lanceur : « lancer » est sous-entendu
   switch (cmd) {
+    case 'equipe': {
+      const c=C()
+      const modeles=cfg=>{
+        const mode=modeFournisseur(cfg).effectif
+        const indisponibles=refusActifs(cfg)
+        return {mode,ids:sousAgentsDispo(cfg,mode).filter(k=>!indisponibles.includes(k))}
+      }
+      return equipe(c,{...apiActualisation(),modeles},a[0],entree460())
+    }
     case 'stats':return stats(C())
     case 'conduite':{
       const e=entree460()
+      if(a[0]==='mandat'&&process.env.CODEX_THREAD_ID){
+        const role=lireRegistreChats(C())[process.env.CODEX_THREAD_ID]?.role
+        if(role==='CADRE'||role==='DEV')e.role=role
+      }
       if(e.mission!==undefined&&!/^[a-zA-Z0-9_-]{1,96}$/.test(e.mission))refuser('MISSION INVALIDE','Identifiant attendu')
       return conduire(C(),a[0],e,api411(C()))
     }
@@ -3438,7 +3461,18 @@ function executerBrut(argv, cfg = null) {
     case 'statut': return statutIssue(C(), a[0], a[1], a[2], a[3], { attend: o.attend && o.attend !== true ? o.attend : (o.attend === true ? 'inconnue' : null), quoi: o.quoi, rappel: o.rappel, sansFusion: o['sans-fusion'] ?? null, irreversible: o.reserve ?? o.irreversible ?? null });
     case 'revue': return revueIssue(C(), a[0], a[1], a[2], { sha: o.sha }); // v2.21
     case 'arret': return qualifierArret(C(), a[0], a[1], { attend: o.attend, quoi: o.quoi, rappel: o.rappel, lever: !!o.lever, irreversible: o.reserve ?? o.irreversible ?? null });
-    case 'point': { const r = point(C(), a, {collecte:!!o.collecte,tout:!!o.tout,sections:o['json-stdin']?entree460():null}); return o.texte ? { __texte: r.rendu } : r; }
+    case 'point': {
+      const filtre=['equipes','alertes','modeles','delegation','ressources'].includes(a[0])
+      const cible=a.length===1&&(o.detail||/^DEV-\d+$/i.test(a[0]))
+      const special=(filtre||cible)&&!o.campagne&&!listerCampagnes(C()).some(c=>c.id===a[0])
+      const r = point(C(), special?[]:a, {collecte:!!o.collecte,tout:!!o.tout,sections:o['json-stdin']?entree460():null});
+      if(special){
+        const mode=cible?'detail':a[0],id=cible?a[0]:a[1]
+        const equipes=(r.equipes||[]).filter(e=>!id||id===e.id||id===e.dev)
+        const rendu=vueEquipes(equipes,{mode,id,partiel:r.equipesPartiel})+'\n\n'+r.ligne_etat
+        return o.texte?{__texte:rendu}:{equipes,partiel:r.equipesPartiel,rendu}
+      }
+      return o.texte ? { __texte: r.rendu } : r; }
     case 'essai': return essai(C(), a[0], a[1], a[2],o.retour);
     case 'reprise': return reprise(C(), a[0], a[1], a[2], a[3]);
     case 'decision': {

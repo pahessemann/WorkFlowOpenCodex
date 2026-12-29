@@ -1,5 +1,5 @@
 {
-  "version": "4.13.0",
+  "version": "4.14.0",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -59,7 +59,14 @@
     {"id":"v4120-accueil","commande":"Consigne du principal","avant":[],"argv":["accueil","--chats","[]"],"attendu":{"code":0,"contient":"un seul GO de coordination"}},
     {"id":"v4130-suivi","commande":"Suivi absent sans installation","avant":[],"argv":["actualisation","etat"],"attendu":{"code":0,"contient":"non initialisée"}},
     {"id":"v4130-refus","commande":"La recette refuse une révision inconnue","avant":[],"argv":["actualisation","recevoir","0.0.0"],"attendu":{"code":2,"contient":"ACTUALISATION REFUSÉE"}},
-    {"id":"v4130-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.13.0"}},
+    {"id": "v4140-equipes", "commande": "Consultation equipes", "avant": [], "argv": ["point", "equipes", "--texte"], "attendu": {"code": 0, "contient": "Équipes DEV"}},
+    {"id": "v4140-detail", "commande": "Consultation detail", "avant": [], "argv": ["point", "DEV-414", "--detail", "--texte"], "attendu": {"code": 0, "contient": "Aucune équipe visible."}},
+    {"id": "v4140-delegation", "commande": "Consultation delegation", "avant": [], "argv": ["point", "delegation", "--texte"], "attendu": {"code": 0, "contient": "Équipes DEV"}},
+    {"id": "v4140-modeles", "commande": "Consultation modeles", "avant": [], "argv": ["point", "modeles", "--texte"], "attendu": {"code": 0, "contient": "Équipes DEV"}},
+    {"id": "v4140-ressources", "commande": "Consultation ressources", "avant": [], "argv": ["point", "ressources", "--texte"], "attendu": {"code": 0, "contient": "Équipes DEV"}},
+    {"id": "v4140-alertes", "commande": "Consultation alertes", "avant": [], "argv": ["point", "alertes", "--texte"], "attendu": {"code": 0, "contient": "Équipes DEV"}},
+    {"id": "v4140-court", "commande": "Modification rapide", "avant": [], "argv": ["conduite", "cadrer", "--json-stdin"], "entree": {"demande": "Corriger un libellé", "cible": "interface", "modificationApplicative": true}, "attendu": {"code": 0, "contient": ["dev-court", "sous-agent"]}},
+    {"id":"v4140-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.14.0"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},

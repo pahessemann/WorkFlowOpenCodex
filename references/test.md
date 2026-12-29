@@ -1,5 +1,8 @@
 # Recette et tests — `$dev test <projet>`
 
+**4.14.0 · [Équipes DEV](equipes414.md).** Pour les travaux professionnels après adoption au point stable, CADRE garde le code en lecture seule. DEV délègue toute modification applicative, vérifie les reçus et intègre. Cette règle prévaut sur les anciens raccourcis d’exécution.
+
+
 - **Tests ciblés d'une issue** : sous-agent `tests` : lance les contrôles
   déclarés dans `PROJECT.md`, résume les échecs (première erreur, stack, tests en
   échec ; aucun log brut de plus de 2k tokens).

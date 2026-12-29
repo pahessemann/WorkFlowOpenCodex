@@ -15,12 +15,12 @@ const lire=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''))
 const chemin=c=>path.join(c.etat,'actualisation.json')
 const actif=c=>!!c.etat&&c.profil_type!=='personnel'&&!c.personnel
 const perimetre=c=>hash([c.hote,profil412(c),path.resolve(c.etat)])
-const refs=['SKILL.md','WORKFLOW.md','CHANGELOG.md','references/coordination.md','references/actualisation.md','scripts/pilote.mjs','scripts/actualisation.mjs','scripts/actualisation-hook.mjs']
+const refs=['scripts/controleur414.mjs','scripts/observations414.mjs','scripts/equipes414.mjs','scripts/qualite414.mjs','scripts/routage414.mjs','scripts/contexte414.mjs','scripts/vue414.mjs','references/equipes414.md','SKILL.md','WORKFLOW.md','CHANGELOG.md','references/coordination.md','references/actualisation.md','scripts/pilote.mjs','scripts/actualisation.mjs','scripts/actualisation-hook.mjs']
 export function cible(version,base=racine){
   exiger(/^\d+\.\d+\.\d+$/.test(version),'Version absente')
   const sources=refs.map(k=>fs.readFileSync(path.join(base,k),'utf8').replaceAll('\r\n','\n'))
-  exiger(sources[0].split('\n').some(x=>x.startsWith('# ')&&x.endsWith('· '+version)),'Version du skill incohérente')
-  const section=sources[2].split(/^## /m).find(x=>x.startsWith(version+' '))
+  exiger(sources[refs.indexOf('SKILL.md')].split('\n').some(x=>x.startsWith('# ')&&x.endsWith('· '+version)),'Version du skill incohérente')
+  const section=sources[refs.indexOf('CHANGELOG.md')].split(/^## /m).find(x=>x.startsWith(version+' '))
   exiger(section,'Note de version absente')
   return {version,empreinte:hash(sources),nouveautes:section.trim().replace(/\s+/g,' ').slice(0,420)}
 }
@@ -176,7 +176,7 @@ function directive(j,f){
     'Conserve contexte, décisions, preuves, limites, questions ouvertes et titulaire. Le message humain garde la priorité. Ne rejoue aucun effet.',
     'Nouveautés du socle · '+j.nouveautes,
     'Relis dans '+racine.replaceAll('\\','/')+' les consignes SKILL.md, les changements utiles de WORKFLOW.md et references/actualisation.md. Respecte tes limites d’accès.',
-    f.role==='DEV'?'Vérifie le mandat et la base avant toute nouvelle écriture.':'Garde les repères des décisions en cours et les attributions existantes.',
+    f.role==='DEV'?'Vérifie le mandat, la base et la délégation à un exécutant dédié avant toute modification applicative.':'Garde les repères des décisions en cours et les attributions existantes.',
     'Vérifie la révision avec la commande suivante puis exécute la confirmation renvoyée si tout concorde. Ne cite aucun jeton dans ta réponse.',
     'node "'+chemin+'" actualisation lire '+f.envoi.ticket
   ].join('\n')

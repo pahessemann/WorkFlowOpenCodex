@@ -65,3 +65,7 @@ Les deux hôtes peuvent être décalés. Pour les nouvelles liaisons, vérifier 
 4.9.4 · Un atelier Linux configuré peut comparer le catalogue au serveur. La reprise du service attend que tous les fils soient au repos et que le propriétaire de la connexion soit vérifié.
 
 4.9.5 · Les fils archivés quittent le suivi, les compteurs et les demandes de décision, même avec `--tout`. Un fil désarchivé redevient éligible au relevé suivant. Une campagne conserve ses propres arrêts.
+
+## 4.14.0 · Équipes DEV
+
+Le CADRE conserve la lecture seule du code. Le DEV délègue les changements, vérifie la livraison et en rend compte au CADRE. Une seule attribution pour une correction triviale. Adoption au point stable, sans interrompre les travaux existants.

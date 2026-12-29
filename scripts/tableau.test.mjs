@@ -40,7 +40,7 @@ test('tableau : 127.0.0.1 seulement, lecture seule, fichiers de la page, h√¥te √
     assert.equal((await brut(s.port, '/api/version', { Host: 'localhost:' + s.port })).code, 200);
     assert.equal((await json(base(s) + 'inconnu.txt')).code, 404); assert.equal((await json(base(s) + '../pilote.mjs')).code, 404);
     const page = await json(s.url); assert.equal(page.code, 200); assert.match(page.type, /text\/html/); assert.match(page.corps, /Tableau de bord/);
-    assert.match((await json(base(s) + 'style.css')).type, /text\/css/); assert.match((await json(base(s) + 'app.js')).type, /javascript/);
+    assert.match((await json(base(s) + 'vue414.mjs')).type,/javascript/); assert.match((await json(base(s) + 'style.css')).type, /text\/css/); assert.match((await json(base(s) + 'app.js')).type, /javascript/);
   } finally { await s.fermer(); }
 });
 

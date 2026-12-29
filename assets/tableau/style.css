@@ -87,3 +87,15 @@ footer{padding:8px 20px 20px;color:var(--doux);font-size:12px;max-width:1400px;m
 #suivi-detail progress { accent-color:#17a37f; max-width:55% }
 #suivi-detail .alerte-suivi { padding:.65em; border-left:3px solid #df8630; background:#df863016 }
 #actions-humaines p { white-space:pre-line }
+
+/* Équipes DEV */
+#equipes-dev { overflow-wrap:anywhere; min-width:0 }
+#equipes-dev h2 { flex-wrap:wrap }
+.missions details { padding-block:.6em; border-top:1px solid var(--ligne) }
+.missions summary span { display:inline-block; margin-inline-start:.8em }
+.missions p { margin:.4em 0 }
+.missions ul { list-style:none; margin:.4em 0 0 .4em; padding:0; border-left:1px solid var(--ligne) }
+.missions li { padding:.3em 0 .2em 1.2em; position:relative }
+.missions li::before { content:""; position:absolute; left:0; top:1em; width:.9em; border-top:1px solid var(--accent) }
+.missions small { display:block; font-size:.9em; color:var(--doux) }
+.missions .signal { color:var(--toi); font-weight:600 }

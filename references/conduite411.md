@@ -8,7 +8,7 @@ Pour plusieurs cadrages du même projet professionnel, lire [la coordination par
 
 Pour un nouveau travail confié au workflow, CADRE choisit le parcours. Garder les compléments dans le fil courant. Aide, suivi, conversation libre et profil personnel conservent leurs entrées. Le profil de travail actif est la source d'autorité. Ne jamais copier le profil de l'organisation dans un autre environnement.
 
-- Correction locale évidente et autorisée. Vérifier la cible, la différence et le résultat. Répondre en une phrase et donner la ligne d'état. Aucun appel de gestion, autre fil, matrice ou pièce dédiée.
+- Correction applicative autorisée. [DEV dédié](equipes414.md), un seul exécutant pour une correction triviale et contrôle du résultat. Une question reste directe.
 - Demande imprécise. Reformuler l'objectif et les contraintes. Préserver les négations. Vérifier les faits accessibles, demander un seul arbitrage si nécessaire et conserver son repère. Indiquer options, recommandation et portée du GO.
 - Sujet complexe. Réévaluer chaque sous-problème séparément. Arrêter la décomposition quand la transmission et le contrôle sont maîtrisés. Distinguer une source actuelle, une hypothèse et une décision. Vérifier la compréhension avec un exemple contraire avant transmission.
 - Pour toute action, confronter le mandat aux effets réels, indirects compris. Une capacité technique, un avis ou une réponse de réception ne donnent aucun droit. CADRE arbitre, AUTO coordonne, DEV exécute. Le titulaire garde la responsabilité de la vérification.

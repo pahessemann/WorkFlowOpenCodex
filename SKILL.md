@@ -3,7 +3,11 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.13.0
+# Orchestrateur de développement · 4.14.0
+
+## Équipes DEV · 4.14.0
+
+Pour un travail professionnel, lire [Équipes DEV](references/equipes414.md). CADRE examine le code en lecture seule. Pour toute modification applicative, un DEV dédié délègue le code à un spécialiste mandaté, vérifie et intègre. Une correction triviale mobilise un seul exécutant. Une réponse seule reste directe. Les commandes de supervision sont en lecture seule. Au point stable des travaux existants, conserver les décisions et les modifications avant adoption.
 
 ## Actualisation des DEV et CADRE · 4.13.0
 
@@ -17,7 +21,7 @@ Pour plusieurs cadrages du même projet professionnel, lire [la coordination par
 
 ## Conduite des travaux · 4.11.0
 
-Pour un nouveau travail confié au workflow, CADRE choisit le parcours. Lire [conduite](references/conduite411.md) selon le besoin. La réponse ou la petite correction autorisée reste dans le même fil avec son contrôle direct. Ne créer aucune formalité pour elle. Pour une mission suivie, vérifier le mandat et les effets indirects avant chaque action engageante. AUTO applique le plan aux travaux prêts. Au troisième échec, suspendre les nouveaux essais et faire examiner la cause par CADRE. Une installation requiert un mandat distinct si elle dépasse la préparation. Confirmer le résultat sur chaque cible avant de clore.
+Pour un nouveau travail confié au workflow, CADRE choisit le parcours. Lire [conduite](references/conduite411.md) selon le besoin. Une réponse reste dans le même fil. Toute modification applicative requiert un DEV dédié, même une petite correction. Ne créer aucune formalité pour elle. Pour une mission suivie, vérifier le mandat et les effets indirects avant chaque action engageante. AUTO applique le plan aux travaux prêts. Au troisième échec, suspendre les nouveaux essais et faire examiner la cause par CADRE. Une installation requiert un mandat distinct si elle dépasse la préparation. Confirmer le résultat sur chaque cible avant de clore.
 
 ## À l’ouverture et à la reprise
 

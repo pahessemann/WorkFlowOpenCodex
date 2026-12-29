@@ -23,7 +23,8 @@ export function cadrer(d,profondeur=0){
   const manquants=[...(niveau>=3?['objectif','cible','criteres','limites','verification','responsable']:[]),
     ...(niveau>=4?['risques','retour','comprehension']:[])].filter(k=>!d[k]||Array.isArray(d[k])&&!d[k].length)
   const qualifie=!question&&!manquants.length&&sous.every(x=>x.qualifie)
-  return {role:'CADRE',niveau:'N'+niveau,profondeur:niveau,parcours:projet?'projet':'direct',question,qualifie,manquants,
+  const modification=!!(d.modificationApplicative||d.ecriture||d.indirects?.length)
+  return {role:'CADRE',...(modification?{lectureSeule:true,delegation:'DEV',executant:'sous-agent'}:{}),niveau:'N'+niveau,profondeur:niveau,parcours:projet?'projet':modification?'dev-court':'direct',question,qualifie,manquants,
     transmission:qualifie&&projet?'AUTO après autorisation':null,references,sous,
     taille:['S','S','M','L','XL','XXL','XXL'][niveau]}
 }
@@ -51,6 +52,7 @@ export function autoriser(m,a,maintenant=Date.now()){
   if(a.profil!==m.profil||a.revision!==m.revision||a.cible!==m.cible||a.agent!==m.responsable||
      a.mandat!==m.id||a.version!==m.version)return refus('portée')
   if(a.incertain||a.proprietaireIncertain||a.effetInconnu)return refus('vérifier avant action')
+  if((a.role==='CADRE'||a.role==='DEV')&&[a.action,...(a.indirects||[])].some(x=>!['lire','observer','analyser'].includes(x)))return refus('exécutant dédié requis')
   const effets=unique([a.action,...(a.indirects||[])])
   for(const effet of effets){
     if(!effet||m.exclusions?.includes(effet)||!m.permissions?.includes(effet))return refus('hors mandat')

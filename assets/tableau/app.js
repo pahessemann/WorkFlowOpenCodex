@@ -84,7 +84,66 @@
   }
 
   // ---------- rendu ----------
+  // Tableau 4.14 · lecture seule. La maquette et les anciens points n'ont aucune dépendance au module.
+  let numeroEquipes = 0, modeEquipes = 'equipes';
+  async function afficherEquipes(point) {
+    const zone = document.getElementById('equipes-dev'), numero = ++numeroEquipes;
+    if (!zone) return;
+    const liste = zone.querySelector('.missions'), bilan = zone.querySelector('.badge');
+    const ouverts = new Set([...liste.querySelectorAll('details[open]')].map(d => d.dataset.mission));
+    liste.replaceChildren();
+    bilan.textContent = '';
+    zone.hidden = !Array.isArray(point?.equipes);
+    const filtres = zone.querySelector('.filtres');
+    filtres.onclick = null;
+    if (zone.hidden) return;
+    try {
+      const { tableauEquipes } = await import('./vue414.mjs');
+      if (numero !== numeroEquipes) return;
+      const ajouter = (parent, tag, texte = '') => {
+        const n = document.createElement(tag);
+        n.textContent = texte; parent.append(n); return n;
+      };
+      function rendre() {
+        const vue = tableauEquipes(point.equipes, { mode: modeEquipes, partiel: point.equipesPartiel });
+        bilan.textContent = vue.bilan;
+        liste.replaceChildren();
+        for (const b of filtres.querySelectorAll('button')) {
+          const actif = b.value === modeEquipes;
+          b.classList.toggle('actif', actif); b.setAttribute('aria-pressed', String(actif));
+        }
+        if (modeEquipes === 'ressources') for (const r of vue.ressources) ajouter(liste, 'p', r);
+        if (!vue.groupes.length) ajouter(liste, 'p', vue.vide).className = 'vide';
+        for (const g of vue.groupes) {
+          const d = ajouter(liste, 'details'), titre = ajouter(d, 'summary', g.titre);
+          ajouter(titre, 'span', g.charge).className = 'badge';
+          if (g.nbAlertes) ajouter(titre, 'span', '⚠ ' + g.nbAlertes).className = 'signal';
+          d.dataset.mission = g.titre;
+          d.open = modeEquipes !== 'equipes' || ouverts.has(g.titre) || vue.groupes.length === 1;
+          if (g.infos) ajouter(d, 'p', g.infos);
+          for (const a of g.alertes) ajouter(d, 'p', a).className = 'signal';
+          const branches = [];
+          for (const a of g.lignes) {
+            branches.length = a.niveau + 1;
+            const parent = a.niveau ? branches[a.niveau - 1].lastElementChild : d;
+            const ul = branches[a.niveau] ??= ajouter(parent, 'ul');
+            const ligne = ajouter(ul, 'li', a.titre);
+            ajouter(ligne, 'small', a.detail);
+          }
+        }
+      }
+      filtres.onclick = ev => {
+        if (!ev.target.matches('button')) return;
+        modeEquipes = ev.target.value; rendre();
+      };
+      rendre();
+    } catch {
+      if (numero === numeroEquipes) bilan.textContent = 'Vue des équipes indisponible';
+    }
+  }
+
   function afficherPoint(r) {
+    afficherEquipes(r.point);
     const p = r.point; if (!p) return; releveLe = r.releve_le;
     const actions = p.actions_humaines ?? p.actions_paul ?? []; const toi = $('#toi'); toi.classList.toggle('urgent', actions.length > 0); toi.classList.toggle('calme', actions.length === 0);
     $('#actions-humaines').innerHTML = actions.length ? actions.map((a) => '<li>' + esc(a.action) + ' <span class="issues">' + esc((a.issues || []).join(', ')) + (a.campagne ? ' · ' + esc(a.campagne) : '') + '</span></li>').join('') : '<li class="vide">Aucune action confirmée dans les données disponibles.</li>';

@@ -1,5 +1,11 @@
 # Changelog du socle public
 
+## 4.14.0 — Équipes DEV et délégation vérifiée
+
+Le CADRE examine le code en lecture seule et confie chaque modification applicative à un DEV dédié. Le DEV délègue à un spécialiste, vérifie les preuves et intègre. Une correction simple mobilise un seul exécutant. Le suivi des équipes est disponible avec $dev point equipes.
+
+Les fils existants adoptent les règles à leur prochain point stable. Le [guide des équipes](references/equipes414.md) précise les conditions d’isolation, de raccordement du contrôleur et de vérification des reçus. Une installation seule ne modifie pas les permissions des dépôts existants.
+
 ## 4.13.0 — Actualisation des DEV et CADRE dans leur fil
 
 Au prochain tour autorisé, relire la version locale et conserver les décisions, questions, mandats et travaux. Le pilote rapproche les accusés du tour terminé. Le point distingue confirmations, reports et anomalies. Les cinq chats d’usage gardent leur renouvellement séparé.
