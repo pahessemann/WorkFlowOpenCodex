@@ -100,3 +100,23 @@ Le pilote exploite la dernière mesure de session disponible. `mesure` accepte `
 ## Actualisation · 4.13.0
 
 Suivre [le protocole de mise à jour dans le même fil](actualisation.md) à chaque installation, correctifs compris. Renouveler séparément les chats d’usage. Distinguer une version installée d’une lecture confirmée.
+
+## Classement sur le poste
+
+Le classement est visuel, sans création de fil, transfert de mandat ni changement de projet. Le titre n’établit aucun rattachement. Se fier aux rôles enregistrés, aux identifiants de campagne et à la visibilité dans Codex. L’ordre des attributions détermine les branches. Une demande générale reste indépendante tant que le rattachement n’est pas confirmé.
+
+Dans Codex sur le poste, après chaque création, rattachement, transfert, clôture ou archivage de fil professionnel et après renouvellement, utiliser `classerCodex(tools,true)` de `scripts/arborescence-codex.mjs` avec les outils de l’application. Sans second argument, examiner le plan sans écriture. Si l’opération vient d’atelier, le prochain passage sur le poste la prend en compte. Pour couvrir les changements manuels, programmer sur le poste un contrôle périodique avec le même adaptateur. Ne pas lancer de tour de travail. Ne pas écrire durant un point ou une demande de consultation.
+
+Dans **03 Cadrage & prototypes**, afficher le principal puis ses spécialistes. Dans **02 Développement**, conserver les DEV ensemble par campagne ou, hors campagne, par principal. Le suffixe du DEV précise son groupe. L’orchestrateur de campagne reste dans **01 Campagnes** pour préserver les liens du point et éviter un doublon.
+
+```text
+👑 PRINCIPAL · Démo
+├─ 🟣 Performances · ⏸ GO
+└─ 🟣 Export
+🟣 CADRE · Démo · Analyse indépendante
+
+├─ 🔵 DEV-10 · Mesures · Démo
+└─ 🔵 DEV-11 · Export · Démo
+```
+
+Ne pas classer les fils privés, personnels, archivés, remplacés, hors workflow ou ambigus. En cas d’indisponibilité, relire les rubriques au retour du poste. Tout changement de titre ou de position doit être vérifié après application. Pour revenir en arrière, restaurer uniquement les titres et positions constatés avant classement sur les identifiants toujours présents.

@@ -1,5 +1,5 @@
 {
-  "version": "4.14.1",
+  "version": "4.14.2",
   "description": "Évaluations du pilote avec des registres temporaires. Exécuter node scripts/evals.mjs, suivi des identifiants pour une sélection ciblée.",
   "preparations": {
     "roles": {"fichier":"chats.json","contenu":"{\"c1\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"},\"c2\":{\"role\":\"CADRE\",\"statut\":\"actif\",\"projet\":\"exemple\"}}"},
@@ -71,7 +71,9 @@
     {"id": "v4141-refus", "commande": "Coordination refus", "avant": ["roles", "projet", "sujet", "arbitrage", "choix", "mission", "specialiste"], "argv": ["coordination", "essai", "envoyer", "--json-stdin"], "entree": {"chat": "c1", "id": "r1", "de": "cadre", "vers": "specialiste-format", "detail": "Vérifier le filtre", "mission": "m1", "interne": true}, "attendu": {"code": 2, "contient": "Avis interne sans mandat"}},
     {"id": "v4141-reception", "commande": "Coordination reception", "avant": ["roles", "projet", "sujet", "arbitrage", "choix", "mission", "specialiste", "envoi", "reception"], "argv": ["coordination", "essai", "lire"], "attendu": {"code": 0, "contient": ["prise en charge attendue", "\"demarre\": false"]}},
     {"id": "v4141-demarrage", "commande": "Coordination demarrage", "avant": ["roles", "projet", "sujet", "arbitrage", "choix", "mission", "specialiste", "envoi", "reception", "traitement"], "argv": ["coordination", "essai", "lire"], "attendu": {"code": 0, "contient": ["en traitement", "\"demarre\": true"]}},
-    {"id":"v4141-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.14.1"}},
+    {"id": "v4142-vide", "commande": "Arborescence vide", "avant": [], "argv": ["arborescence", "--json-stdin"], "entree": [], "attendu": {"code": 0, "contient": ["ordre", "titres"]}},
+    {"id": "v4142-inconnu", "commande": "Fil sans rattachement", "avant": [], "argv": ["arborescence", "--json-stdin"], "entree": [{"id": "00000000-0000-0000-0000-000000000001", "role": "CADRE", "nom": "privé"}], "attendu": {"code": 0, "contient": "titres", "exclut": "privé"}},
+    {"id":"v4142-version","commande":"Version du pilote","avant":[],"argv":["version"],"attendu":{"code":0,"contient":"4.14.2"}},
     {"id":"v480-hote-inconnu","commande":"Hôte non autorisé","avant":[],"argv":["perso","--hote","inconnu","essai"],"attendu":{"code":2,"contient":"ACTION REFUSÉE"}},
     {"id":"v480-sans-sujet","commande":"Choix sans sujet","avant":[],"argv":["perso","--hote","atelier"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},
     {"id":"v480-lanceur","commande":"Choix transmis par le lanceur","avant":[],"argv":["lancer","perso","--hote","local"],"attendu":{"code":0,"contient":"Quel sujet personnel"}},

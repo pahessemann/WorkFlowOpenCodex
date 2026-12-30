@@ -1,5 +1,9 @@
 # Conduire un travail avec `$dev`
 
+## Arborescence des chats · 4.14.2
+
+Sur le poste, le CADRE principal porte 👑. Les spécialistes et les DEV rattachés portent ├─ puis └─. Les indépendants conservent leur titre. Après création, rattachement, transfert, clôture ou archivage, appliquer [le classement du poste](references/coordination.md#classement-sur-le-poste) depuis Codex sur le poste, y compris pour les fils hébergés sur atelier. Le point et les consultations restent en lecture seule.
+
 ## Suivi des demandes · 4.14.1
 
 Une demande commence au passage en traitement. Jusque-là, préciser si elle attend sa distribution, son accusé ou sa prise en charge. Pour une analyse déléguée à un spécialiste, déclarer la lecture seule selon le [protocole de coordination](references/coordination.md). Ne jamais déduire un GO du silence. Vérifier la demande existante avant tout renvoi.

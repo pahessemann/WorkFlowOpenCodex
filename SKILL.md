@@ -3,7 +3,11 @@ name: dev-orchestrator
 description: Piloter des issues et des campagnes de développement avec $dev, du cadrage à la recette. Inclut le pilote, les chats de travail, le suivi des dépendances et la reprise.
 ---
 
-# Orchestrateur de développement · 4.14.1
+# Orchestrateur de développement · 4.14.2
+
+## Arborescence des chats · 4.14.2
+
+Sur le poste, le CADRE principal porte 👑. Les spécialistes et les DEV rattachés portent ├─ puis └─. Les indépendants conservent leur titre. Après création, rattachement, transfert, clôture ou archivage, appliquer [le classement du poste](references/coordination.md#classement-sur-le-poste) depuis Codex sur le poste, y compris pour les fils hébergés sur atelier. Le point et les consultations restent en lecture seule.
 
 ## Suivi des demandes · 4.14.1
 

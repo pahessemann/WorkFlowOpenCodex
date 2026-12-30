@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.14.2 — Arborescence des CADRE et DEV
+
+Dans Codex sur le poste, le principal porte une couronne. Les spécialistes et les DEV rattachés sont groupés par branches. Les indépendants restent distincts. Le réveil conserve ces repères lors des changements d’état. Après une modification de la composition des équipes, suivre le [classement du poste](references/coordination.md#classement-sur-le-poste).
+
 ## 4.14.1 — Alerte sur les demandes non distribuées
 
 Le contrôle et le point détectent une demande en retard même si le réveil ne passe pas. Le réveil prévient le responsable d’un blocage technique sans relancer le travail. La prise en charge est distincte de la réception. Le [guide de coordination](references/coordination.md) décrit les analyses en lecture seule, la correction avant envoi et le contrôle des transmissions incertaines.

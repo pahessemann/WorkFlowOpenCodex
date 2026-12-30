@@ -1,4 +1,8 @@
-# WorkFlowOpenCodex · 4.14.1
+# WorkFlowOpenCodex · 4.14.2
+
+## Arborescence des chats · 4.14.2
+
+Sur le poste, le CADRE principal porte 👑. Les spécialistes et les DEV rattachés portent ├─ puis └─. Les indépendants conservent leur titre. Après création, rattachement, transfert, clôture ou archivage, appliquer [le classement du poste](references/coordination.md#classement-sur-le-poste) depuis Codex sur le poste, y compris pour les fils hébergés sur atelier. Le point et les consultations restent en lecture seule.
 
 ## Suivi des demandes · 4.14.1
 
@@ -20,7 +24,7 @@ Pour plusieurs cadrages du même projet professionnel, lire [la coordination par
 
 Avec `$dev`, vous pilotez un projet depuis Codex. Le cadreur vous soumet **une décision à la fois**. Quand vous revenez, vous retrouvez les choix validés, les tests effectués et la prochaine action.
 
-[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.14.1.pdf) · [Notes de version](CHANGELOG.md)
+[Installer avec un agent](#installer-avec-un-agent) · [Exemple d’export CSV](#exemple--ajouter-un-export-csv) · [Commandes](SKILL.md) · [Fiche PDF](docs/fiche/fiche-dev-v4.14.2.pdf) · [Notes de version](CHANGELOG.md)
 
 ## Par où commencer ?
 
@@ -85,13 +89,13 @@ Le socle demande de vérifier le mandat avant de livrer. Une équipe peut écrir
 
 ## Installer avec un agent
 
-Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.14.1](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
+Prévoyez **Codex et Node.js 20 ou plus récent** sur la machine. Git sert à travailler sur les dépôts. L’agent peut récupérer la [version stable 4.14.2](https://github.com/pahessemann/WorkFlowOpenCodex/tree/main). La branche de référence est `main`.
 
 Pour configurer une organisation, copiez cette consigne dans un chat privé autorisé à lire ses règles.
 
 ```text
 Installe WorkFlowOpenCodex depuis https://github.com/pahessemann/WorkFlowOpenCodex
-(branche main, vérifier la version 4.14.1 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
+(branche main, vérifier la version 4.14.2 dans SKILL.md) dans ~/.agents/skills/dev/. Suis la procédure du README.
 
 Vérifie d’abord si le poste possède déjà un profil ORGANISATION.md.
 Conserve les fichiers privés et les réglages existants.

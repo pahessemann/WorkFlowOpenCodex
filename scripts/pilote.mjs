@@ -64,7 +64,8 @@ function verifierAdmission411(cfg,c,i){
 import * as actualisation from './actualisation.mjs'
 import {equipe,apercu,controleCloture} from './equipes414.mjs'
 import {vueEquipes} from './vue414.mjs'
-export const VERSION = '4.14.1';
+import {inventaire,planArbre,actualiserSuffixe,enArbre} from './arborescence.mjs'
+export const VERSION = '4.14.2';
 function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
 function api411(cfg){
   return {
@@ -1319,7 +1320,7 @@ export function analyserMenage(cfg, { chats = [], maintenant = new Date(), linea
     const r = reg[c.id];
     if (!Object.hasOwn(reg, c.id) || (c.hote && r.hote && c.hote !== r.hote) || ['a_creer', 'archive'].includes(r.statut) || relaisSuspendu(reg, c.id)) continue;
     const t = r.prive || estAccueil(r) ? r.titre : c.titre ?? c.title ?? r.titre ?? '';
-    const m = t.match(PASTILLE_ROLE); const role = r.role;
+    const m = t.match(PASTILLE_ROLE) || (['CADRE','DEV'].includes(r.role)&&enArbre(t)?[t]:null); const role = r.role;
     const archi = role === 'ARCHI' || estTitreArchi(t); // jamais archivé, clos ni recréé par le ménage ; peut être signalé trop lourd
     const protege = loc.coordination.includes(c.id) || dist.coordination?.includes(c.id) || archi || role === 'AIDE' || estTitreAide(t) || aides.has(c.id) || campEnCours.has(c.id) || r?.orchestrateur && campEnCours.has(c.id);
     if (protege) proteges.push(c.id);
@@ -3185,7 +3186,7 @@ async function suivreLigne(cfg, s, chat, info, lu) {
     inscrireChat(cfg, { chat_id: chat, ...activite, ...suivi, derniere_ligne_le: new Date().toISOString(), ligne_absente: false,
       ...(['archive', 'a_creer'].includes(info.statut) ? {} : { statut: l.statut }), action: 'ligne d’état : ' + l.etat });
   }
-  if (!info.prive && info.role && info.objet && !['AUTO', 'SUP', 'MS', 'AIDE', 'PROMPT', 'ARCHI'].includes(info.role)) { const voulu = titre(info.role, info.projet || 'general', info.objet, l.suffixe, info.campagne).titre; if (lu?.thread?.name && lu.thread.name !== voulu) await s.call('thread/name/set', { threadId: chat, name: voulu }).catch(() => {}); }
+  if (!info.prive && info.role && info.objet && !['AUTO', 'SUP', 'MS', 'AIDE', 'PROMPT', 'ARCHI'].includes(info.role)) { const standard = titre(info.role, info.projet || 'general', info.objet, l.suffixe, info.campagne).titre; const voulu = ['CADRE','DEV'].includes(info.role)?actualiserSuffixe(lu?.thread?.name,standard,l.suffixe):standard; if (lu?.thread?.name && lu.thread.name !== voulu) await s.call('thread/name/set', { threadId: chat, name: voulu }).catch(() => {}); }
   return accueil || l;
 }
 export function signalementsPoste(cfg, c) {
@@ -3390,6 +3391,16 @@ function executerBrut(argv, cfg = null) {
       return conduire(C(),a[0],e,api411(C()))
     }
     case 'catalogue-codex': return catalogueCodex(C(), !!o.synchroniser);
+    case 'arborescence': {
+      const c=C(),vue=entree460()
+      if(!Array.isArray(vue)||c.profil_type==='personnel'||c.personnel)throw Error('Inventaire professionnel requis')
+      const ids=a[0]==='inventaire'?vue:vue.map(x=>x.id)
+      const locaux=inventaire(c,lireRegistreChats(c),ids)
+      if(a[0]==='inventaire')return locaux
+      const distants=c.hote==='local'&&(c.registre_distant||c.atelier_simule)?
+        appelAtelier(c,['arborescence','inventaire','--json-stdin'],JSON.stringify(ids),15000):[]
+      return planArbre([...locaux,...distants],vue)
+    }
     case 'actualisation': {
       const c=C(),api=apiActualisation(),id=process.env.CODEX_THREAD_ID
       if(a[0]==='lire')return actualisation.relire(c,api,id,a[1])

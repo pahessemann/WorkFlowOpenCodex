@@ -73,6 +73,22 @@ function actuel(reg,chat) {
   }
   return chat;
 }
+// Les remplacements suivent le même chemin que les missions, sans lire les messages.
+export function groupesVisuels(cfg,reg){
+  const liens=new Map()
+  for(const d of dossiers(cfg)){
+    const p=d.m.projet
+    if(!p||d.clos||p.prive||!d.roles.cadre)continue
+    const principal=actuel(reg,d.roles.cadre)
+    for(const [rang,[alias,chat]] of Object.entries(d.roles).entries()){
+      const role=alias==='cadre'||alias.startsWith('specialiste-')?'CADRE':alias.startsWith('dev-')?'DEV':null
+      if(!role)continue
+      const id=actuel(reg,chat)
+      liens.set(id,liens.has(id)?null:{principal,role,projet:p.id,rang})
+    }
+  }
+  return liens
+}
 export function proteges(cfg,reg) {
   const ids=new Set((cfg?.etat?liaisons(cfg):[]).map(x=>actuel(reg,x.chat)));
   for(const r of dossiers(cfg)) {

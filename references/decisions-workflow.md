@@ -73,3 +73,7 @@ Le CADRE conserve la lecture seule du code. Le DEV délègue les changements, v�
 ## 4.14.1 · Distribution et contrôle
 
 Le délai est visible dès la mise en file. Le spécialiste accuse réception puis prend la demande en charge. Les blocages humains et les transmissions incertaines ne donnent aucun droit de reprise.
+
+## 4.14.2 · Arborescence des chats
+
+Le poste pilote le classement visuel, y compris pour les fils distants déjà ouverts. Conserver les rubriques, identifiants, historiques et états. Ne déduire aucun rattachement du texte des titres.
