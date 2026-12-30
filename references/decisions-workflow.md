@@ -69,3 +69,7 @@ Les deux hôtes peuvent être décalés. Pour les nouvelles liaisons, vérifier 
 ## 4.14.0 · Équipes DEV
 
 Le CADRE conserve la lecture seule du code. Le DEV délègue les changements, vérifie la livraison et en rend compte au CADRE. Une seule attribution pour une correction triviale. Adoption au point stable, sans interrompre les travaux existants.
+
+## 4.14.1 · Distribution et contrôle
+
+Le délai est visible dès la mise en file. Le spécialiste accuse réception puis prend la demande en charge. Les blocages humains et les transmissions incertaines ne donnent aucun droit de reprise.

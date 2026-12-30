@@ -81,7 +81,7 @@ export function etats412(r){
     const etape=ecarts.some(e=>e.titulaire===alias)
     const libelle={envoyee:'réception à confirmer',recue:'prise en charge attendue',traitement:'en cours',
       attente:'en attente',resultat:'résultat à intégrer',reserve:'ressource réservée',engage:'opération engagée',incertain:'effets à vérifier'}
-    const etat=[...messages.map(x=>x.alerte||libelle[x.etat]||x.etat),...droits.map(x=>libelle[x.etat]||x.etat),
+    const etat=[...messages.map(x=>x.alerte||x.suivi||libelle[x.etat]||x.etat),...droits.map(x=>libelle[x.etat]||x.etat),
       ...conflits.map(x=>'conflit avec '+x.titulaire+' · arbitrage du principal'),
       ...(etape?['étape à confirmer']:[])].join(' · ')
     const sujets=Object.values(r.m.missions||{}).filter(x=>x.responsable===alias&&!x.prive&&x.etat!=='terminee')

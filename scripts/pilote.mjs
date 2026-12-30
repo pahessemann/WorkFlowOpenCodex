@@ -64,7 +64,7 @@ function verifierAdmission411(cfg,c,i){
 import * as actualisation from './actualisation.mjs'
 import {equipe,apercu,controleCloture} from './equipes414.mjs'
 import {vueEquipes} from './vue414.mjs'
-export const VERSION = '4.14.0';
+export const VERSION = '4.14.1';
 function elements411(c){return c.items.flatMap(it=>it.type==='milestone'?it.issues:[it])}
 function api411(cfg){
   return {
@@ -2601,7 +2601,7 @@ export function point(cfg, noms = [], { maintenant = Date.now(), collecte=false,
   }
   if(!p)p=pointHote(cfg,[],maintenant);
   else {
-    try { p.coordination=[...new Set([...p.coordination,...resumeCoordination(cfg)])]; }
+    try { p.coordination=[...new Set([...p.coordination,...resumeCoordination(cfg,null,maintenant,lireRegistreChats(cfg))])]; }
     catch { ici.alertes.push('Coordination du poste indisponible'); }
     p.chats_archives_24h.push(...chatsArchives24h(cfg,maintenant));
   }
@@ -2659,7 +2659,7 @@ function pointHote(cfg,noms,maintenant) {
   const ligne_etat = actionsHumaines.length ? formatLigne('⏸', 'point de ' + n + ' campagne(s) fait' + (qualifier.length ? ', ' + qualifier.length + ' blocage(s) à qualifier' : ''), toi) : formatLigne('✅', 'point de ' + n + ' campagne(s) fait, rien ne t’attend' + (qualifier.length ? ' ; ' + qualifier.length + ' blocage(s) à qualifier par les orchestrateurs' : ''), 'rien');
 
   const p = { genere_le: new Date(maintenant).toISOString(), campagnes, actions_humaines: actionsHumaines, actions_paul: actionsHumaines, ressources, abonnement: resumeAbonnement(cfg, maintenant), chats_archives_24h: chatsArchives24h(cfg, maintenant), ligne_etat, consigne: 'Recopie intégralement le champ rendu, y compris quand il finit par ⏸ À TOI. Toutes les rubriques du point restent visibles.' };
-  try { p.coordination=resumeCoordination(cfg,noms.length?noms:null); }
+  try { p.coordination=resumeCoordination(cfg,noms.length?noms:null,maintenant,lireRegistreChats(cfg)); }
   catch { p.coordination=['Coordination à vérifier']; }
   return p;
 }

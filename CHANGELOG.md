@@ -1,5 +1,9 @@
 # Changelog du socle public
 
+## 4.14.1 — Alerte sur les demandes non distribuées
+
+Le contrôle et le point détectent une demande en retard même si le réveil ne passe pas. Le réveil prévient le responsable d’un blocage technique sans relancer le travail. La prise en charge est distincte de la réception. Le [guide de coordination](references/coordination.md) décrit les analyses en lecture seule, la correction avant envoi et le contrôle des transmissions incertaines.
+
 ## 4.14.0 — Équipes DEV et délégation vérifiée
 
 Le CADRE examine le code en lecture seule et confie chaque modification applicative à un DEV dédié. Le DEV délègue à un spécialiste, vérifie les preuves et intègre. Une correction simple mobilise un seul exécutant. Le suivi des équipes est disponible avec $dev point equipes.

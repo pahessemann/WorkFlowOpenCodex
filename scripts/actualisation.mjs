@@ -15,7 +15,7 @@ const lire=p=>JSON.parse(fs.readFileSync(p,'utf8').replace(/^\uFEFF/,''))
 const chemin=c=>path.join(c.etat,'actualisation.json')
 const actif=c=>!!c.etat&&c.profil_type!=='personnel'&&!c.personnel
 const perimetre=c=>hash([c.hote,profil412(c),path.resolve(c.etat)])
-const refs=['scripts/controleur414.mjs','scripts/observations414.mjs','scripts/equipes414.mjs','scripts/qualite414.mjs','scripts/routage414.mjs','scripts/contexte414.mjs','scripts/vue414.mjs','references/equipes414.md','SKILL.md','WORKFLOW.md','CHANGELOG.md','references/coordination.md','references/actualisation.md','scripts/pilote.mjs','scripts/actualisation.mjs','scripts/actualisation-hook.mjs']
+const refs=['scripts/fronts412.mjs','scripts/coordination.mjs','scripts/controleur414.mjs','scripts/observations414.mjs','scripts/equipes414.mjs','scripts/qualite414.mjs','scripts/routage414.mjs','scripts/contexte414.mjs','scripts/vue414.mjs','references/equipes414.md','SKILL.md','WORKFLOW.md','CHANGELOG.md','references/coordination.md','references/actualisation.md','scripts/pilote.mjs','scripts/actualisation.mjs','scripts/actualisation-hook.mjs']
 export function cible(version,base=racine){
   exiger(/^\d+\.\d+\.\d+$/.test(version),'Version absente')
   const sources=refs.map(k=>fs.readFileSync(path.join(base,k),'utf8').replaceAll('\r\n','\n'))

@@ -204,3 +204,233 @@ test('Le pilote suspend la revue de la seule issue périmée sans toucher aux au
   modifier('revalider',{id:'m2',motif:'adapté'});
   assert.doesNotThrow(()=>verifierActualite(cfg,'lot','D-1'));
 });
+
+// Cas de recette à horloge contrôlée. Aucun serveur ni fil réel.
+function demandeSpecialiste(options={}) {
+  const b=scenario(options)
+  b.modifier('mission',{id:'m2',sujet:'s2',responsable:'specialiste-1',action:'Analyser'},'a')
+  b.reg.s.derniere_ligne='⏳ EN ATTENTE · mission'
+  b.ecrire('chats.json',b.reg)
+  b.p={id:'analyse',chat:'c',de:'cadre',vers:'specialiste-1',mission:'m2',detail:'Comparer'}
+  return b
+}
+test('4141 · attente du spécialiste, sept réveils, un seul avis au demandeur',async()=>{
+  const b=demandeSpecialiste()
+  const depart=b.go('envoyer',b.p)
+  await b.executer(7);assert.equal(b.tours.length,0)
+  await Promise.all([b.executer(17),b.executer(17)])
+  assert.deepEqual(b.tours.map(t=>t.threadId),['c'])
+  for(const min of [27,37,47,57,67]) await b.executer(min)
+  assert.equal(b.tours.filter(t=>t.threadId==='s').length,0)
+  assert.match(JSON.stringify(b.go('controle',{},68*minute).alertes),/lecture seule/)
+  assert.match(depart.suivi,/non distribuée/)
+  assert.equal(b.tours.filter(t=>t.threadId==='c').length,1)
+  assert.equal(b.go('boite',{chat:'c'}).filter(x=>x.signal).length,1)
+})
+test('4141 · alerte à échéance sans réveil, contrôle et point sans écriture',()=>{
+  const b=demandeSpecialiste()
+  b.cfg.coordination={accuse_min:3}
+  b.go('envoyer',b.p)
+  const f=path.join(b.etat,'coordination/exemple/registre.json'),avant=fs.readFileSync(f)
+  assert.deepEqual(b.go('controle',{},3*minute-1).alertes,[])
+  assert.match(JSON.stringify(b.go('controle',{},3*minute).alertes),/non distribuée/)
+  assert.match(rendrePoint(point(b.cfg,[],{maintenant:3*minute})),/non distribuée/)
+  assert.equal(b.go('lire',{},3*minute).en_attente[0].demarre,false)
+  assert.deepEqual(fs.readFileSync(f),avant)
+})
+test('4141 · lecture seule explicite, même identifiant corrigé et pris une seule fois',async()=>{
+  const b=demandeSpecialiste()
+  b.go('envoyer',b.p);await b.executer(12)
+  assert.throws(()=>b.go('envoyer',{...b.p,lectureSeule:true,detail:'Autre'}))
+  assert.throws(()=>b.go('envoyer',{...b.p,interne:true}))
+  const p={...b.p,lectureSeule:true}
+  b.go('envoyer',p,13*minute);b.go('envoyer',p,13*minute)
+  await Promise.all([b.executer(14),b.executer(14)])
+  assert.deepEqual(b.tours.map(t=>t.threadId),['c','s'])
+  assert.match(b.tours[1].input[0].text,/lecture seule/)
+  const lu=()=>b.go('lire',{},15*minute).en_attente
+  assert.equal(lu().length,1);assert.equal(lu()[0].demarre,false)
+  b.go('recevoir',{chat:'s',id:'analyse'},15*minute)
+  assert.equal(lu()[0].demarre,false)
+  b.go('traiter',{chat:'s',id:'analyse'},15*minute)
+  assert.equal(lu()[0].demarre,true)
+  assert.deepEqual(b.go('controle',{},15*minute).alertes,[])
+})
+
+
+test('4141 · GO, pause, dépendance et attente explicite restent protégés',async()=>{
+  for(const statut of ['attente_go','bloque','actif']){
+    const b=demandeSpecialiste()
+    b.reg.s.statut=statut
+    if(statut==='actif')b.reg.s.derniere_ligne='⏸ À TOI · ⏳'
+    b.ecrire('chats.json',b.reg)
+    b.go('envoyer',{...b.p,lectureSeule:true})
+    await b.executer(15);await b.executer(70)
+    assert.equal(b.tours.length,0)
+    assert.match(JSON.stringify(b.go('controle',{},71*minute)),/attente humaine/)
+  }
+  const b=scenario()
+  b.go('envoyer',b.mission)
+  for(const op of ['recevoir','traiter','attendre'])b.go(op,{chat:'d',id:'q',detail:'Dépendance déclarée'})
+  await b.executer(100)
+  assert.deepEqual(b.go('controle',{},100*minute).alertes,[])
+  assert.equal(b.tours.length,0)
+})
+test('4141 · réponse de transport perdue, aucun second envoi ni changement de mandat',async()=>{
+  const b=demandeSpecialiste()
+  b.reg.s.derniere_ligne='';b.ecrire('chats.json',b.reg)
+  b.go('envoyer',b.p)
+  let envois=0
+  const client={call:async(op,p)=>{
+    if(op==='thread/read')return {thread:{status:{type:'idle'},turns:[{status:'completed'}]}}
+    if(p.threadId==='s'){envois++;throw Error('réponse indisponible')}
+    return {turn:{id:'avis'}}
+  }}
+  for(const min of [0,11,22,45,87])await distribuer(b.cfg,client,b.api,min*minute)
+  assert.equal(envois,1)
+  assert.match(JSON.stringify(b.go('controle',{},90*minute)),/envoi incertain/)
+  assert.throws(()=>b.go('envoyer',{...b.p,lectureSeule:true}))
+  b.go('recevoir',{chat:'s',id:'analyse'},91*minute)
+  assert.equal(b.go('boite',{chat:'c'}).length,0)
+  assert.deepEqual(b.go('controle',{},91*minute).alertes,[])
+})
+test('4141 · tour devenu actif avant réservation, aucun essai consommé',async()=>{
+  const b=scenario()
+  b.go('envoyer',b.mission)
+  let n=0
+  await distribuer(b.cfg,{call:async op=>{
+    assert.equal(op,'thread/read')
+    return {thread:{status:{type:++n===1?'idle':'active'}}}
+  }},b.api,0)
+  assert.equal(n,2)
+  assert.equal(b.go('boite',{chat:'d'})[0].envoi,undefined)
+  await b.executer(1)
+  assert.equal(b.tours.length,1)
+})
+test('4141 · panne de lecture et mémoire insuffisante visibles, avis sans récursion',async()=>{
+  for(const panne of ['lecture','ram']){
+    const b=scenario()
+    b.go('envoyer',b.mission)
+    if(panne==='ram')b.api.ram=()=>1
+    const client={call:async()=>{if(panne==='lecture')throw Error('liaison');return {thread:{status:{type:'idle'}}}}}
+    for(const n of [10,21,32,63])await distribuer(b.cfg,client,b.api,n*minute)
+    assert.equal(b.go('lire').en_attente.length,2)
+    assert.equal(b.go('boite',{chat:'c'}).length,0)
+    const [avis]=b.go('boite',{chat:'a'})
+    assert.equal(avis.source,'q')
+    assert.match(avis.detail,panne==='ram'?/mémoire/:/transport/)
+    assert.equal(b.go('recevoir',{chat:'a',id:avis.id}).etat,'cloturee')
+    assert.throws(()=>b.go('traiter',{chat:'a',id:avis.id}))
+    assert.equal(b.go('boite',{chat:'d'})[0].essais,0)
+  }
+})
+test('4141 · un dossier illisible ne masque pas les autres et ne les empêche pas de livrer',async()=>{
+  const b=scenario()
+  b.go('envoyer',b.mission)
+  const dir=path.join(b.etat,'coordination','absent')
+  fs.mkdirSync(dir);fs.writeFileSync(path.join(dir,'registre.json'),'{')
+  assert.match(JSON.stringify(await b.executer(1)),/registre de coordination/)
+  assert.equal(b.tours.length,1)
+  const vue=resumeCoordination(b.cfg,null,15*minute)
+  assert.match(vue.join(' '),/Registre de coordination/)
+  assert.match(vue.join(' '),/réception à confirmer/)
+})
+test('4141 · alerte privée neutre et aucun avis à un tiers',async()=>{
+  const b=scenario({prive:true})
+  b.reg.s.derniere_ligne='⏳ EN ATTENTE · mission confidentielle · Toi : rien';b.ecrire('chats.json',b.reg)
+  b.go('envoyer',{id:'prive',chat:'c',de:'cadre',vers:'specialiste-1',detail:'information privée'})
+  await b.executer(20);await b.executer(80)
+  assert.equal(b.tours.length,0)
+  assert.deepEqual(resumeCoordination(b.cfg),['Mission privée · envoyee'])
+})
+test('4141 · relais du poste bloqué, perte de réponse et réservation concurrente',async()=>{
+  const {relaisPoste,releverRelais}=await import('./coordination.mjs')
+  for(const cas of ['normal','perte','occupation','pause']){
+    const b=scenario(),local={...b.cfg,hote:'local',etat:path.join(b.etat,'poste')}
+    fs.mkdirSync(local.etat)
+    const chat={role:'CADRE',workflow:'$dev',hote:'local',statut:'actif',projet:'demo'}
+    const ecrire=()=>fs.writeFileSync(path.join(local.etat,'chats.json'),JSON.stringify({l:chat}))
+    ecrire()
+    let horloge=0,appels=0,lectures=0
+    const distant=(id,act,p)=>b.go(act,p,horloge)
+    relaisPoste(local,'exemple','lier',{alias:'specialiste-local',chat:'l',par:'c'},b.api,distant)
+    b.go('envoyer',{de:'cadre',vers:'specialiste-local',id:'q',chat:'c',detail:'Lire'})
+    const client=()=>({call:async op=>{
+      if(op==='thread/read'){
+        lectures++
+        if(cas==='pause'&&lectures>=2){chat.statut='attente_go';ecrire()}
+        return {thread:{status:{type:cas==='occupation'&&lectures===2?'active':'idle'}}}
+      }
+      appels++
+      if(cas==='perte')throw Error('coupure')
+      return {turn:{id:'tour-local'}}
+    }})
+    const relever=()=>releverRelais(local,client,b.api,distant,horloge)
+    if(cas==='normal')await Promise.all([relever(),relever()])
+    else await relever()
+    horloge=11*minute
+    await b.executer(11)
+    assert.match(JSON.stringify(b.go('controle',{},horloge)),/relais poste/)
+    if(cas==='normal'){
+      assert.equal(b.go('boite',{chat:'l'})[0].envoi.tour,'tour-local')
+      b.go('recevoir',{chat:'l',id:'q'},horloge)
+      assert.deepEqual(b.go('controle',{},horloge).alertes,[])
+    }else{
+      horloge=75*minute
+      await relever()
+    }
+    assert.equal(appels,['normal','perte'].includes(cas)?1:0)
+  }
+})
+test('4141 · transfert refusé pour accusé partiel ou tour interrompu',async()=>{
+  for(const [status,text] of [['completed','RECU-q2'],['interrupted','RECU-q']]){
+    const b=scenario({campagne:true})
+    b.go('envoyer',b.mission)
+    for(const op of ['recevoir','traiter'])b.go(op,{id:'q',chat:'d'})
+    b.modifier('etape',{id:'m1',derniere:'inspecté',prochaine:'contrôle'},'d')
+    b.statuts.d='interrupted'
+    await b.executer(31);await b.executer(62)
+    const client={call:async()=>({thread:{status:{type:'idle'},turns:[{status,items:[{type:'agentMessage',text}]}]}})}
+    await distribuer(b.cfg,client,b.api,95*minute)
+    assert.equal(b.go('lire').roles['dev-1'],'d')
+    assert.match(JSON.stringify(b.go('controle',{},95*minute)),/remplaçant/)
+  }
+})
+test('4141 · un tour ultérieur ne prouve rien sur le tour envoyé',async()=>{
+  const b=scenario()
+  b.go('envoyer',b.mission)
+  await b.executer(0)
+  const client={call:async op=>{
+    assert.equal(op,'thread/read')
+    return {thread:{status:{type:'idle'},turns:[{id:'autre',status:'completed'}]}}
+  }}
+  await distribuer(b.cfg,client,b.api,25*minute)
+  assert.match(JSON.stringify(b.go('controle',{},26*minute)),/rapprocher/)
+  assert.equal(b.go('boite',{chat:'d'})[0].essais,0)
+})
+test('4141 · arrêt entre deux contrôles, aucun GO déduit du silence',async()=>{
+  const b=demandeSpecialiste()
+  b.go('envoyer',{...b.p,lectureSeule:true})
+  let n=0
+  const client={call:async op=>{
+    assert.equal(op,'thread/read')
+    if(++n===2){b.reg.s.statut='attente_go';b.ecrire('chats.json',b.reg)}
+    return {thread:{status:{type:'idle'}}}
+  }}
+  await distribuer(b.cfg,client,b.api,0)
+  assert.equal(n,2)
+  assert.equal(b.go('boite',{chat:'s'})[0].envoi,undefined)
+  await b.executer(31);assert.equal(b.tours.length,0)
+})
+test('4141 · avis différé si le responsable attend un GO, une seule transmission après sa reprise',async()=>{
+  const b=demandeSpecialiste()
+  b.reg.c.statut='attente_go';b.ecrire('chats.json',b.reg)
+  b.go('envoyer',b.p)
+  await b.executer(12);await b.executer(36)
+  assert.equal(b.tours.length,0)
+  assert.equal(b.go('boite',{chat:'c'}).length,1)
+  b.reg.c.statut='actif';b.reg.c.derniere_ligne='⏳ EN ATTENTE · avis · Toi : rien';b.ecrire('chats.json',b.reg)
+  await b.executer(45);await b.executer(95)
+  assert.deepEqual(b.tours.map(t=>t.threadId),['c'])
+  assert.match(b.tours[0].input[0].text,/Aucun GO ni reprise/)
+})

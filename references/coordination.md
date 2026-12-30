@@ -63,10 +63,18 @@ Après `lier`, AUTO ou, en son absence, CADRE crée la `mission`. Renseigner les
 {"chat":"c1","revisionAttendue":4,"id":"m1","sujet":"s1","action":"Comparer les lignes","responsable":"specialiste-format","decisions":["d1"],"criteres":["Deux lignes visibles"],"references":["exemple.csv"]}
 ```
 
+### Distribuer sans perdre une demande · 4.14.1
+
+Pour un avis de lecture seule du CADRE à un spécialiste, préciser la mission attribuée et envoyer avec `lectureSeule:true`. Cette déclaration active le mode interne pour ce seul trajet. Un envoi ordinaire reste en file si le destinataire attend une mission (⏳). Une décision humaine (⏸), un blocage, un transfert, une archive ou un tour actif interdisent la reprise. Ne jamais transformer une tâche d’écriture en avis de lecture seule.
+
+Si le pilote indique « non distribuée », relire le mandat. Pour corriger le mode avant toute tentative, reprendre **le même identifiant**, le même texte et la même mission, avec `lectureSeule:true`. Seul le demandeur initial peut le faire. Après réservation, si la livraison est incertaine, rapprocher le tour et la boîte avant toute intervention. Ne jamais créer une seconde demande pour compenser un silence.
+
+`envoyee` décrit la file. Un identifiant de tour prouve uniquement la transmission. `recue` confirme la réception. Seul `traitement` permet d’annoncer un démarrage. `attente` indique une dépendance déclarée. Un résultat attend son intégration.
+
 Le demandeur utilise `envoyer` avec un identifiant stable et un destinataire lié. Pour un problème de conception, adresser la demande à `cadre`. Pour l’avancement ou la reprise d’une exécution, choisir `auto`. Pour un travail ciblé, reprendre l’alias enregistré. Le pilote conserve la même demande lors d’un renvoi identique.
 
 ```json
-{"chat":"c1","id":"r1","de":"cadre","vers":"specialiste-format","detail":"Vérifier le filtre et fournir le relevé","mission":"m1"}
+{"chat":"c1","id":"r1","de":"cadre","vers":"specialiste-format","detail":"Vérifier le filtre et fournir le relevé","mission":"m1","lectureSeule":true}
 ```
 
 | Acteur | Action | Objet attendu |
@@ -82,6 +90,8 @@ Le demandeur utilise `envoyer` avec un identifiant stable et un destinataire li�
 ## Contrôler et reprendre
 
 Le registre sous `coordination/<dossier>/registre.json` fait foi. Les fichiers de `vues/` sont régénérables. Garder les analyses humaines et les preuves ailleurs. `controle` indique les écarts et alertes. `reconstruire` avec le `chat` du CADRE répare les vues. `fermer` termine le suivi à la fin du projet, après intégration des demandes et résolution des arbitrages. Conserver l’historique.
+
+Le délai de réception court dès la mise en file, puis depuis la dernière tentative. Les lectures de `controle`, `lire`, `superviser` et du point recalculent les retards sans écriture. Si le service est arrêté, une consultation suffit à les voir. Un problème de distribution déclenche au réveil un avis unique dans la boîte du responsable quand le mandat le permet. Le réveil tente de transmettre cet avis dès la détection si le responsable est disponible sur le même hôte. Sinon l’avis reste en boîte jusqu’à la prochaine occasion autorisée. Accuser cet avis avec `recevoir`. Il se ferme aussi dès que la demande avance. Aucun avis en cascade. Les dossiers privés restent neutres. Les pauses et attentes humaines restent protégées. Un envoi sans tour vérifiable se rapproche manuellement et ne se rejoue pas automatiquement.
 
 Le réveil vérifie la réception après 10 minutes, envisage une relance après 20 minutes et examine l’absence de progrès après 30 minutes. Les options locales `coordination.accuse_min`, `relance_min` et `progres_min` adaptent ces valeurs. L’heure de vérification dépend du prochain réveil. Deux échecs appellent le responsable. Une attente humaine, une commande longue ou un transport incertain n’autorise aucun remplacement. Lors d’une reprise interrompue, vérifier le transfert avec la [procédure de reprise](clear.md) avant tout nouveau départ.
 
